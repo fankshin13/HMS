@@ -3,6 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { otpErrorMessage } from "@/lib/auth/otp-errors";
 import { INVITE_COOKIE } from "@/lib/invitations/cookie";
 import {
   INVITATION_TOKEN_PATTERN,
@@ -15,9 +16,6 @@ export type AuthFormState = { error: string | null };
 
 const tokenSchema = z.string().regex(INVITATION_TOKEN_PATTERN);
 const emailSchema = z.string().trim().toLowerCase().email().max(255);
-
-const SEND_FAILED =
-  "로그인 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.";
 
 /** 초대 확인 후: 초대받은 이메일로 매직 링크를 보낸다. 토큰 해시는 HttpOnly 쿠키로만 보관한다. */
 export async function startInvitationSignIn(
@@ -61,7 +59,7 @@ export async function startInvitationSignIn(
   });
   if (otpError) {
     console.error("초대 매직 링크 발송 실패", otpError.code ?? otpError.status);
-    return { error: SEND_FAILED };
+    return { error: otpErrorMessage(otpError) };
   }
   redirect("/auth/verify?sent=1");
 }
@@ -91,7 +89,7 @@ export async function sendLoginLink(
     error.code !== "signup_disabled"
   ) {
     console.error("로그인 매직 링크 발송 실패", error.code ?? error.status);
-    return { error: SEND_FAILED };
+    return { error: otpErrorMessage(error) };
   }
   redirect("/auth/verify?sent=1");
 }

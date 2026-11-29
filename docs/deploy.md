@@ -60,6 +60,16 @@ cd backend && fly deploy -c ../deploy/fly/worker.toml --dockerfile Dockerfile
 - 배포 후 Supabase Auth 의 사이트 URL·리디렉션 URL(`<APP_URL>/auth/callback`)을 실제 도메인으로 등록한다.
 - 대량 진단 시기: `fly scale count 3 -c deploy/fly/worker.toml` (끝나면 1로).
 
+### 3-3. 로그인 메일 발송 (Resend → Supabase SMTP)
+Supabase 기본 메일은 시간당 발송량이 매우 적고 프로젝트 팀원 주소로만 보낼 수 있어 운영에 쓰지 않는다.
+1. Resend 가입 → API Keys 에서 **Sending access** 키 발급(값은 Supabase 화면에만 입력).
+2. Supabase → Authentication → Emails → SMTP Settings → Enable custom SMTP:
+   Host `smtp.resend.com`, Port `465`, Username `resend`, Password = Resend API 키,
+   Sender email = 인증된 도메인의 주소, Sender name = `HMS 취약점 진단`.
+3. Supabase → Authentication → Rate Limits 에서 이메일 발송 한도를 운영 규모에 맞게 조정.
+- 발신 도메인을 인증하지 않으면 Resend 는 시험용 주소(`onboarding@resend.dev`)로 **Resend 가입 계정 본인 메일에만** 보낼 수 있다. 팀원 초대 전에는 별도 도메인을 인증(SPF·DKIM DNS 등록)해야 한다.
+- 발송 한도 초과·연속 요청 시 화면은 "1시간 뒤 다시 시도" / "N초 뒤 다시 요청" 으로 안내한다(`frontend/lib/auth/otp-errors.ts`).
+
 ## 4. 2단계: 사내 클라우드 VM 이관
 VM 권장 사양: 2 vCPU / 4GB 이상(워커 3대 병렬 시 4 vCPU / 8GB), Ubuntu 24.04 LTS, Docker Engine + Compose v2.
 아웃바운드 허용: `<ref>.supabase.co`(HTTPS 443), Supabase 풀러(5432 또는 6543). 인바운드: 사내 L7 → VM 3000 만.

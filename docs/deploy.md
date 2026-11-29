@@ -53,7 +53,7 @@ fly secrets set -c deploy/fly/worker.toml DATABASE_URL=<값> SUPABASE_URL=https:
 fly deploy -c deploy/fly/web.toml --dockerfile frontend/Dockerfile --build-arg NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<공개 키> .
 ```
 ```bash
-fly deploy -c deploy/fly/worker.toml --dockerfile backend/Dockerfile backend
+cd backend && fly deploy -c ../deploy/fly/worker.toml --dockerfile Dockerfile
 ```
 
 - `DATABASE_URL` 은 Supabase 대시보드의 **Session pooler(세션 풀러, 접속 중계기)** 주소를 쓴다(워커는 장시간 연결 + `for update skip locked` 대기열).

@@ -1,13 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { INVITE_COOKIE } from "@/lib/invitations/cookie";
+import { serverEnv } from "@/lib/server-env";
 import { createClient } from "@/lib/supabase/server";
 
 /** 매직 링크 복귀 지점: 코드를 세션으로 교환하고, 초대 진행 중이면 초대를 수락한다. */
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
+  // 컨테이너 안에서는 request 주소가 내부 주소(0.0.0.0:3000)라서, 이동 주소는 공개 주소(APP_URL) 기준으로 만든다
+  const base = serverEnv.appUrl();
   const toVerify = (error: string) =>
-    NextResponse.redirect(new URL(`/auth/verify?error=${error}`, url.origin));
+    NextResponse.redirect(new URL(`/auth/verify?error=${error}`, base));
 
   const code = url.searchParams.get("code");
   if (!code) return toVerify("link_failed");
@@ -22,7 +25,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = request.cookies.get(INVITE_COOKIE.name)?.value;
   if (!tokenHash) {
     return NextResponse.redirect(
-      new URL(safeNextPath(url.searchParams.get("next")), url.origin),
+      new URL(safeNextPath(url.searchParams.get("next")), base),
     );
   }
 
@@ -33,7 +36,7 @@ export async function GET(request: NextRequest) {
     acceptError || !data
       ? toVerify("accept_failed")
       : data.status === "accepted"
-        ? NextResponse.redirect(new URL("/dashboard", url.origin))
+        ? NextResponse.redirect(new URL("/dashboard", base))
         : toVerify(data.status);
   if (acceptError) console.error("초대 수락 실패", acceptError.code);
 

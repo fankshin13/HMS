@@ -75,6 +75,17 @@ Supabase 기본 메일은 시간당 발송량이 매우 적고 프로젝트 팀�
 `시작 점검 실패: … SUPABASE_SERVICE_ROLE_KEY …` 를 로그에 남기고 종료하므로(Fly 는 재시작 반복),
 Fly 대시보드 → `hmva-worker` → Live Logs 에서 바로 원인을 볼 수 있다. 키 값은 로그에 남기지 않는다.
 
+### 3-4. 장애 알림 (분석 실패·보고서 실패·워커 중단 → 소유자·작업자 메일)
+- 감지: DB 트리거(실패 시 즉시)와 워커 생존 신호(1분마다 `private.worker_heartbeats`)를
+  Supabase 예약 작업(pg_cron)이 5분마다 확인 — 10분 넘게 신호가 없으면 '중단', 다시 오면 '복구' 메일 1통씩.
+- 발송: 예약 작업이 1분마다 대기열(`private.alert_outbox`)을 Resend API 로 보낸다(pg_net). 받는 사람마다 따로 보내 서로의 주소가 보이지 않는다.
+- 메일 키는 **Supabase Vault 에만** 둔다(워커·웹에는 없음).
+  1. Resend → API Keys → 새 키(권한 **Sending access**, 도메인 `mail.hmskorea.co.kr` 로 제한).
+  2. Supabase → Project Settings → Vault → **Add new secret**: 이름 `resend_alert_api_key`, 값 = 1번 키.
+  3. 설정값(운영자가 1회): `insert into private.alert_settings values ('app_url','https://hmva.fly.dev'), ('alert_from','HMS 취약점 진단 <no-reply@mail.hmskorea.co.kr>');`
+- 키나 설정이 없으면 알림은 보내지 않고 대기열에 남는다(키를 넣으면 다음 1분 안에 발송). 5번 실패한 알림은 `last_error` 에 사유가 남는다.
+- 점검: `select kind, created_at, sent_at, last_error from private.alert_outbox order by id desc limit 10;`
+
 ## 4. 2단계: 사내 클라우드 VM 이관
 VM 권장 사양: 2 vCPU / 4GB 이상(워커 3대 병렬 시 4 vCPU / 8GB), Ubuntu 24.04 LTS, Docker Engine + Compose v2.
 아웃바운드 허용: `<ref>.supabase.co`(HTTPS 443), Supabase 풀러(5432 또는 6543). 인바운드: 사내 L7 → VM 3000 만.

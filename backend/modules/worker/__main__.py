@@ -13,6 +13,7 @@ import time
 
 import psycopg
 
+from modules.worker.heartbeat import Heartbeat
 from modules.worker.reports import claim_next_report_job, generate_reports, purge_expired
 from modules.worker.storage import (
     BUCKET,
@@ -46,7 +47,9 @@ def main(argv: list[str] | None = None) -> None:
     last_housekeeping = 0.0
 
     with psycopg.connect(dsn, autocommit=True) as conn:
+        heartbeat = Heartbeat(conn)
         while True:
+            heartbeat.tick()
             claimed = claim_next_run(conn)
             if claimed is None:
                 job = claim_next_report_job(conn)

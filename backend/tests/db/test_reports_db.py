@@ -194,6 +194,32 @@ def test_viewer_and_outsider_cannot_purge(db: psycopg.Connection, ws: Ws, actor:
         _one(db, PURGE, (ws.run, False))
 
 
+@pytest.mark.parametrize("status", ["queued", "parsing", "scoring"])
+def test_purge_refused_while_analysis_in_progress(
+    db: psycopg.Connection, ws: Ws, status: str
+) -> None:
+    db.execute("update assessment_runs set status = %s where id = %s", (status, ws.run))
+    with (
+        as_role(db, "authenticated", ws.operator),
+        expect_error(db, errors.ObjectNotInPrerequisiteState),
+    ):
+        _one(db, PURGE, (ws.run, False))
+    remaining = _count(
+        db,
+        "select count(*) from diagnostic_logs where assessment_run_id = %s "
+        "and storage_path is not null",
+        (ws.run,),
+    )
+    assert remaining == 2
+
+
+def test_failed_run_can_be_purged(db: psycopg.Connection, ws: Ws) -> None:
+    db.execute("update assessment_runs set status = 'failed' where id = %s", (ws.run,))
+    with as_role(db, "authenticated", ws.operator):
+        result = _one(db, PURGE, (ws.run, False))
+    assert isinstance(result, dict) and result["purged_log_count"] == 2
+
+
 # --- 보고서 저장소 ---------------------------------------------------------------------------
 
 

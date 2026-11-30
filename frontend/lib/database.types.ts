@@ -757,6 +757,7 @@ export type Database = {
           critical: number;
           hostname: string;
           integrity_score: number;
+          ip_address: string;
           last_assessed_at: string;
           latest_run_id: string;
           latest_run_title: string;
@@ -818,6 +819,10 @@ export type Database = {
           p_confidentiality: number;
           p_integrity: number;
         };
+        Returns: Json;
+      };
+      update_asset_ip: {
+        Args: { p_asset_id: string; p_ip_address: string };
         Returns: Json;
       };
     };

@@ -2,6 +2,7 @@ import { Server } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ImportanceForm } from "@/components/assets/importance-form";
+import { IpForm } from "@/components/assets/ip-form";
 import { RiskBadge } from "@/components/assessment/risk-badge";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
@@ -60,7 +61,7 @@ export default async function AssetsPage() {
     <>
       <PageHeader
         title="자산 목록"
-        description="진단 대상 서버와 자산 중요도(기밀성·무결성·가용성, 각 1~3점)를 관리합니다. 중요도를 바꾸면 위험 점수가 다시 계산됩니다."
+        description="진단 대상 서버의 IP 와 자산 중요도(기밀성·무결성·가용성, 각 1~3점)를 관리합니다. 업로드한 결과 파일의 IP 는 가명 처리되므로 IP 는 여기서 직접 입력합니다. 중요도를 바꾸면 위험 점수가 다시 계산됩니다."
         actions={
           <Link href="/scripts" className={buttonStyles.secondary}>
             자산 등록 방법 안내
@@ -103,7 +104,14 @@ export default async function AssetsPage() {
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-medium">{asset.hostname}</p>
+                      <p className="truncate font-medium">
+                        {asset.hostname}
+                        <span
+                          className={`ml-2 text-body font-normal text-muted-foreground ${asset.ip_address ? "font-mono" : ""}`}
+                        >
+                          {asset.ip_address ?? "IP 미입력"}
+                        </span>
+                      </p>
                       <p className="text-caption text-muted-foreground">
                         {osLabel(asset.os_type, asset.os_version)} · 중요도{" "}
                         {importance}({asset.confidentiality_score}·
@@ -130,15 +138,22 @@ export default async function AssetsPage() {
                   </div>
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     {canEdit ? (
-                      <ImportanceForm
-                        assetId={asset.asset_id}
-                        hostname={asset.hostname}
-                        values={{
-                          confidentiality: asset.confidentiality_score,
-                          integrity: asset.integrity_score,
-                          availability: asset.availability_score,
-                        }}
-                      />
+                      <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                        <IpForm
+                          assetId={asset.asset_id}
+                          hostname={asset.hostname}
+                          ipAddress={asset.ip_address}
+                        />
+                        <ImportanceForm
+                          assetId={asset.asset_id}
+                          hostname={asset.hostname}
+                          values={{
+                            confidentiality: asset.confidentiality_score,
+                            integrity: asset.integrity_score,
+                            availability: asset.availability_score,
+                          }}
+                        />
+                      </div>
                     ) : (
                       <span />
                     )}

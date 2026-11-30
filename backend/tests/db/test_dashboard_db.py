@@ -11,6 +11,7 @@ from psycopg import errors
 from tests.db.helpers import _member, _new_id, _one, as_role, expect_error
 
 IMPORTANCE = "select public.update_asset_importance(%s, %s, %s, %s)"
+IP = "select public.update_asset_ip(%s, %s)"
 POLICY = "select public.save_risk_policy(%s, %s::numeric, %s::numeric, %s::numeric, %s, %s)"
 
 
@@ -200,3 +201,54 @@ def test_dashboard_hidden_from_others(db: psycopg.Connection, ws: Ws) -> None:
     assert isinstance(summary, dict)
     assert (summary["asset_count"], summary["run_count"], summary["latest"]) == (0, 0, None)
     assert summary["top_assets"] == [] and summary["trend"] == []
+
+
+@pytest.mark.parametrize(
+    ("value", "stored"),
+    [
+        ("10.0.0.5", "10.0.0.5"),
+        ("  192.168.1.20  ", "192.168.1.20"),
+        ("10.0.0.5/32", "10.0.0.5"),
+        ("2001:db8::1", "2001:db8::1"),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_operator_sets_asset_ip(
+    db: psycopg.Connection, ws: Ws, value: str | None, stored: str | None
+) -> None:
+    with as_role(db, "authenticated", ws.operator):
+        result = _one(db, IP, (ws.asset, value))
+        rows = db.execute(
+            "select hostname, ip_address from get_asset_overview(%s) where asset_id = %s",
+            (ws.tenant, ws.asset),
+        ).fetchall()
+    assert isinstance(result, dict) and result["ip_address"] == stored
+    assert rows == [("db-01", stored)]
+
+
+@pytest.mark.parametrize("value", ["10.0.0.0/24", "999.1.1.1", "server-01", "10.0.0.5; drop"])
+def test_asset_ip_validation(db: psycopg.Connection, ws: Ws, value: str) -> None:
+    with (
+        as_role(db, "authenticated", ws.operator),
+        expect_error(db, errors.InvalidParameterValue),
+    ):
+        _one(db, IP, (ws.asset, value))
+
+
+@pytest.mark.parametrize("actor", ["viewer", "outsider"])
+def test_viewer_and_outsider_cannot_set_ip(db: psycopg.Connection, ws: Ws, actor: str) -> None:
+    with (
+        as_role(db, "authenticated", getattr(ws, actor)),
+        expect_error(db, errors.InsufficientPrivilege),
+    ):
+        _one(db, IP, (ws.asset, "10.0.0.9"))
+
+
+def test_asset_ip_not_directly_writable(db: psycopg.Connection, ws: Ws) -> None:
+    """IP 도 검증을 거치도록 update_asset_ip() 로만 바꾼다."""
+    with (
+        as_role(db, "authenticated", ws.owner),
+        expect_error(db, errors.InsufficientPrivilege),
+    ):
+        db.execute("update assets set ip_address = '10.9.9.9' where id = %s", (ws.asset,))

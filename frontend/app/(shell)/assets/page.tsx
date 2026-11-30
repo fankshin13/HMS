@@ -2,13 +2,20 @@ import { Server } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ImportanceForm } from "@/components/assets/importance-form";
+import { AssetFilterForm } from "@/components/assets/asset-filter-form";
 import { IpForm } from "@/components/assets/ip-form";
 import { RiskBadge } from "@/components/assessment/risk-badge";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
-import { riskCategory } from "@/lib/assessments/risk";
+import {
+  assetRisk,
+  assetsHref,
+  filterAssets,
+  paginate,
+  parseAssetFilters,
+} from "@/lib/assets/filters";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +31,11 @@ function osLabel(osType: string, version: string | null): string {
     : `${family} ${version}`;
 }
 
-export default async function AssetsPage() {
+export default async function AssetsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const membership = await getMembershipWithRole([
     "owner",
     "operator",
@@ -56,6 +67,12 @@ export default async function AssetsPage() {
     warning: policy.data?.warning_threshold ?? 8,
   };
   const canEdit = membership.role !== "viewer";
+  const filters = parseAssetFilters(await searchParams);
+  const filtered = filterAssets(assets.data, filters, thresholds);
+  const { items: pageItems, page, pages } = paginate(filtered, filters.page);
+  const filtering = Boolean(
+    filters.q || filters.os || filters.risk || filters.ip,
+  );
 
   return (
     <>
@@ -86,12 +103,20 @@ export default async function AssetsPage() {
           <h2 id="assets-title" className="sr-only">
             자산 목록
           </h2>
+          <AssetFilterForm filters={filters} />
           <p role="status" className="text-body text-muted-foreground">
-            전체 {assets.data.length.toLocaleString("ko-KR")}대 · 최고 위험 점수
-            높은 순
+            {filtering
+              ? `검색 결과 ${filtered.length.toLocaleString("ko-KR")}대 / 전체 ${assets.data.length.toLocaleString("ko-KR")}대`
+              : `전체 ${assets.data.length.toLocaleString("ko-KR")}대`}{" "}
+            · 최고 위험 점수 높은 순{pages > 1 ? ` · ${page}/${pages}쪽` : ""}
           </p>
+          {filtered.length === 0 && (
+            <p className="rounded-md border border-border px-3 py-6 text-center text-body text-muted-foreground">
+              조건에 맞는 자산이 없습니다. 검색어나 필터를 바꿔 보세요.
+            </p>
+          )}
           <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-            {assets.data.map((asset) => {
+            {pageItems.map((asset) => {
               const score = Number(asset.max_risk_score);
               const importance =
                 asset.confidentiality_score +
@@ -123,11 +148,7 @@ export default async function AssetsPage() {
                     </div>
                     <div className="flex flex-col items-start gap-1 text-body sm:items-end">
                       <RiskBadge
-                        category={riskCategory(
-                          score > 0 ? "vulnerable" : "good",
-                          score,
-                          thresholds,
-                        )}
+                        category={assetRisk(asset, thresholds)}
                         score={score}
                       />
                       <span className="text-caption text-muted-foreground">
@@ -170,6 +191,36 @@ export default async function AssetsPage() {
               );
             })}
           </ul>
+          {pages > 1 && (
+            <nav
+              aria-label="페이지"
+              className="flex items-center justify-between gap-2"
+            >
+              {page > 1 ? (
+                <Link
+                  href={assetsHref(filters, page - 1)}
+                  className={buttonStyles.secondary}
+                >
+                  이전
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="text-body text-muted-foreground">
+                {page} / {pages}
+              </span>
+              {page < pages ? (
+                <Link
+                  href={assetsHref(filters, page + 1)}
+                  className={buttonStyles.secondary}
+                >
+                  다음
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          )}
         </section>
       )}
     </>

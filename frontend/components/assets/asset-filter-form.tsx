@@ -1,0 +1,92 @@
+import Link from "next/link";
+import { buttonStyles } from "@/components/common/button-styles";
+import { inputStyles, labelStyles } from "@/components/common/form-styles";
+import {
+  type AssetFilters,
+  RISK_FILTERS,
+  RISK_FILTER_LABELS,
+} from "@/lib/assets/filters";
+
+/** 자산 검색·필터 (GET 폼이라 자바스크립트 없이도 동작) */
+export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
+  return (
+    <form
+      method="get"
+      role="search"
+      aria-label="자산 검색"
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
+    >
+      <div className="flex flex-col gap-1">
+        <label htmlFor="asset-q" className={labelStyles}>
+          호스트명 또는 IP
+        </label>
+        <input
+          id="asset-q"
+          name="q"
+          type="search"
+          defaultValue={filters.q ?? ""}
+          maxLength={100}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="예: web-01, 10.0.1"
+          className={inputStyles}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="asset-os" className={labelStyles}>
+          운영체제
+        </label>
+        <select
+          id="asset-os"
+          name="os"
+          defaultValue={filters.os ?? ""}
+          className={inputStyles}
+        >
+          <option value="">전체</option>
+          <option value="linux">Linux</option>
+          <option value="windows">Windows</option>
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="asset-risk" className={labelStyles}>
+          최고 위험 등급
+        </label>
+        <select
+          id="asset-risk"
+          name="risk"
+          defaultValue={filters.risk ?? ""}
+          className={inputStyles}
+        >
+          <option value="">전체</option>
+          {RISK_FILTERS.map((risk) => (
+            <option key={risk} value={risk}>
+              {RISK_FILTER_LABELS[risk]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="asset-ip" className={labelStyles}>
+          IP
+        </label>
+        <select
+          id="asset-ip"
+          name="ip"
+          defaultValue={filters.ip ?? ""}
+          className={inputStyles}
+        >
+          <option value="">전체</option>
+          <option value="missing">IP 미입력만</option>
+        </select>
+      </div>
+      <div className="flex gap-2">
+        <button type="submit" className={buttonStyles.primary}>
+          검색
+        </button>
+        <Link href="/assets" className={buttonStyles.secondary}>
+          초기화
+        </Link>
+      </div>
+    </form>
+  );
+}

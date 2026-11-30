@@ -13,7 +13,7 @@
 set -u
 export LC_ALL=C
 
-SCRIPT_VERSION="1.3.0"
+SCRIPT_VERSION="1.3.1"
 HOST="$(hostname 2>/dev/null || uname -n)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 OUT="${HOST}_linux_${STAMP}.txt"
@@ -22,6 +22,17 @@ MAX_LINES=200
 if [ "$(id -u)" -ne 0 ]; then
   echo "root 권한이 필요합니다: sudo bash $0" >&2
   exit 1
+fi
+
+# 운영 서버 보호: 이 스크립트와 하위 명령(find 등)을 가장 낮은 CPU·디스크 우선순위로 돌린다.
+# 업무 프로세스가 먼저 자원을 쓰고, 점검은 남는 자원으로 진행된다(판정 결과는 같고 시간만 늘 수 있음).
+# ionice -c2 -n7(best-effort 최저)을 쓰는 이유: -c3(idle)은 디스크가 계속 바쁘면 점검이 끝나지 않을 수 있다.
+# 끄려면: KISA_NORMAL_PRIORITY=1 sudo -E bash kisa_check_linux.sh
+if [ -z "${KISA_NORMAL_PRIORITY:-}" ]; then
+  renice -n 19 -p $$ >/dev/null 2>&1 || true
+  if command -v ionice >/dev/null 2>&1; then
+    ionice -c2 -n7 -p $$ >/dev/null 2>&1 || true
+  fi
 fi
 
 # 명령과 출력(최대 MAX_LINES 줄)을 함께 남긴다.

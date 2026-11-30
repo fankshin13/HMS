@@ -70,6 +70,11 @@ Supabase 기본 메일은 시간당 발송량이 매우 적고 프로젝트 팀�
 - 발신 도메인을 인증하지 않으면 Resend 는 시험용 주소(`onboarding@resend.dev`)로 **Resend 가입 계정 본인 메일에만** 보낼 수 있다. 팀원 초대 전에는 별도 도메인을 인증(SPF·DKIM DNS 등록)해야 한다.
 - 발송 한도 초과·연속 요청 시 화면은 "1시간 뒤 다시 시도" / "N초 뒤 다시 요청" 으로 안내한다(`frontend/lib/auth/otp-errors.ts`).
 
+### 워커 시작 점검
+워커는 시작할 때 비공개 버킷(`diagnostic-raw`, `reports`) 정보를 service role 키로 읽어 본다. 실패하면
+`시작 점검 실패: … SUPABASE_SERVICE_ROLE_KEY …` 를 로그에 남기고 종료하므로(Fly 는 재시작 반복),
+Fly 대시보드 → `hmva-worker` → Live Logs 에서 바로 원인을 볼 수 있다. 키 값은 로그에 남기지 않는다.
+
 ## 4. 2단계: 사내 클라우드 VM 이관
 VM 권장 사양: 2 vCPU / 4GB 이상(워커 3대 병렬 시 4 vCPU / 8GB), Ubuntu 24.04 LTS, Docker Engine + Compose v2.
 아웃바운드 허용: `<ref>.supabase.co`(HTTPS 443), Supabase 풀러(5432 또는 6543). 인바운드: 사내 L7 → VM 3000 만.

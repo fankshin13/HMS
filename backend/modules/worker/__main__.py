@@ -14,7 +14,12 @@ import time
 import psycopg
 
 from modules.worker.reports import claim_next_report_job, generate_reports, purge_expired
-from modules.worker.storage import BUCKET, REPORT_BUCKET, SupabaseStorageSource
+from modules.worker.storage import (
+    BUCKET,
+    REPORT_BUCKET,
+    StorageAccessError,
+    SupabaseStorageSource,
+)
 from modules.worker.tasks import claim_next_run, run_assessment_parsing
 
 IDLE_SECONDS = 2
@@ -31,6 +36,12 @@ def main(argv: list[str] | None = None) -> None:
     if not dsn:
         sys.exit("DATABASE_URL 이 필요합니다")
     source = SupabaseStorageSource.from_env()
+    try:
+        source.check_access()
+    except StorageAccessError as exc:
+        logging.critical("시작 점검 실패: %s", exc)
+        sys.exit(f"시작 점검 실패: {exc}")
+    logging.info("시작 점검 통과: 저장소 버킷 %s·%s 접근 가능", BUCKET, REPORT_BUCKET)
     reports, raw = source.bucket(REPORT_BUCKET), source.bucket(BUCKET)
     last_housekeeping = 0.0
 

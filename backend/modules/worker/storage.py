@@ -25,13 +25,46 @@ class ReportStore(Protocol):
     def delete(self, paths: list[str]) -> None: ...
 
 
+class StorageAccessError(RuntimeError):
+    """워커가 비공개 버킷에 접근하지 못한다(대개 SUPABASE_SERVICE_ROLE_KEY 가 잘못됨)."""
+
+
 class SupabaseStorageSource:
-    def __init__(self, supabase_url: str, service_role_key: str) -> None:
+    def __init__(
+        self,
+        supabase_url: str,
+        service_role_key: str,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
         self._client = httpx.Client(
             base_url=f"{supabase_url.rstrip('/')}/storage/v1",
             headers={"Authorization": f"Bearer {service_role_key}", "apikey": service_role_key},
             timeout=30,
+            transport=transport,
         )
+
+    def check_access(self, buckets: tuple[str, ...] = (BUCKET, REPORT_BUCKET)) -> None:
+        """시작 시 점검: 비공개 버킷 정보를 읽을 수 있어야 한다.
+
+        잘못된 키는 익명 요청처럼 처리되어 '버킷 없음'으로 보인다.
+        업로드가 실패하기 전에 여기서 멈춘다.
+        키 값은 어떤 메시지에도 넣지 않는다.
+        """
+        for name in buckets:
+            try:
+                response = self._client.get(f"/bucket/{quote(name)}")
+            except httpx.HTTPError as exc:
+                raise StorageAccessError(
+                    f"저장소에 연결하지 못했습니다({type(exc).__name__}). "
+                    "SUPABASE_URL 을 확인하세요"
+                ) from exc
+            if response.status_code != 200:
+                raise StorageAccessError(
+                    f"비공개 버킷 '{name}' 에 접근하지 못했습니다"
+                    f"(HTTP {response.status_code}). "
+                    "SUPABASE_SERVICE_ROLE_KEY 가 이 프로젝트의 "
+                    "service role(secret) 키인지 확인하세요"
+                )
 
     @classmethod
     def from_env(cls) -> "SupabaseStorageSource":

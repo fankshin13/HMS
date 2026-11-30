@@ -23,7 +23,7 @@ sudo bash kisa_check_linux.sh
 - 자동으로 최저 우선순위(`nice 19`, `ionice best-effort 7`)로 실행된다. 업무 부하가 높으면 시간이 더 걸릴 수 있다.
 - 실행 시간을 서버 목록에 기록한다(1단계 결과로 이후 일정 산정).
 
-### Windows (스크립트 1.2.0)
+### Windows (스크립트 1.2.1 이상)
 - 관리자 권한 명령 프롬프트에서:
 ```
 certutil -hashfile kisa_check_windows.bat SHA256

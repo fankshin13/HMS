@@ -65,3 +65,61 @@ export async function updateImportance(
     message: `저장했습니다. 판정 결과 ${count.success ? count.data.recalculated_items : 0}건의 위험 점수를 다시 계산했습니다.`,
   };
 }
+
+export type IpState = { status: "idle" | "saved" | "error"; message: string };
+
+const ipSchema = z.object({
+  assetId: z.string().uuid(),
+  ipAddress: z.string().trim().max(45, "IP 주소가 너무 깁니다."),
+});
+
+/** 자산 IP 직접 입력(업로드 시 IP 는 가명 처리되므로). 빈 값이면 지운다. 형식 검증은 DB 함수가 한다. */
+export async function updateAssetIp(
+  _prev: IpState,
+  formData: FormData,
+): Promise<IpState> {
+  const parsed = ipSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success)
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "입력값을 확인해 주세요.",
+    };
+
+  const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
+  const membership = userId ? await getMembership(supabase, userId) : null;
+  if (!membership || membership.role === "viewer")
+    return {
+      status: "error",
+      message: "자산 IP 는 소유자 또는 작업자만 바꿀 수 있습니다.",
+    };
+
+  const { error } = await supabase.rpc("update_asset_ip", {
+    p_asset_id: parsed.data.assetId,
+    p_ip_address: parsed.data.ipAddress,
+  });
+  if (error) {
+    if (error.code === "22023")
+      return {
+        status: "error",
+        message: "IPv4 또는 IPv6 단일 주소로 입력해 주세요. (예: 10.0.0.5)",
+      };
+    if (error.code === "42501")
+      return {
+        status: "error",
+        message: "자산을 찾을 수 없거나 권한이 없습니다.",
+      };
+    console.error("자산 IP 변경 실패", error.code);
+    return {
+      status: "error",
+      message: "IP 를 저장하지 못했습니다. 다시 시도해 주세요.",
+    };
+  }
+  revalidatePath("/assets");
+  return {
+    status: "saved",
+    message: parsed.data.ipAddress
+      ? "IP 를 저장했습니다."
+      : "IP 를 지웠습니다.",
+  };
+}

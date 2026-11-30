@@ -2,6 +2,7 @@ import { ClipboardList, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
+import { RunList } from "@/components/assessments/run-list";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { Forbidden } from "@/components/common/forbidden";
@@ -47,7 +48,7 @@ export default async function AssessmentsPage({
   } = await supabase
     .from("assessment_runs")
     .select(
-      "id, title, status, total_assets, vulnerable_items_count, created_at, completed_at",
+      "id, title, status, total_assets, vulnerable_items_count, created_at, completed_at, raw_logs_purged_at",
       {
         count: "exact",
       },
@@ -73,7 +74,7 @@ export default async function AssessmentsPage({
     <>
       <PageHeader
         title="진단 차수"
-        description="진행 중이거나 완료된 취약점 진단 차수를 최신순으로 보여 줍니다."
+        description="진행 중이거나 완료된 취약점 진단 차수를 최신순으로 보여 줍니다. 보고서를 받은 차수는 골라서 원본 로그를 한 번에 파기할 수 있습니다(판정 결과와 보고서는 유지)."
         actions={newAssessment}
       />
       {runs.length === 0 ? (
@@ -91,41 +92,24 @@ export default async function AssessmentsPage({
           <p role="status" className="text-body text-muted-foreground">
             전체 {total.toLocaleString("ko-KR")}건
           </p>
-          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-            {runs.map((run) => (
-              <li key={run.id}>
-                <Link
-                  href={`/assessments/${run.id}`}
-                  className="grid min-h-11 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-card sm:grid-cols-[1fr_8rem_6rem_7rem]"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">
-                      {run.title}
-                    </span>
-                    <span className="block text-caption text-muted-foreground">
-                      {formatSeoulDateTime(run.created_at)} 등록
-                      <span className="sm:hidden">
-                        {" "}
-                        · 자산 {run.total_assets}대 · 취약{" "}
-                        {run.vulnerable_items_count}건
-                      </span>
-                    </span>
-                  </span>
-                  <span className="hidden text-body sm:block">
-                    자산 {run.total_assets}대
-                  </span>
-                  <span className="hidden text-body sm:block">
-                    취약 {run.vulnerable_items_count.toLocaleString("ko-KR")}
-                  </span>
-                  <span
-                    className={`text-body font-medium ${STATUS_TONES[run.status] ?? (isInProgress(run.status) ? "text-primary" : "")}`}
-                  >
-                    {RUN_STATUS_LABELS[run.status]}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <RunList
+            canPurge={canUpload}
+            runs={runs.map((run) => ({
+              id: run.id,
+              title: run.title,
+              statusLabel: RUN_STATUS_LABELS[run.status],
+              statusTone:
+                STATUS_TONES[run.status] ??
+                (isInProgress(run.status) ? "text-primary" : ""),
+              inProgress: isInProgress(run.status),
+              totalAssets: run.total_assets,
+              vulnerable: run.vulnerable_items_count,
+              createdLabel: formatSeoulDateTime(run.created_at),
+              purgedLabel: run.raw_logs_purged_at
+                ? formatSeoulDateTime(run.raw_logs_purged_at)
+                : null,
+            }))}
+          />
           {pages > 1 && (
             <nav
               aria-label="페이지"

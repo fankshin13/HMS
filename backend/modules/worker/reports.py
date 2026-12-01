@@ -17,6 +17,7 @@ from uuid import UUID
 import psycopg
 
 from modules.renderer.docx_builder import build_docx
+from modules.renderer.logo import normalize_logo
 from modules.renderer.model import (
     CHANGES,
     REPORT_TYPES,
@@ -95,13 +96,15 @@ def claim_next_report_job(conn: psycopg.Connection) -> tuple[UUID, UUID] | None:
 # --- 데이터 적재 (서비스 계층) -------------------------------------------------------------------
 
 RUN = """
-select r.title, r.created_at, t.name,
+select r.title, r.created_at, coalesce(s.company_name, t.name),
   coalesce(p.critical_threshold, 15), coalesce(p.warning_threshold, 8),
   coalesce(p.confidentiality_weight, 1.00), coalesce(p.integrity_weight, 1.00),
-  coalesce(p.availability_weight, 1.00)
+  coalesce(p.availability_weight, 1.00),
+  coalesce(s.classification, '대외비'), s.logo
 from public.assessment_runs r
 join public.tenants t on t.id = r.tenant_id
 left join public.risk_scoring_policies p on p.tenant_id = r.tenant_id
+left join public.report_settings s on s.tenant_id = r.tenant_id
 where r.id = %s and r.tenant_id = %s
 """
 
@@ -297,6 +300,8 @@ def load_report_data(
         overrides=overrides,
         quarantined=quarantined,
         comparison=load_comparison(conn, run_id),
+        classification=run[8],
+        logo_png=normalize_logo(run[9]),
     )
 
 

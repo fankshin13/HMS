@@ -831,6 +831,52 @@ export type Database = {
           },
         ];
       };
+      report_settings: {
+        Row: {
+          classification: string;
+          company_name: string | null;
+          logo: string | null;
+          logo_content_type: string | null;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          classification?: string;
+          company_name?: string | null;
+          logo?: string | null;
+          logo_content_type?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          classification?: string;
+          company_name?: string | null;
+          logo?: string | null;
+          logo_content_type?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "report_settings_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "report_settings_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       risk_scoring_policies: {
         Row: {
           availability_weight: number;
@@ -1108,6 +1154,14 @@ export type Database = {
         Args: { p_invitation_id: string };
         Returns: undefined;
       };
+      save_report_settings: {
+        Args: {
+          p_classification: string;
+          p_company_name: string;
+          p_tenant_id: string;
+        };
+        Returns: undefined;
+      };
       save_risk_policy: {
         Args: {
           p_availability_weight: number;
@@ -1118,6 +1172,10 @@ export type Database = {
           p_warning_threshold: number;
         };
         Returns: Json;
+      };
+      set_report_logo: {
+        Args: { p_logo_base64?: string; p_tenant_id: string };
+        Returns: string;
       };
       update_asset_importance: {
         Args: {

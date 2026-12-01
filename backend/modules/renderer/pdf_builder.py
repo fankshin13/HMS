@@ -26,12 +26,18 @@ CSS = """
 @page {
   size: A4;
   margin: 20mm 18mm 18mm;
-  @top-right { content: "%(header)s"; font-size: 7.5pt; color: #667085; }
-  @bottom-center { content: counter(page) " / " counter(pages); font-size: 8pt; color: #667085; }
+  @top-right { content: %(header)s; font-size: 7.5pt; color: #667085; }
+  @bottom-center { content: %(footer)s counter(page) " / " counter(pages);
+                   font-size: 8pt; color: #667085; }
 }
 @page cover { @top-right { content: none; } @bottom-center { content: none; } }
 html { font-family: %(families)s; font-size: 9.5pt; color: #1D2939; line-height: 1.5; }
 .cover { page: cover; padding-top: 70mm; text-align: center; }
+.cover.with-logo { padding-top: 25mm; }
+.cover .logo { margin: 0 0 18mm; }
+.cover .logo img { max-width: 60mm; max-height: 30mm; }
+.cover .mark { text-align: right; color: #B42318; font-weight: 700; font-size: 10pt;
+               margin: -20mm 0 0; height: 20mm; }
 .cover h1 { font-size: 24pt; margin: 0 0 6mm; }
 .cover .sub { color: #667085; font-size: 12pt; margin-bottom: 30mm; }
 .cover table { text-align: left; }
@@ -57,6 +63,17 @@ pre { background: #F4F5F7; padding: 2mm 3mm; font-family: "DejaVu Sans Mono", mo
 figure { margin: 2mm 0 5mm; text-align: center; break-inside: avoid; }
 figure img { max-width: 100%%; }
 """
+
+
+def css_string(text: str) -> str:
+    """CSS 문자열 리터럴: 따옴표·역슬래시·줄바꿈 등 제어 문자를 16진 이스케이프한다."""
+    out = []
+    for ch in text:
+        if ch in {'"', "\\"} or ord(ch) < 0x20 or ord(ch) == 0x7F:
+            out.append(f"\\{ord(ch):x} ")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
 
 
 def _font_faces() -> str:
@@ -105,13 +122,29 @@ def _key_values(block: KeyValues) -> str:
 
 def to_html(doc: Document) -> str:
     families = ", ".join(f"'{f}'" for f in (FAMILY, *FALLBACK_FAMILIES)) + ", sans-serif"
-    css = _font_faces() + CSS % {"header": doc.header.replace('"', "'"), "families": families}
+    css = _font_faces() + CSS % {
+        "header": css_string(doc.header),
+        "footer": css_string(f"{doc.footer} · ") if doc.footer else "",
+        "families": families,
+    }
     parts: list[str] = []
     for block in doc.blocks:
         match block:
             case Cover():
+                mark = (
+                    f'<div class="mark">{escape(block.classification)}</div>'
+                    if block.classification
+                    else ""
+                )
+                logo = ""
+                if block.logo_png:
+                    data = base64.b64encode(block.logo_png).decode("ascii")
+                    logo = (
+                        f'<div class="logo"><img src="data:image/png;base64,{data}" alt=""></div>'
+                    )
+                css_class = "cover with-logo" if logo else "cover"
                 parts.append(
-                    f'<section class="cover"><h1>{escape(block.title)}</h1>'
+                    f'<section class="{css_class}">{mark}{logo}<h1>{escape(block.title)}</h1>'
                     f'<div class="sub">{escape(block.subtitle)}</div>'
                     f"{_key_values(KeyValues(block.meta))}</section>"
                 )

@@ -100,13 +100,22 @@ def _cover(kind: ReportType, data: ReportData, subtitle: str) -> Cover:
     return Cover(
         title=REPORT_TITLES[kind],
         subtitle=subtitle,
+        logo_png=data.logo_png,
+        classification=data.classification,
         meta=[
-            ("기관", data.organization),
+            ("회사", data.organization),
             ("진단명", data.run_title),
             ("진단 등록일", _date(data.run_created_at)),
             ("보고서 작성일", _date(data.generated_at)),
             ("진단 기준", STANDARD),
         ],
+    )
+
+
+def _document(kind: ReportType, data: ReportData, blocks: list[Block]) -> Document:
+    footer = " · ".join(p for p in (data.organization, data.classification) if p)
+    return Document(
+        REPORT_TITLES[kind], f"{data.organization} · {data.run_title}", blocks, footer=footer
     )
 
 
@@ -385,7 +394,7 @@ def detailed(data: ReportData) -> Document:
             Heading("5. 수동 검토 필요(격리) 결과 파일"),
             _quarantine_table(data),
         ]
-    return Document(REPORT_TITLES["detailed"], f"{data.organization} · {data.run_title}", blocks)
+    return _document("detailed", data, blocks)
 
 
 def _quarantine_table(data: ReportData) -> Table:
@@ -473,7 +482,7 @@ def summary(data: ReportData) -> Document:
         Heading("6. 종합 의견"),
         *[Paragraph(line) for line in _opinion(data)],
     ]
-    return Document(REPORT_TITLES["summary"], f"{data.organization} · {data.run_title}", blocks)
+    return _document("summary", data, blocks)
 
 
 def _rate(good: int, vulnerable: int) -> str:
@@ -641,7 +650,7 @@ def risk_plan(data: ReportData) -> Document:
     ]
     if data.quarantined:
         blocks += [Heading("부록 B. 수동 검토 필요(격리) 결과 파일"), _quarantine_table(data)]
-    return Document(REPORT_TITLES["risk_plan"], f"{data.organization} · {data.run_title}", blocks)
+    return _document("risk_plan", data, blocks)
 
 
 def _short(text: str, limit: int = 160) -> str:

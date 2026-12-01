@@ -11,17 +11,19 @@ import pytest
 
 from modules.renderer import analysis
 from modules.renderer.docx_builder import build_docx
+from modules.renderer.logo import normalize_logo
 from modules.renderer.model import (
     REPORT_TYPES,
     Change,
     ChangeRow,
     Code,
     Comparison,
+    Cover,
     Document,
     Status,
     Table,
 )
-from modules.renderer.pdf_builder import build_pdf, to_html
+from modules.renderer.pdf_builder import build_pdf, css_string, to_html
 from modules.renderer.reports import BUILDERS, SNIPPET_LINES, detailed, risk_plan, summary
 from tests.renderer.sample import GENERATED, sample
 
@@ -229,3 +231,75 @@ def test_summary_shows_top_worse_items_and_opinion() -> None:
         if isinstance(b, Table) and b.headers[0] == "구분" and len(b.headers) > 3
     )
     assert len(table.rows) == 10 and table.rows[0][2].text.startswith("W-01")
+
+
+# --- 보고서 표기(회사명·보안등급·로고) ---------------------------------------------------------
+
+
+def _logo_png(width: int = 400, height: int = 100) -> bytes:
+    from PIL import Image as PILImage
+
+    out = io.BytesIO()
+    PILImage.new("RGB", (width, height), (200, 30, 30)).save(out, format="PNG")
+    return out.getvalue()
+
+
+def _footer_xml(docx: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(docx)) as archive:
+        name = next(n for n in archive.namelist() if n.startswith("word/footer"))
+        return archive.read(name).decode()
+
+
+def test_branding_on_cover_header_and_footer() -> None:
+    data = replace(
+        sample(2),
+        organization="교촌에프앤비",
+        classification="대외비",
+        logo_png=normalize_logo(_logo_png()),
+    )
+    for kind in REPORT_TYPES:
+        doc = BUILDERS[kind](data)
+        assert doc.header == "교촌에프앤비 · 2026 하반기 정기 진단"
+        assert doc.footer == "교촌에프앤비 · 대외비"
+        docx = build_docx(doc)
+        footer = _footer_xml(docx)
+        assert "교촌에프앤비 · 대외비 · " in footer and "NUMPAGES" in footer
+        with zipfile.ZipFile(io.BytesIO(docx)) as archive:
+            assert any(n.startswith("word/media/") for n in archive.namelist())
+        assert ("회사", "교촌에프앤비") in next(b for b in doc.blocks if isinstance(b, Cover)).meta
+    html = to_html(detailed(data))
+    assert 'content: "교촌에프앤비 · 대외비 · " counter(page)' in html
+    assert '<div class="mark">대외비</div>' in html and 'class="logo"' in html
+
+
+def test_empty_classification_is_omitted() -> None:
+    data = replace(sample(2), organization="교촌", classification="")
+    doc = summary(data)
+    assert doc.footer == "교촌"
+    cover = next(b for b in doc.blocks if isinstance(b, Cover))
+    assert cover.classification == "" and cover.logo_png is None
+    assert 'class="mark"' not in to_html(doc)
+
+
+def test_css_string_escapes_quotes_and_backslashes() -> None:
+    assert css_string('A"B\\C') == '"A\\22 B\\5c C"'
+    html = to_html(replace(detailed(sample(2)), header='x"} body{display:none', footer="a\\b"))
+    assert 'content: "x\\22 } body{display:none"' in html
+    assert "a\\5c b" in html
+
+
+def test_normalize_logo_rejects_bad_images_and_shrinks_big_ones() -> None:
+    from PIL import Image as PILImage
+
+    assert normalize_logo(None) is None
+    assert normalize_logo(b"\x89PNG\r\n\x1a\n" + b"\x00" * 40) is None
+    assert normalize_logo(b"<svg/>") is None
+    big = normalize_logo(_logo_png(3000, 600))
+    assert big is not None
+    with PILImage.open(io.BytesIO(big)) as image:
+        assert image.format == "PNG" and image.size == (1200, 240)
+
+
+def test_pdf_with_logo_is_generated() -> None:
+    data = replace(sample(2), organization="교촌에프앤비", logo_png=normalize_logo(_logo_png()))
+    assert build_pdf(summary(data)).startswith(b"%PDF")

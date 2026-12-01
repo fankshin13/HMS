@@ -133,6 +133,8 @@ class ReportData:
     overrides: list[OverrideRow] = field(default_factory=list)
     quarantined: list[QuarantinedLog] = field(default_factory=list)
     comparison: Comparison | None = None
+    classification: str = ""  # 바닥글·표지 보안등급 문구(비우면 생략)
+    logo_png: bytes | None = None  # 정규화된 표지 로고
 
 
 # --- 중립 문서 블록 ----------------------------------------------------------------------------
@@ -197,6 +199,8 @@ class Cover:
     title: str
     subtitle: str
     meta: list[tuple[str, str]]
+    logo_png: bytes | None = None
+    classification: str = ""
 
 
 Block = Heading | Paragraph | Table | KeyValues | Code | Image | PageBreak | Cover
@@ -207,3 +211,4 @@ class Document:
     title: str
     header: str
     blocks: list[Block]
+    footer: str = ""  # 쪽 번호 앞에 붙는 문구(회사명·보안등급)

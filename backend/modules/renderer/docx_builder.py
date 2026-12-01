@@ -20,6 +20,7 @@ from docx.text.paragraph import Paragraph as DocxParagraph
 from docx.text.run import Run
 
 from modules.renderer.fonts import DOCX_EAST_ASIA
+from modules.renderer.logo import logo_aspect
 from modules.renderer.model import (
     Cell,
     Code,
@@ -127,10 +128,10 @@ class _Builder:
             fonts = OxmlElement("w:rFonts")
             r_pr.insert(0, fonts)
         fonts.set(qn("w:eastAsia"), DOCX_EAST_ASIA)
-        self._header_footer(doc.header)
+        self._header_footer(doc.header, doc.footer)
         self.doc.core_properties.title = doc.title
 
-    def _header_footer(self, text: str) -> None:
+    def _header_footer(self, text: str, footer: str) -> None:
         section = self.doc.sections[0]
         head = section.header.paragraphs[0]
         head.alignment = WD_ALIGN_PARAGRAPH.RIGHT
@@ -139,12 +140,22 @@ class _Builder:
         run.font.color.rgb = TONE_COLORS["muted"]
         foot = section.footer.paragraphs[0]
         foot.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        self._page_field(foot)
+        if footer:
+            self._footer_text(foot, f"{footer} · ")
+        self._page_field(foot, "PAGE")
+        self._footer_text(foot, " / ")
+        self._page_field(foot, "NUMPAGES")
 
-    def _page_field(self, paragraph: DocxParagraph) -> None:
+    def _footer_text(self, paragraph: DocxParagraph, text: str) -> None:
+        run = paragraph.add_run(text)
+        _font(run, size=8)
+        run.font.color.rgb = TONE_COLORS["muted"]
+
+    def _page_field(self, paragraph: DocxParagraph, field: str) -> None:
         run = paragraph.add_run()
         _font(run, size=8)
-        for kind, text in (("begin", None), (None, "PAGE"), ("end", None)):
+        run.font.color.rgb = TONE_COLORS["muted"]
+        for kind, text in (("begin", None), (None, field), ("end", None)):
             if kind:
                 element = OxmlElement("w:fldChar")
                 element.set(qn("w:fldCharType"), kind)
@@ -178,7 +189,25 @@ class _Builder:
         return buffer.getvalue()
 
     def cover(self, block: Cover) -> None:
-        for _ in range(6):
+        if block.classification:
+            mark = self.doc.add_paragraph()
+            mark.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            run = mark.add_run(block.classification)
+            _font(run, size=10)
+            run.bold = True
+            run.font.color.rgb = TONE_COLORS["danger"]
+        if block.logo_png:
+            # 가로 6cm·세로 3cm 안에 들어가게(비율 유지)
+            width = min(6.0, 3.0 / max(logo_aspect(block.logo_png), 0.01))
+            for _ in range(2):
+                self.doc.add_paragraph()
+            logo = self.doc.add_paragraph()
+            logo.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            logo.add_run().add_picture(io.BytesIO(block.logo_png), width=Cm(width))
+            spacing = 2
+        else:
+            spacing = 6
+        for _ in range(spacing):
             self.doc.add_paragraph()
         title = self.doc.add_paragraph()
         title.alignment = WD_ALIGN_PARAGRAPH.CENTER

@@ -181,6 +181,28 @@ def test_report_includes_comparison_with_previous_run(conn: psycopg.Connection) 
         assert "이전 진단 대비 변화" in xml and "2026 상반기 정기 진단" in xml and "악화" in xml
 
 
+def test_report_data_uses_report_settings(conn: psycopg.Connection) -> None:
+    from PIL import Image as PILImage
+
+    run = analyzed(conn)
+    default = load_report_data(conn, run.run, run.tenant, NOW)
+    assert (default.organization, default.classification, default.logo_png) == (
+        "워커 테스트",
+        "대외비",
+        None,
+    )
+    logo = io.BytesIO()
+    PILImage.new("RGB", (300, 80), (10, 10, 10)).save(logo, format="JPEG")
+    conn.execute(
+        "insert into report_settings (tenant_id, company_name, classification, logo, "
+        "logo_content_type) values (%s, '교촌에프앤비', '', %s, 'image/jpeg')",
+        (run.tenant, logo.getvalue()),
+    )
+    data = load_report_data(conn, run.run, run.tenant, NOW)
+    assert (data.organization, data.classification) == ("교촌에프앤비", "")
+    assert data.logo_png and data.logo_png.startswith(b"\x89PNG")
+
+
 def test_upload_failure_marks_job_failed_and_cleans_up(conn: psycopg.Connection) -> None:
     run = analyzed(conn)
     queue(conn, run)

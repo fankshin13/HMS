@@ -1,6 +1,7 @@
 import {
   ClipboardCheck,
   ClipboardList,
+  FileBadge,
   FileCode,
   History,
   LayoutDashboard,
@@ -73,6 +74,12 @@ export const NAVIGATION: NavigationGroup[] = [
         roles: ["owner"],
       },
       {
+        title: "보고서 표기",
+        href: "/settings/report",
+        icon: FileBadge,
+        roles: ["owner"],
+      },
+      {
         title: "팀원 관리",
         href: "/settings/team",
         icon: Users,
@@ -113,6 +120,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   compare: "진단 비교",
   settings: "설정",
   "risk-policy": "위험도 정책",
+  report: "보고서 표기",
   team: "팀원 관리",
   audit: "접속·작업 기록",
 };

@@ -636,6 +636,87 @@ export type Database = {
           },
         ];
       };
+      remediation_evidence: {
+        Row: {
+          content_type: string | null;
+          created_at: string;
+          file_name: string | null;
+          id: string;
+          note: string | null;
+          sha256: string | null;
+          size_bytes: number | null;
+          storage_path: string | null;
+          task_id: string;
+          tenant_id: string;
+          uploaded_by: string;
+          void_reason: string | null;
+          voided_at: string | null;
+          voided_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          content_type?: string | null;
+          created_at?: string;
+          file_name?: string | null;
+          id?: string;
+          note?: string | null;
+          sha256?: string | null;
+          size_bytes?: number | null;
+          storage_path?: string | null;
+          task_id: string;
+          tenant_id: string;
+          uploaded_by: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Update: {
+          content_type?: string | null;
+          created_at?: string;
+          file_name?: string | null;
+          id?: string;
+          note?: string | null;
+          sha256?: string | null;
+          size_bytes?: number | null;
+          storage_path?: string | null;
+          task_id?: string;
+          tenant_id?: string;
+          uploaded_by?: string;
+          void_reason?: string | null;
+          voided_at?: string | null;
+          voided_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "remediation_evidence_task_fk";
+            columns: ["task_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "remediation_tasks";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_evidence_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "remediation_evidence_uploader_fk";
+            columns: ["uploaded_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_evidence_voider_fk";
+            columns: ["voided_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
       remediation_tasks: {
         Row: {
           accepted_at: string | null;
@@ -1146,6 +1227,17 @@ export type Database = {
         };
         Returns: Json;
       };
+      register_remediation_evidence: {
+        Args: {
+          p_content_type?: string;
+          p_file_name?: string;
+          p_note?: string;
+          p_sha256?: string;
+          p_storage_path?: string;
+          p_task_id: string;
+        };
+        Returns: string;
+      };
       request_report_generation: {
         Args: { p_force?: boolean; p_run_id: string };
         Returns: Json;
@@ -1201,6 +1293,10 @@ export type Database = {
           p_task_id: string;
         };
         Returns: Json;
+      };
+      void_remediation_evidence: {
+        Args: { p_evidence_id: string; p_reason: string };
+        Returns: undefined;
       };
     };
     Enums: {

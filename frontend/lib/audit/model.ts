@@ -6,6 +6,7 @@ export const AUDIT_CATEGORIES = [
   "raw_purge",
   "item_override",
   "remediation",
+  "evidence_download",
   "audit_export",
 ] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -16,6 +17,7 @@ export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
   raw_purge: "원본 파기",
   item_override: "판정 변경",
   remediation: "조치 과제 변경",
+  evidence_download: "증빙 다운로드",
   audit_export: "기록 내려받기",
 };
 

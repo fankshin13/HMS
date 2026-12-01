@@ -11,6 +11,10 @@ import {
   BulkSelection,
   RowCheckbox,
 } from "@/components/remediation/bulk-selection";
+import {
+  EvidencePanel,
+  type EvidenceView,
+} from "@/components/remediation/evidence-panel";
 import { TaskForm } from "@/components/remediation/task-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
@@ -153,7 +157,7 @@ export default async function RemediationPage({
 
   const codes = [...new Set(tasks.map((t) => t.item_code))];
   const taskIds = tasks.map((t) => t.id);
-  const [guides, events] = await Promise.all([
+  const [guides, events, evidence] = await Promise.all([
     codes.length
       ? supabase
           .from("compliance_guidelines")
@@ -167,11 +171,20 @@ export default async function RemediationPage({
           .in("task_id", taskIds)
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
+    taskIds.length
+      ? supabase
+          .from("remediation_evidence")
+          .select(
+            "id, task_id, file_name, content_type, size_bytes, note, uploaded_by, created_at, voided_at, voided_by, void_reason",
+          )
+          .in("task_id", taskIds)
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  if (guides.error || events.error) {
+  if (guides.error || events.error || evidence.error) {
     console.error(
       "조치 과제 부가 정보 조회 실패",
-      guides.error?.code ?? events.error?.code,
+      guides.error?.code ?? events.error?.code ?? evidence.error?.code,
     );
     throw new Error("조치 과제를 불러오지 못했습니다");
   }
@@ -181,6 +194,29 @@ export default async function RemediationPage({
   const eventsByTask = new Map<string, NonNullable<typeof events.data>>();
   for (const e of events.data ?? []) {
     eventsByTask.set(e.task_id, [...(eventsByTask.get(e.task_id) ?? []), e]);
+  }
+
+  const evidenceByTask = new Map<string, EvidenceView[]>();
+  for (const e of evidence.data ?? []) {
+    const view: EvidenceView = {
+      id: e.id,
+      fileName: e.file_name,
+      contentType: e.content_type,
+      sizeBytes: e.size_bytes,
+      note: e.note,
+      uploader: userName.get(e.uploaded_by) ?? "알 수 없음",
+      createdAt: formatSeoulDateTime(e.created_at),
+      voidedAt: e.voided_at ? formatSeoulDateTime(e.voided_at) : null,
+      voidedBy: e.voided_by ? (userName.get(e.voided_by) ?? null) : null,
+      voidReason: e.void_reason,
+      canVoid:
+        membership.role === "owner" ||
+        (membership.role === "operator" && e.uploaded_by === me?.id),
+    };
+    evidenceByTask.set(e.task_id, [
+      ...(evidenceByTask.get(e.task_id) ?? []),
+      view,
+    ]);
   }
 
   const total = count ?? 0;
@@ -234,6 +270,8 @@ export default async function RemediationPage({
         const label = `${host} ${task.item_code}`;
         const overdue = isOverdue(task.due_date, today, task.status);
         const history = eventsByTask.get(task.id) ?? [];
+        const proofs = evidenceByTask.get(task.id) ?? [];
+        const activeProofs = proofs.filter((e) => !e.voidedAt).length;
         return (
           <li key={task.id} className="flex flex-col gap-2 px-3 py-3">
             <div className="flex items-start gap-1">
@@ -292,6 +330,19 @@ export default async function RemediationPage({
                 </div>
               </div>
             </div>
+            <details className="rounded-md border border-border">
+              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-body">
+                조치 증빙 ({activeProofs})
+              </summary>
+              <div className="border-t border-border p-3">
+                <EvidencePanel
+                  taskId={task.id}
+                  label={label}
+                  items={proofs}
+                  canUpload={canEdit}
+                />
+              </div>
+            </details>
             <details className="rounded-md border border-border">
               <summary className="flex min-h-11 cursor-pointer items-center px-3 text-body">
                 {canEdit && task.status !== "verified"

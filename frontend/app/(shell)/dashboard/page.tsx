@@ -12,6 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BarList } from "@/components/charts/bar-list";
 import { ColumnChart } from "@/components/charts/column-chart";
+import { RemediationOverviewSection } from "@/components/dashboard/remediation-overview";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { Forbidden } from "@/components/common/forbidden";
@@ -20,6 +21,8 @@ import { CATEGORY_LABELS } from "@/lib/assessments/labels";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { complianceRate, dashboardSchema } from "@/lib/dashboard/summary";
 import { formatSeoulDateTime } from "@/lib/format";
+import { seoulToday } from "@/lib/remediation/model";
+import { summarizeRemediation } from "@/lib/remediation/summary";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "대시보드" };
@@ -59,6 +62,29 @@ export default async function DashboardPage() {
   if (!parsed.success)
     throw new Error("대시보드 데이터 형식이 올바르지 않습니다");
   const summary = parsed.data;
+
+  const [tasksRes, usersRes] = await Promise.all([
+    supabase
+      .from("remediation_tasks")
+      .select("status, due_date, assignee_user_id, risk_category")
+      .eq("tenant_id", membership.tenantId),
+    supabase
+      .from("users")
+      .select("id, name")
+      .eq("tenant_id", membership.tenantId),
+  ]);
+  if (tasksRes.error || usersRes.error) {
+    console.error(
+      "조치 이행 현황 조회 실패",
+      tasksRes.error?.code ?? usersRes.error?.code,
+    );
+    throw new Error("대시보드를 불러오지 못했습니다");
+  }
+  const remediation = summarizeRemediation(
+    tasksRes.data,
+    new Map(usersRes.data.map((u) => [u.id, u.name])),
+    seoulToday(),
+  );
   const canUpload = membership.role !== "viewer";
 
   const newAssessment = canUpload ? (
@@ -247,6 +273,10 @@ export default async function DashboardPage() {
           />
         </section>
       </div>
+
+      {remediation.total > 0 && (
+        <RemediationOverviewSection data={remediation} />
+      )}
 
       <section aria-labelledby="top-assets" className="flex flex-col gap-3">
         <h2 id="top-assets" className="text-h3">

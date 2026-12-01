@@ -6,6 +6,7 @@ import {
   RISK_FILTERS,
   RISK_FILTER_LABELS,
 } from "@/lib/assets/filters";
+import { SCHEDULE_FILTERS, SCHEDULE_FILTER_LABELS } from "@/lib/schedule/model";
 
 /** 자산 검색·필터 (GET 폼이라 자바스크립트 없이도 동작) */
 export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
@@ -14,7 +15,7 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
       method="get"
       role="search"
       aria-label="자산 검색"
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] lg:items-end"
     >
       <div className="flex flex-col gap-1">
         <label htmlFor="asset-q" className={labelStyles}>
@@ -77,6 +78,24 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
         >
           <option value="">전체</option>
           <option value="missing">IP 미입력만</option>
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="asset-schedule" className={labelStyles}>
+          진단 일정
+        </label>
+        <select
+          id="asset-schedule"
+          name="schedule"
+          defaultValue={filters.schedule ?? ""}
+          className={inputStyles}
+        >
+          <option value="">전체</option>
+          {SCHEDULE_FILTERS.map((f) => (
+            <option key={f} value={f}>
+              {SCHEDULE_FILTER_LABELS[f]}
+            </option>
+          ))}
         </select>
       </div>
       <div className="flex gap-2">

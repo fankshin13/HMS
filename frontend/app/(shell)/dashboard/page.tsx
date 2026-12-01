@@ -13,6 +13,10 @@ import Link from "next/link";
 import { BarList } from "@/components/charts/bar-list";
 import { ColumnChart } from "@/components/charts/column-chart";
 import { RemediationOverviewSection } from "@/components/dashboard/remediation-overview";
+import {
+  type ScheduleOverview,
+  ScheduleOverviewSection,
+} from "@/components/dashboard/schedule-overview";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { Forbidden } from "@/components/common/forbidden";
@@ -63,7 +67,7 @@ export default async function DashboardPage() {
     throw new Error("대시보드 데이터 형식이 올바르지 않습니다");
   const summary = parsed.data;
 
-  const [tasksRes, usersRes] = await Promise.all([
+  const [tasksRes, usersRes, scheduleRes] = await Promise.all([
     supabase
       .from("remediation_tasks")
       .select("status, due_date, assignee_user_id, risk_category")
@@ -72,14 +76,33 @@ export default async function DashboardPage() {
       .from("users")
       .select("id, name")
       .eq("tenant_id", membership.tenantId),
+    supabase.rpc("get_assessment_schedule", {
+      p_tenant_id: membership.tenantId,
+    }),
   ]);
-  if (tasksRes.error || usersRes.error) {
+  if (tasksRes.error || usersRes.error || scheduleRes.error) {
     console.error(
       "조치 이행 현황 조회 실패",
-      tasksRes.error?.code ?? usersRes.error?.code,
+      tasksRes.error?.code ?? usersRes.error?.code ?? scheduleRes.error?.code,
     );
     throw new Error("대시보드를 불러오지 못했습니다");
   }
+  const scheduleRows = scheduleRes.data;
+  const schedule: ScheduleOverview = {
+    overdue: scheduleRows.filter((s) => s.schedule_status === "overdue").length,
+    never: scheduleRows.filter((s) => s.schedule_status === "never").length,
+    thisMonth: scheduleRows.filter((s) => s.schedule_status === "this_month")
+      .length,
+    next30: scheduleRows.filter(
+      (s) =>
+        s.schedule_status !== "excluded" &&
+        s.days_left !== null &&
+        s.days_left >= 0 &&
+        s.days_left <= 30,
+    ).length,
+    managed: scheduleRows.filter((s) => s.schedule_status !== "excluded")
+      .length,
+  };
   const remediation = summarizeRemediation(
     tasksRes.data,
     new Map(usersRes.data.map((u) => [u.id, u.name])),
@@ -273,6 +296,8 @@ export default async function DashboardPage() {
           />
         </section>
       </div>
+
+      {schedule.managed > 0 && <ScheduleOverviewSection data={schedule} />}
 
       {remediation.total > 0 && (
         <RemediationOverviewSection data={remediation} />

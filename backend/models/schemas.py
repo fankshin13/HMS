@@ -137,6 +137,8 @@ class Asset(Row):
     integrity_score: CiaScore
     availability_score: CiaScore
     last_assessed_at: datetime | None
+    schedule_interval_months: int | None = Field(default=None, ge=1, le=24)
+    schedule_excluded: bool = False
     created_at: datetime
     updated_at: datetime
 

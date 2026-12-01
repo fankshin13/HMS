@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { type RiskCategory, riskCategory } from "../assessments/risk";
+import {
+  SCHEDULE_FILTERS,
+  type ScheduleFilter,
+  matchesSchedule,
+} from "../schedule/model";
 
 export const ASSET_PAGE_SIZE = 20;
 
@@ -28,6 +33,10 @@ const schema = z.object({
   ),
   risk: z.preprocess(one, z.enum(RISK_FILTERS).optional().catch(undefined)),
   ip: z.preprocess(one, z.enum(["missing"]).optional().catch(undefined)),
+  schedule: z.preprocess(
+    one,
+    z.enum(SCHEDULE_FILTERS).optional().catch(undefined),
+  ),
   page: z.preprocess(one, z.coerce.number().int().min(1).catch(1)),
 });
 
@@ -46,6 +55,7 @@ export type FilterableAsset = {
   os_type: string;
   vulnerable: number;
   max_risk_score: number | string;
+  schedule_status?: string;
 };
 
 /** 자산의 최고 위험 등급(취약 항목이 없으면 null) */
@@ -73,6 +83,14 @@ export function filterAssets<T extends FilterableAsset>(
       return false;
     if (filters.os && asset.os_type !== filters.os) return false;
     if (filters.ip === "missing" && asset.ip_address) return false;
+    if (
+      filters.schedule &&
+      !matchesSchedule(
+        asset.schedule_status,
+        filters.schedule as ScheduleFilter,
+      )
+    )
+      return false;
     if (filters.risk) {
       const risk = assetRisk(asset, thresholds);
       if (filters.risk === "clean" ? risk !== null : risk !== filters.risk)
@@ -100,6 +118,7 @@ export function assetsHref(filters: AssetFilters, page: number): string {
   if (filters.os) params.set("os", filters.os);
   if (filters.risk) params.set("risk", filters.risk);
   if (filters.ip) params.set("ip", filters.ip);
+  if (filters.schedule) params.set("schedule", filters.schedule);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/assets?${query}` : "/assets";

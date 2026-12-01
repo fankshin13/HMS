@@ -168,6 +168,7 @@ export type Database = {
           id: string;
           parse_status: Database["public"]["Enums"]["parsing_status"];
           quarantined_error_lines: number;
+          script_version: string | null;
           storage_path: string | null;
           tenant_id: string;
         };
@@ -182,6 +183,7 @@ export type Database = {
           id?: string;
           parse_status?: Database["public"]["Enums"]["parsing_status"];
           quarantined_error_lines?: number;
+          script_version?: string | null;
           storage_path?: string | null;
           tenant_id: string;
         };
@@ -195,6 +197,7 @@ export type Database = {
           id?: string;
           parse_status?: Database["public"]["Enums"]["parsing_status"];
           quarantined_error_lines?: number;
+          script_version?: string | null;
           storage_path?: string | null;
           tenant_id?: string;
         };
@@ -583,12 +586,14 @@ export type Database = {
           assignee_user_id: string | null;
           created_at: string;
           due_date: string;
+          due_soon_notified_for: string | null;
           first_run_id: string;
           id: string;
           item_code: string;
           latest_run_created_at: string;
           latest_run_id: string;
           note: string | null;
+          overdue_notified_at: string | null;
           risk_category: string;
           risk_score: number;
           status: Database["public"]["Enums"]["remediation_status"];
@@ -606,12 +611,14 @@ export type Database = {
           assignee_user_id?: string | null;
           created_at?: string;
           due_date: string;
+          due_soon_notified_for?: string | null;
           first_run_id: string;
           id?: string;
           item_code: string;
           latest_run_created_at: string;
           latest_run_id: string;
           note?: string | null;
+          overdue_notified_at?: string | null;
           risk_category: string;
           risk_score?: number;
           status?: Database["public"]["Enums"]["remediation_status"];
@@ -628,12 +635,14 @@ export type Database = {
           assignee_user_id?: string | null;
           created_at?: string;
           due_date?: string;
+          due_soon_notified_for?: string | null;
           first_run_id?: string;
           id?: string;
           item_code?: string;
           latest_run_created_at?: string;
           latest_run_id?: string;
           note?: string | null;
+          overdue_notified_at?: string | null;
           risk_category?: string;
           risk_score?: number;
           status?: Database["public"]["Enums"]["remediation_status"];

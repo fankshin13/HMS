@@ -28,6 +28,11 @@ import {
   uploadResponseSchema,
 } from "@/lib/upload/response";
 import { formatBytes } from "@/lib/format";
+import {
+  type LatestVersions,
+  versionLabel,
+  versionState,
+} from "@/lib/scripts/versions";
 
 type Phase =
   | { kind: "idle" }
@@ -110,7 +115,13 @@ function send(
   });
 }
 
-export function UploadForm({ defaultTitle }: { defaultTitle: string }) {
+export function UploadForm({
+  defaultTitle,
+  latestVersions = {},
+}: {
+  defaultTitle: string;
+  latestVersions?: LatestVersions;
+}) {
   const [title, setTitle] = useState(defaultTitle);
   const [maskSensitive, setMaskSensitive] = useState(true);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -349,7 +360,11 @@ export function UploadForm({ defaultTitle }: { defaultTitle: string }) {
       )}
 
       {prepared && (
-        <PreparedPreview prepared={prepared} masked={maskSensitive} />
+        <PreparedPreview
+          prepared={prepared}
+          masked={maskSensitive}
+          latestVersions={latestVersions}
+        />
       )}
 
       {prepared && phase.kind !== "duplicate" && (
@@ -377,12 +392,19 @@ export function UploadForm({ defaultTitle }: { defaultTitle: string }) {
 function PreparedPreview({
   prepared,
   masked,
+  latestVersions,
 }: {
   prepared: PreparedUpload;
   masked: boolean;
+  latestVersions: LatestVersions;
 }) {
   const quarantined = prepared.logs.filter(
     (log) => log.parseStatus !== "success",
+  );
+  const stale = prepared.logs.filter(
+    (log) =>
+      log.parseStatus === "success" &&
+      versionState(log.scriptVersion, log.osType, latestVersions) !== "current",
   );
   return (
     <section aria-labelledby="preview-title" className="flex flex-col gap-3">
@@ -425,8 +447,45 @@ function PreparedPreview({
           격리되어 수동 검토로 전환되고, 나머지 파일은 정상 처리됩니다.
         </p>
       )}
+      {stale.length > 0 && (
+        <div
+          role="alert"
+          className="flex flex-col gap-1 rounded-md border border-status-warning px-3 py-2 text-body"
+        >
+          <p className="flex items-start gap-2 font-medium">
+            <TriangleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-status-warning"
+            />
+            {stale.length}개 파일이 최신이 아닌 점검 스크립트로 실행되었습니다.
+          </p>
+          <p className="text-muted-foreground">
+            예전 버전은 일부 항목을 수집하지 못하거나 알려진 오류가 있을 수
+            있습니다. 업로드는 가능하지만, 스크립트 센터에서 최신 버전을
+            내려받아 다시 실행하는 것을 권합니다.
+          </p>
+          <ul className="text-caption text-muted-foreground">
+            {stale.slice(0, 10).map((log) => (
+              <li key={log.fileName}>
+                {log.hostname ?? log.fileName}:{" "}
+                {log.osType ? OS_LABELS[log.osType] : ""}{" "}
+                {versionLabel(log.scriptVersion, log.osType, latestVersions)}
+              </li>
+            ))}
+            {stale.length > 10 && <li>외 {stale.length - 10}개</li>}
+          </ul>
+          <Link href="/scripts" className="text-primary underline">
+            스크립트 센터에서 최신 버전 받기
+          </Link>
+        </div>
+      )}
       <AssetTable
+        showVersion
         rows={prepared.logs.map((log) => ({
+          version: versionLabel(log.scriptVersion, log.osType, latestVersions),
+          versionStale:
+            versionState(log.scriptVersion, log.osType, latestVersions) !==
+            "current",
           key: log.fileName,
           hostname: log.hostname,
           os: log.osType,
@@ -452,9 +511,17 @@ type Row = {
   size?: number;
   ok: boolean;
   problem: string | null;
+  version?: string;
+  versionStale?: boolean;
 };
 
-function AssetTable({ rows }: { rows: Row[] }) {
+function AssetTable({
+  rows,
+  showVersion = false,
+}: {
+  rows: Row[];
+  showVersion?: boolean;
+}) {
   return (
     <div className="overflow-x-auto rounded-md border border-border">
       <table className="w-full min-w-[560px] text-left text-body">
@@ -469,6 +536,11 @@ function AssetTable({ rows }: { rows: Row[] }) {
             <th scope="col" className="px-3 py-2 font-medium">
               IP
             </th>
+            {showVersion && (
+              <th scope="col" className="px-3 py-2 font-medium">
+                스크립트
+              </th>
+            )}
             <th scope="col" className="px-3 py-2 font-medium">
               파일
             </th>
@@ -487,6 +559,13 @@ function AssetTable({ rows }: { rows: Row[] }) {
               <td className="px-3 py-2 font-mono text-caption">
                 {row.ip ?? "—"}
               </td>
+              {showVersion && (
+                <td
+                  className={`px-3 py-2 text-caption ${row.versionStale ? "font-medium text-status-warning" : ""}`}
+                >
+                  {row.version}
+                </td>
+              )}
               <td className="px-3 py-2 break-all">
                 {row.fileName}
                 {row.size !== undefined && (

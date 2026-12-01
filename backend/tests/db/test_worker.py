@@ -244,3 +244,19 @@ def test_worker_scores_vulnerable_items(conn: psycopg.Connection) -> None:
     )
     # 기본 자산 중요도 2·2·2 = 6, U-18(상) 취약 → 18, U-16 양호 → 0
     assert scores == {"U-18": "18.00", "U-16": "0.00"}
+
+
+def test_script_version_is_recorded_per_log(conn: psycopg.Connection) -> None:
+    r = make_run(
+        conn,
+        [("ubuntu-01", "linux", UBUNTU), ("WIN-SRV-01", "windows", WINDOWS), (None, "linux", "x")],
+    )
+    run_assessment_parsing(conn, r.run, r.tenant, MemorySource(r.files))
+    versions: dict[str, str | None] = dict(
+        conn.execute(
+            "select coalesce(a.hostname, '-'), l.script_version from diagnostic_logs l "
+            "left join assets a on a.id = l.asset_id where l.assessment_run_id = %s",
+            (r.run,),
+        ).fetchall()
+    )
+    assert versions == {"ubuntu-01": "1.3.0", "WIN-SRV-01": "1.2.0", "-": None}

@@ -85,6 +85,7 @@ Fly 대시보드 → `hmva-worker` → Live Logs 에서 바로 원인을 볼 수
   3. 설정값(운영자가 1회): `insert into private.alert_settings values ('app_url','https://hmva.fly.dev'), ('alert_from','HMS 취약점 진단 <no-reply@mail.hmskorea.co.kr>');`
 - 키나 설정이 없으면 알림은 보내지 않고 대기열에 남는다(키를 넣으면 다음 1분 안에 발송). 5번 실패한 알림은 `last_error` 에 사유가 남는다.
 - 점검: `select kind, created_at, sent_at, last_error from private.alert_outbox order by id desc limit 10;`
+- 조치 기한 알림(`hms-remediation-reminders`, 매일 09:00 KST): 담당자별 하루 한 통. 기한 3일 전 1회, 기한 초과 시 7일마다. 담당자 없는 과제·완료·위험 수용은 제외.
 
 ## 4. 2단계: 사내 클라우드 VM 이관
 VM 권장 사양: 2 vCPU / 4GB 이상(워커 3대 병렬 시 4 vCPU / 8GB), Ubuntu 24.04 LTS, Docker Engine + Compose v2.

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { SELECTABLE_STATUSES } from "@/lib/remediation/model";
+import { MAX_BULK_TASKS, SELECTABLE_STATUSES } from "@/lib/remediation/model";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 
@@ -77,4 +77,89 @@ export async function updateTask(
   }
   revalidatePath("/remediation");
   return { status: "saved", message: "저장했습니다." };
+}
+
+export type BulkResult = {
+  ok: boolean;
+  updated: number;
+  failed: number;
+  message: string;
+};
+
+const bulkSchema = z
+  .object({
+    taskIds: z
+      .array(z.string().uuid())
+      .min(1, "과제를 선택해 주세요.")
+      .max(MAX_BULK_TASKS),
+    // keep: 바꾸지 않음, none: 담당자 해제, 그 밖: 담당자 사용자 ID
+    assignee: z.union([z.enum(["keep", "none"]), z.string().uuid()]),
+    dueDate: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]),
+  })
+  .refine((v) => v.assignee !== "keep" || v.dueDate !== "", {
+    message: "바꿀 담당자 또는 기한을 하나 이상 골라 주세요.",
+  });
+
+/** 여러 조치 과제의 담당자·기한 일괄 지정. 과제마다 DB 함수를 불러 규칙 검사와 이력이 각각 남는다. */
+export async function bulkUpdateTasks(input: {
+  taskIds: string[];
+  assignee: string;
+  dueDate: string;
+}): Promise<BulkResult> {
+  const parsed = bulkSchema.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      updated: 0,
+      failed: 0,
+      message: parsed.error.issues[0]?.message ?? "입력값을 확인해 주세요.",
+    };
+  const v = parsed.data;
+
+  const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
+  const membership = userId ? await getMembership(supabase, userId) : null;
+  if (!membership || membership.role === "viewer")
+    return {
+      ok: false,
+      updated: 0,
+      failed: 0,
+      message: "조치 과제는 소유자 또는 작업자만 수정할 수 있습니다.",
+    };
+
+  let updated = 0;
+  let firstError: string | null = null;
+  const ids = [...new Set(v.taskIds)];
+  for (const taskId of ids) {
+    const { error } = await supabase.rpc("update_remediation_task", {
+      p_task_id: taskId,
+      p_assignee_user_id:
+        v.assignee === "keep" || v.assignee === "none" ? undefined : v.assignee,
+      p_clear_assignee: v.assignee === "none",
+      p_due_date: v.dueDate || undefined,
+    });
+    if (error) {
+      if (!firstError)
+        firstError =
+          error.code === "22023" && error.message
+            ? error.message
+            : (MESSAGES[error.code ?? ""] ??
+              "일부 과제를 저장하지 못했습니다.");
+      if (!["22023", "42501", "55000"].includes(error.code ?? ""))
+        console.error("조치 과제 일괄 수정 실패", error.code);
+    } else {
+      updated += 1;
+    }
+  }
+  revalidatePath("/remediation");
+  const failed = ids.length - updated;
+  return {
+    ok: failed === 0,
+    updated,
+    failed,
+    message:
+      failed === 0
+        ? `${updated}건의 조치 과제를 수정했습니다.`
+        : `${updated}건 수정, ${failed}건 실패했습니다. (${firstError})`,
+  };
 }

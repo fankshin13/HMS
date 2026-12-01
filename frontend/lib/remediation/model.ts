@@ -17,6 +17,9 @@ export const REMEDIATION_STATUS_LABELS: Record<RemediationStatus, string> = {
   risk_accepted: "위험 수용",
 };
 
+/** 한 번에 일괄 수정할 수 있는 과제 수 */
+export const MAX_BULK_TASKS = 50;
+
 /** 사람이 고를 수 있는 상태(완료는 다음 진단에서 양호로 확인될 때만) */
 export const SELECTABLE_STATUSES = [
   "open",

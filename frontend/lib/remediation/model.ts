@@ -20,13 +20,58 @@ export const REMEDIATION_STATUS_LABELS: Record<RemediationStatus, string> = {
 /** 한 번에 일괄 수정할 수 있는 과제 수 */
 export const MAX_BULK_TASKS = 50;
 
-/** 사람이 고를 수 있는 상태(완료는 다음 진단에서 양호로 확인될 때만) */
+/**
+ * 사람이 고를 수 있는 상태. 완료는 다음 진단에서 양호로 확인될 때만,
+ * 위험 수용은 요청 후 소유자 승인으로만 지정된다(수용 중인 과제는 현재 상태로 유지 가능).
+ */
 export const SELECTABLE_STATUSES = [
   "open",
   "in_progress",
   "fixed_pending",
+] as const;
+export const SAVABLE_STATUSES = [
+  ...SELECTABLE_STATUSES,
   "risk_accepted",
 ] as const;
+
+/** 위험 등급별 위험 수용 최대 기간(개월) */
+export const RISK_ACCEPTANCE_MAX_MONTHS = {
+  critical: 3,
+  warning: 6,
+  caution: 12,
+} as const;
+export type RiskCategory = keyof typeof RISK_ACCEPTANCE_MAX_MONTHS;
+
+/** 날짜(YYYY-MM-DD)에 개월 수를 더한다. 말일은 그 달 마지막 날로 맞춘다(PostgreSQL 과 같음). */
+export function addMonths(date: string, months: number): string {
+  const [y = 1970, m = 1, d = 1] = date.split("-").map(Number);
+  const total = y * 12 + (m - 1) + months;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const day = Math.min(d, last);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function addDays(date: string, days: number): string {
+  const ms = Date.parse(`${date}T00:00:00Z`) + days * 86_400_000;
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export function riskAcceptanceMaxDate(today: string, category: string): string {
+  const months =
+    RISK_ACCEPTANCE_MAX_MONTHS[category as RiskCategory] ??
+    RISK_ACCEPTANCE_MAX_MONTHS.critical;
+  return addMonths(today, months);
+}
+
+export const RISK_REQUEST_STATUS_LABELS: Record<string, string> = {
+  pending: "승인 대기",
+  approved: "승인",
+  rejected: "반려",
+  cancelled: "취소",
+  expired: "종료",
+};
 
 /** 아직 조치가 끝나지 않은 상태(기한 초과 판단 대상) */
 export const ACTIVE_STATUSES: readonly RemediationStatus[] = [
@@ -43,6 +88,10 @@ export const EVENT_LABELS: Record<string, string> = {
   risk_accepted: "위험 수용 승인",
   evidence_added: "증빙 첨부",
   evidence_voided: "증빙 무효",
+  risk_requested: "위험 수용 요청",
+  risk_rejected: "위험 수용 반려",
+  risk_cancelled: "위험 수용 요청 취소",
+  risk_expired: "위험 수용 만료(재개)",
 };
 
 /** 기한까지 남은 날(오늘 기준, 한국 시간). 음수면 초과. */
@@ -84,7 +133,13 @@ const filterSchema = z.object({
   status: z.preprocess(
     one,
     z
-      .enum([...REMEDIATION_STATUSES, "active", "all", "overdue"])
+      .enum([
+        ...REMEDIATION_STATUSES,
+        "active",
+        "all",
+        "overdue",
+        "risk_pending",
+      ])
       .catch("active"),
   ),
   assignee: z.preprocess(

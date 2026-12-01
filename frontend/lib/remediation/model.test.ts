@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  addDays,
+  addMonths,
+  riskAcceptanceMaxDate,
   daysUntil,
   dueLabel,
   isOverdue,
@@ -60,6 +63,29 @@ describe("필터", () => {
     );
     expect(remediationHref(parseRemediationFilters({}), 1)).toBe(
       "/remediation",
+    );
+  });
+});
+
+describe("위험 수용 기간", () => {
+  it("adds months like PostgreSQL (month-end clamp)", () => {
+    expect(addMonths("2026-12-01", 3)).toBe("2027-03-01");
+    expect(addMonths("2026-11-30", 3)).toBe("2027-02-28");
+    expect(addMonths("2027-11-30", 3)).toBe("2028-02-29");
+    expect(addMonths("2026-08-31", 6)).toBe("2027-02-28");
+    expect(addMonths("2026-12-15", 12)).toBe("2027-12-15");
+  });
+  it("caps by risk category", () => {
+    expect(riskAcceptanceMaxDate("2026-12-01", "critical")).toBe("2027-03-01");
+    expect(riskAcceptanceMaxDate("2026-12-01", "warning")).toBe("2027-06-01");
+    expect(riskAcceptanceMaxDate("2026-12-01", "caution")).toBe("2027-12-01");
+  });
+  it("adds days across month/year", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+  it("accepts the risk_pending filter", () => {
+    expect(parseRemediationFilters({ status: "risk_pending" }).status).toBe(
+      "risk_pending",
     );
   });
 });

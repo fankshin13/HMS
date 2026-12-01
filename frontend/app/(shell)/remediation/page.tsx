@@ -15,6 +15,10 @@ import {
   EvidencePanel,
   type EvidenceView,
 } from "@/components/remediation/evidence-panel";
+import {
+  RiskPanel,
+  type RiskRequestView,
+} from "@/components/remediation/risk-panel";
 import { TaskForm } from "@/components/remediation/task-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
@@ -25,8 +29,13 @@ import {
   type RemediationStatus,
   dueLabel,
   isOverdue,
+  RISK_ACCEPTANCE_MAX_MONTHS,
+  type RiskCategory,
+  addDays,
+  daysUntil,
   parseRemediationFilters,
   remediationHref,
+  riskAcceptanceMaxDate,
   seoulToday,
 } from "@/lib/remediation/model";
 import { createClient } from "@/lib/supabase/server";
@@ -60,7 +69,7 @@ export default async function RemediationPage({
   const today = seoulToday();
   const supabase = await createClient();
 
-  const [usersRes, assetsRes, allRes] = await Promise.all([
+  const [usersRes, assetsRes, allRes, pendingRes] = await Promise.all([
     supabase
       .from("users")
       .select("id, name, email, role, status")
@@ -73,11 +82,19 @@ export default async function RemediationPage({
       .from("remediation_tasks")
       .select("status, due_date")
       .eq("tenant_id", membership.tenantId),
+    supabase
+      .from("remediation_risk_requests")
+      .select("task_id")
+      .eq("tenant_id", membership.tenantId)
+      .eq("status", "pending"),
   ]);
-  if (usersRes.error || assetsRes.error || allRes.error) {
+  if (usersRes.error || assetsRes.error || allRes.error || pendingRes.error) {
     console.error(
       "조치 이행 조회 실패",
-      usersRes.error?.code ?? assetsRes.error?.code ?? allRes.error?.code,
+      usersRes.error?.code ??
+        assetsRes.error?.code ??
+        allRes.error?.code ??
+        pendingRes.error?.code,
     );
     throw new Error("조치 이행 현황을 불러오지 못했습니다");
   }
@@ -109,12 +126,20 @@ export default async function RemediationPage({
   let query = supabase
     .from("remediation_tasks")
     .select(
-      "id, asset_id, item_code, status, risk_category, risk_score, assignee_user_id, due_date, note, accepted_reason, verified_at, latest_run_id",
+      "id, asset_id, item_code, status, risk_category, risk_score, assignee_user_id, due_date, note, accepted_reason, verified_at, latest_run_id, risk_expires_on",
       { count: "exact" },
     )
     .eq("tenant_id", membership.tenantId);
+  const pendingTaskIds = pendingRes.data.map((r) => r.task_id);
   if (filters.status === "active" || filters.status === "overdue")
     query = query.in("status", [...ACTIVE_STATUSES]);
+  else if (filters.status === "risk_pending")
+    query = query.in(
+      "id",
+      pendingTaskIds.length
+        ? pendingTaskIds
+        : ["00000000-0000-0000-0000-000000000000"],
+    );
   else if (filters.status !== "all") query = query.eq("status", filters.status);
   if (filters.status === "overdue") query = query.lt("due_date", today);
   if (filters.assignee === "me")
@@ -157,7 +182,7 @@ export default async function RemediationPage({
 
   const codes = [...new Set(tasks.map((t) => t.item_code))];
   const taskIds = tasks.map((t) => t.id);
-  const [guides, events, evidence] = await Promise.all([
+  const [guides, events, evidence, riskRes] = await Promise.all([
     codes.length
       ? supabase
           .from("compliance_guidelines")
@@ -180,11 +205,23 @@ export default async function RemediationPage({
           .in("task_id", taskIds)
           .order("created_at", { ascending: true })
       : Promise.resolve({ data: [], error: null }),
+    taskIds.length
+      ? supabase
+          .from("remediation_risk_requests")
+          .select(
+            "id, task_id, status, reason, compensating_control, expires_on, requested_by, requested_at, decided_by, decided_at, decision_note, self_approved",
+          )
+          .in("task_id", taskIds)
+          .order("requested_at", { ascending: false })
+      : Promise.resolve({ data: [], error: null }),
   ]);
-  if (guides.error || events.error || evidence.error) {
+  if (guides.error || events.error || evidence.error || riskRes.error) {
     console.error(
       "조치 과제 부가 정보 조회 실패",
-      guides.error?.code ?? events.error?.code ?? evidence.error?.code,
+      guides.error?.code ??
+        events.error?.code ??
+        evidence.error?.code ??
+        riskRes.error?.code,
     );
     throw new Error("조치 과제를 불러오지 못했습니다");
   }
@@ -219,6 +256,37 @@ export default async function RemediationPage({
     ]);
   }
 
+  const activeOwners = usersRes.data.filter(
+    (u) => u.status === "active" && u.role === "owner",
+  ).length;
+  const riskByTask = new Map<string, RiskRequestView[]>();
+  for (const r of riskRes.data ?? []) {
+    const mine = r.requested_by === me?.id;
+    const isOwner = membership.role === "owner";
+    const soleOwnerSelf = isOwner && mine && activeOwners <= 1;
+    const view: RiskRequestView = {
+      id: r.id,
+      status: r.status,
+      reason: r.reason,
+      control: r.compensating_control,
+      expiresOn: r.expires_on,
+      requester: userName.get(r.requested_by) ?? "알 수 없음",
+      requestedAt: formatSeoulDateTime(r.requested_at),
+      decider: r.decided_by ? (userName.get(r.decided_by) ?? null) : null,
+      decidedAt: r.decided_at ? formatSeoulDateTime(r.decided_at) : null,
+      decisionNote: r.decision_note,
+      selfApproved: r.self_approved,
+      // 요청자 본인은 승인할 수 없다(활성 소유자가 1명뿐이면 예외)
+      canDecide: isOwner && (!mine || soleOwnerSelf),
+      canCancel: isOwner || (membership.role === "operator" && mine),
+      selfDecisionNote: soleOwnerSelf
+        ? "소유자가 1명뿐이라 본인 요청을 승인할 수 있습니다. 승인 기록에 '단독 소유자 본인 승인'으로 표시됩니다."
+        : null,
+    };
+    riskByTask.set(r.task_id, [...(riskByTask.get(r.task_id) ?? []), view]);
+  }
+  const minRiskDate = addDays(today, 1);
+
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canEdit = membership.role !== "viewer";
@@ -249,6 +317,12 @@ export default async function RemediationPage({
         href: "/remediation?status=overdue",
       },
       {
+        key: "risk_pending",
+        label: "수용 승인 대기",
+        value: pendingTaskIds.length,
+        href: "/remediation?status=risk_pending",
+      },
+      {
         key: "verified",
         label: "완료",
         value: counts.verified,
@@ -272,6 +346,9 @@ export default async function RemediationPage({
         const history = eventsByTask.get(task.id) ?? [];
         const proofs = evidenceByTask.get(task.id) ?? [];
         const activeProofs = proofs.filter((e) => !e.voidedAt).length;
+        const risks = riskByTask.get(task.id) ?? [];
+        const riskPending = risks.some((r) => r.status === "pending");
+        const category = task.risk_category as RiskCategory;
         return (
           <li key={task.id} className="flex flex-col gap-2 px-3 py-3">
             <div className="flex items-start gap-1">
@@ -309,9 +386,15 @@ export default async function RemediationPage({
                       ? ` · 양호 확인 ${formatSeoulDateTime(task.verified_at)}`
                       : ""}
                   </p>
-                  {task.status === "risk_accepted" && task.accepted_reason && (
+                  {task.status === "risk_accepted" && task.risk_expires_on && (
                     <p className="text-caption text-muted-foreground">
-                      수용 사유: {task.accepted_reason}
+                      수용 만료 {task.risk_expires_on} (D-
+                      {daysUntil(task.risk_expires_on, today)})
+                    </p>
+                  )}
+                  {riskPending && (
+                    <p className="text-caption font-medium text-primary">
+                      위험 수용 승인 대기
                     </p>
                   )}
                 </div>
@@ -330,6 +413,25 @@ export default async function RemediationPage({
                 </div>
               </div>
             </div>
+            <details className="rounded-md border border-border">
+              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-body">
+                위험 수용{riskPending ? " (승인 대기)" : ""}
+              </summary>
+              <div className="border-t border-border p-3">
+                <RiskPanel
+                  taskId={task.id}
+                  taskStatus={task.status}
+                  requests={risks}
+                  canRequest={canEdit}
+                  maxDate={riskAcceptanceMaxDate(today, category)}
+                  minDate={minRiskDate}
+                  maxMonths={
+                    RISK_ACCEPTANCE_MAX_MONTHS[category] ??
+                    RISK_ACCEPTANCE_MAX_MONTHS.critical
+                  }
+                />
+              </div>
+            </details>
             <details className="rounded-md border border-border">
               <summary className="flex min-h-11 cursor-pointer items-center px-3 text-body">
                 조치 증빙 ({activeProofs})
@@ -360,7 +462,6 @@ export default async function RemediationPage({
                     dueDate={task.due_date}
                     note={task.note}
                     assignees={assignees}
-                    canAcceptRisk={membership.role === "owner"}
                   />
                 )}
                 <ol className="flex flex-col gap-1 text-caption text-muted-foreground">
@@ -405,7 +506,7 @@ export default async function RemediationPage({
         <div className="flex flex-col gap-5">
           <section
             aria-label="조치 현황"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6"
+            className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7"
           >
             {summary.map((s) => (
               <Link
@@ -456,6 +557,7 @@ export default async function RemediationPage({
               >
                 <option value="active">진행 중 전체</option>
                 <option value="overdue">기한 초과</option>
+                <option value="risk_pending">수용 승인 대기</option>
                 {(
                   Object.keys(REMEDIATION_STATUS_LABELS) as RemediationStatus[]
                 ).map((s) => (

@@ -214,7 +214,7 @@ def test_operator_assigns_and_changes_due(db: psycopg.Connection, ws: Ws) -> Non
         (("verified", None, False, None, None, None), errors.InvalidParameterValue),
         (
             ("risk_accepted", None, False, None, None, "충분히 긴 사유입니다요"),
-            errors.InsufficientPrivilege,
+            errors.InvalidParameterValue,
         ),
         ((None, None, False, date(2000, 1, 1), None, None), errors.InvalidParameterValue),
     ],
@@ -241,25 +241,21 @@ def test_assignee_must_be_active_owner_or_operator(db: psycopg.Connection, ws: W
             _one(db, UPDATE, (task, None, candidate, False, None, None, None))
 
 
-def test_owner_accepts_risk_with_reason(db: psycopg.Connection, ws: Ws) -> None:
+def test_risk_accepted_only_through_approval(db: psycopg.Connection, ws: Ws) -> None:
+    """직접 '위험 수용' 지정은 막힌다(절차는 test_risk_acceptance_db). 수용 중에도 양호면 완료."""
     _complete_run(db, ws, {"U-01": ("vulnerable", 18)})
     task = _task_id(db, ws, "U-01")
+    reason = "업무 시스템 호환성 때문에 다음 분기 교체 시 조치"
     with (
         as_role(db, "authenticated", ws.owner),
         expect_error(db, errors.InvalidParameterValue),
     ):
-        _one(db, UPDATE, (task, "risk_accepted", None, False, None, None, "짧음"))
-    reason = "업무 시스템 호환성 때문에 다음 분기 교체 시 조치"
-    with as_role(db, "authenticated", ws.owner):
         _one(db, UPDATE, (task, "risk_accepted", None, False, None, None, reason))
-    row = db.execute(
-        "select status, accepted_reason, accepted_by is not null, accepted_at is not null "
-        "from remediation_tasks where id = %s",
-        (task,),
-    ).fetchone()
-    assert row == ("risk_accepted", reason, True, True)
-    assert _events(db, task)[-1] == "risk_accepted"
-    # 위험 수용 후에도 다음 진단에서 양호면 완료
+    db.execute(
+        "update remediation_tasks set status = 'risk_accepted', accepted_reason = %s, "
+        "accepted_at = now() where id = %s",
+        (reason, task),
+    )
     _complete_run(db, ws, {"U-01": ("good", 0)})
     assert _tasks(db, ws)["U-01"][0] == "verified"
 

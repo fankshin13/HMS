@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { MAX_BULK_TASKS, SELECTABLE_STATUSES } from "@/lib/remediation/model";
+import { MAX_BULK_TASKS, SAVABLE_STATUSES } from "@/lib/remediation/model";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 
@@ -13,20 +13,16 @@ export type TaskFormState = {
 
 const schema = z.object({
   taskId: z.string().uuid(),
-  status: z.enum(SELECTABLE_STATUSES),
+  status: z.enum(SAVABLE_STATUSES),
   assignee: z.union([z.literal(""), z.string().uuid()]),
   dueDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "기한을 날짜로 입력해 주세요."),
   note: z.string().max(1000, "메모는 1000자 이하로 입력해 주세요."),
-  reason: z
-    .string()
-    .max(1000, "사유는 1000자 이하로 입력해 주세요.")
-    .optional(),
 });
 
 const MESSAGES: Record<string, string> = {
-  "42501": "권한이 없습니다. 위험 수용은 소유자만 승인할 수 있습니다.",
+  "42501": "권한이 없습니다.",
   "55000": "완료(양호 확인)된 과제는 수정할 수 없습니다.",
 };
 
@@ -59,7 +55,6 @@ export async function updateTask(
     p_clear_assignee: v.assignee === "",
     p_due_date: v.dueDate,
     p_note: v.note,
-    p_reason: v.reason ?? undefined,
   });
   if (error) {
     if (error.code === "22023")

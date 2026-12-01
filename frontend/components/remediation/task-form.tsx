@@ -16,7 +16,7 @@ import {
 
 const initial: TaskFormState = { status: "idle", message: "" };
 
-/** 조치 과제 수정. 위험 수용은 소유자만 고를 수 있고 사유가 필요하다. */
+/** 조치 과제 수정(상태·담당자·기한·메모). 위험 수용은 별도 요청·승인 절차로만 지정된다. */
 export function TaskForm({
   taskId,
   label,
@@ -25,7 +25,6 @@ export function TaskForm({
   dueDate,
   note,
   assignees,
-  canAcceptRisk,
 }: {
   taskId: string;
   label: string;
@@ -34,7 +33,6 @@ export function TaskForm({
   dueDate: string;
   note: string | null;
   assignees: { id: string; name: string }[];
-  canAcceptRisk: boolean;
 }) {
   const [state, action, pending] = useActionState(updateTask, initial);
   const [selected, setSelected] = useState<string>(status);
@@ -43,13 +41,11 @@ export function TaskForm({
     assignee: useId(),
     due: useId(),
     note: useId(),
-    reason: useId(),
   };
-  const needsReason =
-    selected === "risk_accepted" && status !== "risk_accepted";
-  const options = SELECTABLE_STATUSES.filter(
-    (s) => s !== "risk_accepted" || canAcceptRisk || status === "risk_accepted",
-  );
+  const options: RemediationStatus[] =
+    status === "risk_accepted"
+      ? [...SELECTABLE_STATUSES, "risk_accepted"]
+      : [...SELECTABLE_STATUSES];
 
   return (
     <form
@@ -127,26 +123,6 @@ export function TaskForm({
           className={`${inputStyles} min-h-20 py-2`}
         />
       </div>
-      {needsReason && (
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.reason} className={labelStyles}>
-            위험 수용 사유 (필수, 10자 이상)
-          </label>
-          <textarea
-            id={ids.reason}
-            name="reason"
-            rows={3}
-            minLength={10}
-            maxLength={1000}
-            required
-            className={`${inputStyles} min-h-24 py-2`}
-          />
-          <p className="text-caption text-muted-foreground">
-            승인자(본인)와 사유가 이력에 남습니다. 다음 진단에서 양호로 나오면
-            완료로 바뀝니다.
-          </p>
-        </div>
-      )}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
@@ -172,6 +148,7 @@ export function TaskForm({
       <p className="text-caption text-muted-foreground">
         완료는 다음 진단에서 같은 서버·같은 항목이 「양호」로 확인되면 자동으로
         지정됩니다.
+        {status === "risk_accepted" && " 상태를 바꾸면 위험 수용이 종료됩니다."}
       </p>
     </form>
   );

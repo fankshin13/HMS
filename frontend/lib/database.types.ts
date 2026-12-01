@@ -717,6 +717,84 @@ export type Database = {
           },
         ];
       };
+      remediation_risk_requests: {
+        Row: {
+          compensating_control: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          expires_on: string;
+          id: string;
+          reason: string;
+          requested_at: string;
+          requested_by: string;
+          self_approved: boolean;
+          status: string;
+          task_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          compensating_control: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          expires_on: string;
+          id?: string;
+          reason: string;
+          requested_at?: string;
+          requested_by: string;
+          self_approved?: boolean;
+          status?: string;
+          task_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          compensating_control?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          expires_on?: string;
+          id?: string;
+          reason?: string;
+          requested_at?: string;
+          requested_by?: string;
+          self_approved?: boolean;
+          status?: string;
+          task_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "remediation_risk_requests_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "risk_requests_decider_fk";
+            columns: ["decided_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "risk_requests_requester_fk";
+            columns: ["requested_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "risk_requests_task_fk";
+            columns: ["task_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "remediation_tasks";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
       remediation_tasks: {
         Row: {
           accepted_at: string | null;
@@ -735,6 +813,8 @@ export type Database = {
           note: string | null;
           overdue_notified_at: string | null;
           risk_category: string;
+          risk_expires_on: string | null;
+          risk_expiry_notified_for: string | null;
           risk_score: number;
           status: Database["public"]["Enums"]["remediation_status"];
           tenant_id: string;
@@ -760,6 +840,8 @@ export type Database = {
           note?: string | null;
           overdue_notified_at?: string | null;
           risk_category: string;
+          risk_expires_on?: string | null;
+          risk_expiry_notified_for?: string | null;
           risk_score?: number;
           status?: Database["public"]["Enums"]["remediation_status"];
           tenant_id: string;
@@ -784,6 +866,8 @@ export type Database = {
           note?: string | null;
           overdue_notified_at?: string | null;
           risk_category?: string;
+          risk_expires_on?: string | null;
+          risk_expiry_notified_for?: string | null;
           risk_score?: number;
           status?: Database["public"]["Enums"]["remediation_status"];
           tenant_id?: string;
@@ -1094,6 +1178,10 @@ export type Database = {
         };
         Returns: Json;
       };
+      cancel_risk_request: {
+        Args: { p_request_id: string };
+        Returns: undefined;
+      };
       compare_assessment_runs: {
         Args: { p_base_run_id: string; p_target_run_id: string };
         Returns: {
@@ -1123,6 +1211,10 @@ export type Database = {
           expires_at: string;
           invitation_id: string;
         }[];
+      };
+      decide_risk_acceptance: {
+        Args: { p_approve: boolean; p_note?: string; p_request_id: string };
+        Returns: undefined;
       };
       default_compare_base: { Args: { p_run_id: string }; Returns: string };
       get_assessment_progress: {
@@ -1241,6 +1333,15 @@ export type Database = {
       request_report_generation: {
         Args: { p_force?: boolean; p_run_id: string };
         Returns: Json;
+      };
+      request_risk_acceptance: {
+        Args: {
+          p_compensating_control: string;
+          p_expires_on: string;
+          p_reason: string;
+          p_task_id: string;
+        };
+        Returns: string;
       };
       revoke_invitation: {
         Args: { p_invitation_id: string };

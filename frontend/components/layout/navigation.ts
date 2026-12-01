@@ -1,4 +1,5 @@
 import {
+  ClipboardCheck,
   ClipboardList,
   FileCode,
   LayoutDashboard,
@@ -48,6 +49,12 @@ export const NAVIGATION: NavigationGroup[] = [
         roles: ["owner", "operator", "viewer"],
       },
       {
+        title: "조치 이행",
+        href: "/remediation",
+        icon: ClipboardCheck,
+        roles: ["owner", "operator", "viewer"],
+      },
+      {
         title: "스크립트 센터",
         href: "/scripts",
         icon: FileCode,
@@ -90,6 +97,7 @@ export interface Breadcrumb {
 const SEGMENT_LABELS: Record<string, string> = {
   dashboard: "대시보드",
   assets: "자산 목록",
+  remediation: "조치 이행",
   scripts: "스크립트 센터",
   assessments: "진단 차수",
   new: "신규 진단",

@@ -510,6 +510,197 @@ export type Database = {
           },
         ];
       };
+      remediation_events: {
+        Row: {
+          actor_user_id: string | null;
+          created_at: string;
+          detail: string | null;
+          event: string;
+          from_status: Database["public"]["Enums"]["remediation_status"] | null;
+          id: string;
+          run_id: string | null;
+          task_id: string;
+          tenant_id: string;
+          to_status: Database["public"]["Enums"]["remediation_status"] | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_user_id?: string | null;
+          created_at?: string;
+          detail?: string | null;
+          event: string;
+          from_status?:
+            Database["public"]["Enums"]["remediation_status"] | null;
+          id?: string;
+          run_id?: string | null;
+          task_id: string;
+          tenant_id: string;
+          to_status?: Database["public"]["Enums"]["remediation_status"] | null;
+        };
+        Update: {
+          actor_user_id?: string | null;
+          created_at?: string;
+          detail?: string | null;
+          event?: string;
+          from_status?:
+            Database["public"]["Enums"]["remediation_status"] | null;
+          id?: string;
+          run_id?: string | null;
+          task_id?: string;
+          tenant_id?: string;
+          to_status?: Database["public"]["Enums"]["remediation_status"] | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "remediation_events_actor_fk";
+            columns: ["actor_user_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_events_task_fk";
+            columns: ["task_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "remediation_tasks";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      remediation_tasks: {
+        Row: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          accepted_reason: string | null;
+          asset_id: string;
+          assignee_user_id: string | null;
+          created_at: string;
+          due_date: string;
+          first_run_id: string;
+          id: string;
+          item_code: string;
+          latest_run_created_at: string;
+          latest_run_id: string;
+          note: string | null;
+          risk_category: string;
+          risk_score: number;
+          status: Database["public"]["Enums"]["remediation_status"];
+          tenant_id: string;
+          updated_at: string;
+          verified_at: string | null;
+          verified_run_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          accepted_reason?: string | null;
+          asset_id: string;
+          assignee_user_id?: string | null;
+          created_at?: string;
+          due_date: string;
+          first_run_id: string;
+          id?: string;
+          item_code: string;
+          latest_run_created_at: string;
+          latest_run_id: string;
+          note?: string | null;
+          risk_category: string;
+          risk_score?: number;
+          status?: Database["public"]["Enums"]["remediation_status"];
+          tenant_id: string;
+          updated_at?: string;
+          verified_at?: string | null;
+          verified_run_id?: string | null;
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          accepted_reason?: string | null;
+          asset_id?: string;
+          assignee_user_id?: string | null;
+          created_at?: string;
+          due_date?: string;
+          first_run_id?: string;
+          id?: string;
+          item_code?: string;
+          latest_run_created_at?: string;
+          latest_run_id?: string;
+          note?: string | null;
+          risk_category?: string;
+          risk_score?: number;
+          status?: Database["public"]["Enums"]["remediation_status"];
+          tenant_id?: string;
+          updated_at?: string;
+          verified_at?: string | null;
+          verified_run_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "remediation_accepted_by_fk";
+            columns: ["accepted_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_asset_fk";
+            columns: ["asset_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assets";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_assignee_fk";
+            columns: ["assignee_user_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_first_run_fk";
+            columns: ["first_run_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_runs";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_latest_run_fk";
+            columns: ["latest_run_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_runs";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "remediation_tasks_item_code_fkey";
+            columns: ["item_code"];
+            isOneToOne: false;
+            referencedRelation: "compliance_guidelines";
+            referencedColumns: ["item_code"];
+          },
+          {
+            foreignKeyName: "remediation_tasks_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "remediation_verified_run_fk";
+            columns: ["verified_run_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_runs";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
       report_jobs: {
         Row: {
           assessment_run_id: string;
@@ -825,6 +1016,18 @@ export type Database = {
         Args: { p_asset_id: string; p_ip_address: string };
         Returns: Json;
       };
+      update_remediation_task: {
+        Args: {
+          p_assignee_user_id?: string;
+          p_clear_assignee?: boolean;
+          p_due_date?: string;
+          p_note?: string;
+          p_reason?: string;
+          p_status?: Database["public"]["Enums"]["remediation_status"];
+          p_task_id: string;
+        };
+        Returns: Json;
+      };
     };
     Enums: {
       assessment_status:
@@ -840,6 +1043,8 @@ export type Database = {
       item_status: "good" | "vulnerable" | "na";
       os_family: "linux" | "windows";
       parsing_status: "success" | "partial_error" | "failed";
+      remediation_status:
+        "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
       report_format: "docx" | "pdf";
       report_job_status: "queued" | "rendering" | "completed" | "failed";
       report_type: "detailed" | "summary" | "risk_plan";
@@ -992,6 +1197,13 @@ export const Constants = {
       item_status: ["good", "vulnerable", "na"],
       os_family: ["linux", "windows"],
       parsing_status: ["success", "partial_error", "failed"],
+      remediation_status: [
+        "open",
+        "in_progress",
+        "fixed_pending",
+        "verified",
+        "risk_accepted",
+      ],
       report_format: ["docx", "pdf"],
       report_job_status: ["queued", "rendering", "completed", "failed"],
       report_type: ["detailed", "summary", "risk_plan"],

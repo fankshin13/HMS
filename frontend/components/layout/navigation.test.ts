@@ -10,6 +10,7 @@ describe("NAVIGATION", () => {
         "/assessments",
         "/assets",
         "/dashboard",
+        "/remediation",
         "/scripts",
         "/settings/risk-policy",
         "/settings/team",

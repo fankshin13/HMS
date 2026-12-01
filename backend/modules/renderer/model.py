@@ -89,6 +89,39 @@ class RiskPolicyView:
     weight_a: Decimal = Decimal("1.00")
 
 
+Change = Literal["regressed", "new_vulnerable", "still_vulnerable", "improved", "not_assessed"]
+CHANGES: tuple[Change, ...] = (
+    "regressed",
+    "new_vulnerable",
+    "still_vulnerable",
+    "improved",
+    "not_assessed",
+)
+
+
+@dataclass(frozen=True)
+class ChangeRow:
+    change: Change
+    hostname: str
+    ip_address: str | None
+    code: str
+    name: str
+    risk_level: RiskLevel
+    base_status: Status | None
+    target_status: Status | None
+    base_score: Decimal | None
+    target_score: Decimal | None
+
+
+@dataclass(frozen=True)
+class Comparison:
+    """이전 진단 대비 변화(기준 차수 = 같은 자산을 진단한 직전 완료 차수)."""
+
+    base_title: str
+    base_created_at: datetime
+    rows: list[ChangeRow]
+
+
 @dataclass(frozen=True)
 class ReportData:
     organization: str
@@ -99,6 +132,7 @@ class ReportData:
     assets: list[AssetResult]
     overrides: list[OverrideRow] = field(default_factory=list)
     quarantined: list[QuarantinedLog] = field(default_factory=list)
+    comparison: Comparison | None = None
 
 
 # --- 중립 문서 블록 ----------------------------------------------------------------------------

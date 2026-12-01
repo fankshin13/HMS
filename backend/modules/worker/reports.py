@@ -18,8 +18,12 @@ import psycopg
 
 from modules.renderer.docx_builder import build_docx
 from modules.renderer.model import (
+    CHANGES,
     REPORT_TYPES,
     AssetResult,
+    Change,
+    ChangeRow,
+    Comparison,
     ItemRow,
     OverrideRow,
     QuarantinedLog,
@@ -144,6 +148,19 @@ where l.assessment_run_id = %s and l.parse_status <> 'success'
 order by l.file_name
 """
 
+BASE_RUN = """
+select b.id, b.title, b.created_at
+from public.assessment_runs b
+where b.id = public.default_compare_base(%s)
+"""
+
+COMPARE = """
+select change, hostname, ip_address, item_code, item_name, risk_level::text,
+  base_status::text, target_status::text, base_score, target_score
+from public.compare_assessment_runs(%s, %s)
+"""
+
+CHANGE_KINDS: dict[str, Change] = {c: c for c in CHANGES}
 STATUSES: dict[str, Status] = {"good": "good", "vulnerable": "vulnerable", "na": "na"}
 LEVELS: dict[str, RiskLevel] = {"high": "high", "medium": "medium", "low": "low"}
 
@@ -161,6 +178,37 @@ def _error_reasons(details: object) -> list[str]:
     if isinstance(details, dict) and "message" in details:
         return [str(details["message"])]
     return []
+
+
+def _status_or_none(value: str | None) -> Status | None:
+    return STATUSES[value] if value is not None else None
+
+
+def _decimal_or_none(value: object) -> Decimal | None:
+    return Decimal(str(value)) if value is not None else None
+
+
+def load_comparison(conn: psycopg.Connection, run_id: UUID) -> Comparison | None:
+    """같은 자산을 진단한 직전 완료 차수와의 비교. 없으면 None(첫 진단)."""
+    base = conn.execute(BASE_RUN, (run_id,)).fetchone()
+    if base is None:
+        return None
+    rows = [
+        ChangeRow(
+            change=CHANGE_KINDS[r[0]],
+            hostname=r[1],
+            ip_address=r[2],
+            code=r[3],
+            name=r[4],
+            risk_level=LEVELS[r[5]],
+            base_status=_status_or_none(r[6]),
+            target_status=_status_or_none(r[7]),
+            base_score=_decimal_or_none(r[8]),
+            target_score=_decimal_or_none(r[9]),
+        )
+        for r in conn.execute(COMPARE, (base[0], run_id)).fetchall()
+    ]
+    return Comparison(base_title=base[1], base_created_at=base[2], rows=rows)
 
 
 def load_report_data(
@@ -248,6 +296,7 @@ def load_report_data(
         assets=assets,
         overrides=overrides,
         quarantined=quarantined,
+        comparison=load_comparison(conn, run_id),
     )
 
 

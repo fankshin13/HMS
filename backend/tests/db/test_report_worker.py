@@ -135,6 +135,52 @@ def test_report_data_reflects_final_results(conn: psycopg.Connection) -> None:
     assert item.reason.startswith("/etc/shadow") and "OWNER=root" in item.evidence
 
 
+def test_report_includes_comparison_with_previous_run(conn: psycopg.Connection) -> None:
+    run = analyzed(conn)
+    first = load_report_data(conn, run.run, run.tenant, NOW)
+    assert first.comparison is None
+
+    # 같은 서버(host-00)를 진단한 이전 차수: U-18 양호(→ 이번 취약: 악화), U-01 취약
+    asset = conn.execute(
+        "select id from assets where tenant_id = %s and hostname = 'host-00'", (run.tenant,)
+    ).fetchone()
+    assert asset
+    base = conn.execute(
+        "insert into assessment_runs (tenant_id, title, status, created_at) "
+        "values (%s, '2026 상반기 정기 진단', 'completed', now() - interval '180 days') "
+        "returning id",
+        (run.tenant,),
+    ).fetchone()
+    assert base
+    for code, status in (("U-18", "good"), ("U-01", "vulnerable")):
+        conn.execute(
+            "insert into inspection_item_results (tenant_id, assessment_run_id, asset_id, "
+            "item_code, auto_status, final_status, calculated_risk_score) "
+            "values (%s, %s, %s, %s, %s, %s, 0)",
+            (run.tenant, base[0], asset[0], code, status, status),
+        )
+
+    data = load_report_data(conn, run.run, run.tenant, NOW)
+    assert data.comparison and data.comparison.base_title == "2026 상반기 정기 진단"
+    changes = {(r.hostname, r.code): r.change for r in data.comparison.rows}
+    assert changes[("host-00", "U-18")] == "regressed"
+    assert changes[("host-00", "U-01")] in ("improved", "still_vulnerable")
+    # 이전 차수에 없던 서버의 취약 항목은 모두 신규 취약
+    assert {r.change for r in data.comparison.rows if r.hostname == "WIN-SRV-01"} == {
+        "new_vulnerable"
+    }
+
+    queue(conn, run)
+    store = MemoryStore()
+    assert generate_reports(conn, run.run, run.tenant, store, now=NOW, parallel=False).files == 6
+    for kind in ("detailed", "summary"):
+        with zipfile.ZipFile(
+            io.BytesIO(store.objects[f"{run.tenant}/{run.run}/{kind}.docx"][0])
+        ) as z:
+            xml = z.read("word/document.xml").decode()
+        assert "이전 진단 대비 변화" in xml and "2026 상반기 정기 진단" in xml and "악화" in xml
+
+
 def test_upload_failure_marks_job_failed_and_cleans_up(conn: psycopg.Connection) -> None:
     run = analyzed(conn)
     queue(conn, run)

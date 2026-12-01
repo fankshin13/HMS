@@ -11,10 +11,19 @@ import pytest
 
 from modules.renderer import analysis
 from modules.renderer.docx_builder import build_docx
-from modules.renderer.model import REPORT_TYPES, Code, Document
+from modules.renderer.model import (
+    REPORT_TYPES,
+    Change,
+    ChangeRow,
+    Code,
+    Comparison,
+    Document,
+    Status,
+    Table,
+)
 from modules.renderer.pdf_builder import build_pdf, to_html
-from modules.renderer.reports import BUILDERS, SNIPPET_LINES, detailed, risk_plan
-from tests.renderer.sample import sample
+from modules.renderer.reports import BUILDERS, SNIPPET_LINES, detailed, risk_plan, summary
+from tests.renderer.sample import GENERATED, sample
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -150,3 +159,73 @@ def test_matrix_counts_vulnerable_items_by_importance_and_level() -> None:
     assert sum(cells.values()) == analysis.totals(data.assets, data.policy).vulnerable
     assert (9, "high") in cells and (6, "high") in cells
     assert analysis.matrix_score(9, "high", data.policy) == Decimal("27.00")
+
+
+# --- 이전 진단 대비 변화 --------------------------------------------------------------------
+
+
+def _comparison(rows: int = 3) -> Comparison:
+    def row(change: Change, host: str, code: str, score: str | None) -> ChangeRow:
+        base: Status | None = None if change == "new_vulnerable" else "good"
+        target: Status | None = "vulnerable"
+        if change == "improved":
+            base, target = "vulnerable", "good"
+        if change == "not_assessed":
+            base, target = "vulnerable", None
+        return ChangeRow(
+            change,
+            host,
+            "10.0.0.1",
+            code,
+            f"{code} 항목",
+            "high",
+            base,
+            target,
+            None,
+            Decimal(score) if score else None,
+        )
+
+    regressed = [row("regressed", "host-00", f"U-{i:02d}", f"{18 + i}") for i in range(rows)]
+    return Comparison(
+        "2026 상반기 정기 진단",
+        GENERATED,
+        [
+            *regressed,
+            row("new_vulnerable", "WIN-SRV-01", "W-01", "99"),
+            row("still_vulnerable", "host-00", "U-30", "18"),
+            row("improved", "host-01", "U-40", "0"),
+            row("not_assessed", "db-01", "U-50", None),
+        ],
+    )
+
+
+def test_reports_without_previous_run_say_first_assessment(docs: dict[str, Document]) -> None:
+    for kind in ("detailed", "summary"):
+        text = _text(build_docx(docs[kind]))
+        assert "이전 진단 대비 변화" in text and "첫 진단" in text
+
+
+def test_detailed_report_lists_changes_except_still_vulnerable() -> None:
+    data = replace(sample(2), comparison=_comparison())
+    text = _text(build_docx(detailed(data)))
+    assert "비교 기준: 「2026 상반기 정기 진단」(2026-11-28 등록)" in text
+    assert "서버별 변화" in text and "악화 항목 (3건)" in text
+    assert "신규 취약 항목 (1건)" in text and "개선 항목 (1건)" in text
+    assert "이번에 미확인 항목 (1건)" in text and "db-01 (10.0.0.1)" in text
+    assert "계속 취약 1건은" in text and "계속 취약 항목" not in text
+    assert "4. 자산별 점검 결과" in text and "4.1 WIN-SRV-01" in text
+
+
+def test_summary_shows_top_worse_items_and_opinion() -> None:
+    data = replace(sample(2), comparison=_comparison(rows=12))
+    doc = summary(data)
+    text = _text(build_docx(doc))
+    assert "위험 점수 상위 10건" in text and "6. 종합 의견" in text
+    assert "개선 1건, 악화 12건, 신규 취약 1건, 계속 취약 1건" in text
+    assert "점검되지 않아" in text
+    table = next(
+        b
+        for b in doc.blocks
+        if isinstance(b, Table) and b.headers[0] == "구분" and len(b.headers) > 3
+    )
+    assert len(table.rows) == 10 and table.rows[0][2].text.startswith("W-01")

@@ -30,6 +30,7 @@ CORE_TABLES = {
     "remediation_events",
     "access_logs",
     "report_settings",
+    "remediation_evidence",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

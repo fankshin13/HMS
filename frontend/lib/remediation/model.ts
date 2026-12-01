@@ -41,6 +41,8 @@ export const EVENT_LABELS: Record<string, string> = {
   verified: "양호 확인(완료)",
   updated: "수정",
   risk_accepted: "위험 수용 승인",
+  evidence_added: "증빙 첨부",
+  evidence_voided: "증빙 무효",
 };
 
 /** 기한까지 남은 날(오늘 기준, 한국 시간). 음수면 초과. */

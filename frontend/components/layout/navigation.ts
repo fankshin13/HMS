@@ -2,6 +2,7 @@ import {
   ClipboardCheck,
   ClipboardList,
   FileCode,
+  History,
   LayoutDashboard,
   type LucideIcon,
   Server,
@@ -77,6 +78,12 @@ export const NAVIGATION: NavigationGroup[] = [
         icon: Users,
         roles: ["owner"],
       },
+      {
+        title: "접속·작업 기록",
+        href: "/settings/audit",
+        icon: History,
+        roles: ["owner"],
+      },
     ],
   },
 ];
@@ -106,6 +113,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   settings: "설정",
   "risk-policy": "위험도 정책",
   team: "팀원 관리",
+  audit: "접속·작업 기록",
 };
 
 // 하위 페이지가 없는 경로 구간은 링크하지 않는다.

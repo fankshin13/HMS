@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { safeNextPath } from "@/lib/auth/redirect";
+import { recordAccess } from "@/lib/audit/record";
 import { INVITE_COOKIE } from "@/lib/invitations/cookie";
 import { serverEnv } from "@/lib/server-env";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
 
   const tokenHash = request.cookies.get(INVITE_COOKIE.name)?.value;
   if (!tokenHash) {
+    await recordAccess(supabase, request.headers, "login");
     return NextResponse.redirect(
       new URL(safeNextPath(url.searchParams.get("next")), base),
     );
@@ -32,6 +34,8 @@ export async function GET(request: NextRequest) {
   const { data, error: acceptError } = await supabase
     .rpc("accept_invitation", { p_token_hash: tokenHash })
     .single();
+  if (!acceptError && data?.status === "accepted")
+    await recordAccess(supabase, request.headers, "login"); // 초대 수락으로 계정이 연결된 첫 로그인
   const response =
     acceptError || !data
       ? toVerify("accept_failed")

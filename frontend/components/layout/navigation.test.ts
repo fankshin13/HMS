@@ -12,6 +12,7 @@ describe("NAVIGATION", () => {
         "/dashboard",
         "/remediation",
         "/scripts",
+        "/settings/audit",
         "/settings/risk-policy",
         "/settings/team",
       ].sort(),

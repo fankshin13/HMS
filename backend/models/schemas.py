@@ -167,6 +167,9 @@ class DiagnosticLog(Row):
     parse_status: ParsingStatus
     quarantined_error_lines: int = Field(ge=0)
     error_details: dict[str, Any] | list[Any] | None
+    script_version: str | None = Field(
+        default=None, max_length=20, pattern=r"^[0-9]+(\.[0-9]+){0,3}$"
+    )
     created_at: datetime
 
 

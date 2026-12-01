@@ -200,7 +200,9 @@ def test_operator_assigns_and_changes_due(db: psycopg.Connection, ws: Ws) -> Non
         "select detail from remediation_events where task_id = %s and event = 'updated'",
         (task,),
     )
-    assert isinstance(detail, str) and "fixed_pending" in detail and "기한" in detail
+    assert (
+        isinstance(detail, str) and "미조치 → 조치 완료(확인 대기)" in detail and "기한" in detail
+    )
     with as_role(db, "authenticated", ws.operator):
         _one(db, UPDATE, (task, None, None, True, None, None, None))
     assert _one(db, "select assignee_user_id from remediation_tasks where id = %s", (task,)) is None

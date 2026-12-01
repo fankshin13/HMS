@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/assessments/api";
+import { recordAccess } from "@/lib/audit/record";
 import { fetchReportFiles, seoulCompactDate } from "@/lib/reports/download";
 import {
   CONTENT_TYPES,
@@ -50,6 +51,10 @@ export async function GET(
     seoulCompactDate(),
     file.format,
   );
+  await recordAccess(supabase, request.headers, "report_download", {
+    runId: parsed.data.id,
+    detail: name,
+  });
   return new Response(Buffer.from(file.bytes), {
     headers: {
       "Content-Type": CONTENT_TYPES[file.format],

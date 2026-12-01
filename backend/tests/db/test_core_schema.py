@@ -28,6 +28,7 @@ CORE_TABLES = {
     "purge_audit_logs",
     "remediation_tasks",
     "remediation_events",
+    "access_logs",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

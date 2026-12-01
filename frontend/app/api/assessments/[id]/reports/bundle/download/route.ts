@@ -2,6 +2,7 @@ import { zipSync } from "fflate";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { apiError } from "@/lib/assessments/api";
+import { recordAccess } from "@/lib/audit/record";
 import { fetchReportFiles, seoulCompactDate } from "@/lib/reports/download";
 import {
   REPORT_FORMATS,
@@ -13,7 +14,7 @@ import { createClient, getAuthUserId } from "@/lib/supabase/server";
 
 /** 3종 × 2형식 6개 파일을 ZIP 하나로 (owner·operator·viewer). DOCX·PDF 는 이미 압축돼 있어 저장만 한다. */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const id = z
@@ -39,6 +40,10 @@ export async function GET(
       file.bytes;
   }
   const zip = zipSync(entries, { level: 0 });
+  await recordAccess(supabase, request.headers, "report_download", {
+    runId: id.data,
+    detail: `3종 일괄 ZIP (${result.files.length}개 파일)`,
+  });
   return new Response(Buffer.from(zip), {
     headers: {
       "Content-Type": "application/zip",

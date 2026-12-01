@@ -9,6 +9,65 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      access_logs: {
+        Row: {
+          created_at: string;
+          detail: string | null;
+          event: string;
+          id: string;
+          ip_address: string | null;
+          run_id: string | null;
+          tenant_id: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          detail?: string | null;
+          event: string;
+          id?: string;
+          ip_address?: string | null;
+          run_id?: string | null;
+          tenant_id: string;
+          user_agent?: string | null;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          detail?: string | null;
+          event?: string;
+          id?: string;
+          ip_address?: string | null;
+          run_id?: string | null;
+          tenant_id?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "access_logs_run_fk";
+            columns: ["run_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_runs";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "access_logs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "access_logs_user_fk";
+            columns: ["user_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
       assessment_runs: {
         Row: {
           completed_at: string | null;
@@ -967,6 +1026,26 @@ export type Database = {
           vulnerable: number;
         }[];
       };
+      get_audit_trail: {
+        Args: {
+          p_category?: string;
+          p_from: string;
+          p_limit?: number;
+          p_offset?: number;
+          p_tenant_id: string;
+          p_to: string;
+        };
+        Returns: {
+          actor_email: string;
+          actor_name: string;
+          category: string;
+          detail: string;
+          ip_address: string;
+          occurred_at: string;
+          target: string;
+          total: number;
+        }[];
+      };
       get_dashboard_summary: { Args: { p_tenant_id: string }; Returns: Json };
       inspect_invitation: {
         Args: { p_token_hash: string };
@@ -981,6 +1060,17 @@ export type Database = {
       purge_raw_diagnostic_data: {
         Args: { p_purge_reports?: boolean; p_run_id: string };
         Returns: Json;
+      };
+      record_access_event: {
+        Args: {
+          p_detail?: string;
+          p_event: string;
+          p_ip?: string;
+          p_run_id?: string;
+          p_tenant_id?: string;
+          p_user_agent?: string;
+        };
+        Returns: number;
       };
       register_assessment_upload: {
         Args: {

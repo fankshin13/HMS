@@ -110,6 +110,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   new: "신규 진단",
   items: "점검 항목",
   reports: "보고서",
+  compare: "진단 비교",
   settings: "설정",
   "risk-policy": "위험도 정책",
   team: "팀원 관리",

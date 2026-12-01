@@ -1,6 +1,7 @@
 import {
   ClipboardCheck,
   FileText,
+  GitCompareArrows,
   ListChecks,
   ServerCrash,
   TriangleAlert,
@@ -113,6 +114,12 @@ export default async function AssessmentPage({
       description={`${formatSeoulDateTime(run.created_at)} 등록 · ${RUN_STATUS_LABELS[run.status]}`}
       actions={
         <>
+          {run.status === "completed" && (
+            <Link href={`${base}/compare`} className={buttonStyles.secondary}>
+              <GitCompareArrows aria-hidden="true" className="size-4" />
+              이전 진단과 비교
+            </Link>
+          )}
           <Link href={`${base}/items`} className={buttonStyles.secondary}>
             <ListChecks aria-hidden="true" className="size-4" />
             점검 항목 상세 열람

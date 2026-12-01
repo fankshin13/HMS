@@ -967,6 +967,22 @@ export type Database = {
         };
         Returns: Json;
       };
+      compare_assessment_runs: {
+        Args: { p_base_run_id: string; p_target_run_id: string };
+        Returns: {
+          asset_id: string;
+          base_score: number;
+          base_status: Database["public"]["Enums"]["item_status"];
+          change: string;
+          hostname: string;
+          ip_address: string;
+          item_code: string;
+          item_name: string;
+          risk_level: Database["public"]["Enums"]["compliance_risk_level"];
+          target_score: number;
+          target_status: Database["public"]["Enums"]["item_status"];
+        }[];
+      };
       create_invitation: {
         Args: {
           p_email: string;

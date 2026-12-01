@@ -7,6 +7,10 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Forbidden } from "@/components/common/forbidden";
 import { inputStyles, labelStyles } from "@/components/common/form-styles";
 import { PageHeader } from "@/components/common/page-header";
+import {
+  BulkSelection,
+  RowCheckbox,
+} from "@/components/remediation/bulk-selection";
 import { TaskForm } from "@/components/remediation/task-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
@@ -222,6 +226,118 @@ export default async function RemediationPage({
       },
     ];
 
+  const list = (
+    <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+      {tasks.map((task) => {
+        const asset = assetById.get(task.asset_id);
+        const host = asset?.hostname ?? "알 수 없는 자산";
+        const label = `${host} ${task.item_code}`;
+        const overdue = isOverdue(task.due_date, today, task.status);
+        const history = eventsByTask.get(task.id) ?? [];
+        return (
+          <li key={task.id} className="flex flex-col gap-2 px-3 py-3">
+            <div className="flex items-start gap-1">
+              {canEdit && task.status !== "verified" && (
+                <RowCheckbox id={task.id} label={label} />
+              )}
+              <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-medium">
+                    {host}
+                    {asset?.ip_address && (
+                      <span className="ml-2 font-mono text-body font-normal text-muted-foreground">
+                        {asset.ip_address}
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-body">
+                    <span className="font-mono">{task.item_code}</span>{" "}
+                    {guideName.get(task.item_code) ?? ""}
+                  </p>
+                  <p className="text-caption text-muted-foreground">
+                    담당{" "}
+                    {task.assignee_user_id
+                      ? (userName.get(task.assignee_user_id) ?? "알 수 없음")
+                      : "미지정"}{" "}
+                    · 기한{" "}
+                    <span
+                      className={
+                        overdue ? "font-medium text-status-danger" : ""
+                      }
+                    >
+                      {dueLabel(task.due_date, today, task.status)}
+                    </span>
+                    {task.verified_at
+                      ? ` · 양호 확인 ${formatSeoulDateTime(task.verified_at)}`
+                      : ""}
+                  </p>
+                  {task.status === "risk_accepted" && task.accepted_reason && (
+                    <p className="text-caption text-muted-foreground">
+                      수용 사유: {task.accepted_reason}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-col items-start gap-1 sm:items-end">
+                  <RiskBadge
+                    category={
+                      task.risk_category as "critical" | "warning" | "caution"
+                    }
+                    score={Number(task.risk_score)}
+                  />
+                  <span
+                    className={`text-body font-medium ${STATUS_TONES[task.status]}`}
+                  >
+                    {REMEDIATION_STATUS_LABELS[task.status]}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <details className="rounded-md border border-border">
+              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-body">
+                {canEdit && task.status !== "verified"
+                  ? "조치 정보 수정 · 이력"
+                  : "이력"}{" "}
+                ({history.length})
+              </summary>
+              <div className="flex flex-col gap-4 border-t border-border p-3">
+                {canEdit && task.status !== "verified" && (
+                  <TaskForm
+                    taskId={task.id}
+                    label={label}
+                    status={task.status}
+                    assigneeId={task.assignee_user_id}
+                    dueDate={task.due_date}
+                    note={task.note}
+                    assignees={assignees}
+                    canAcceptRisk={membership.role === "owner"}
+                  />
+                )}
+                <ol className="flex flex-col gap-1 text-caption text-muted-foreground">
+                  {history.map((e) => (
+                    <li key={`${e.created_at}-${e.event}`}>
+                      {formatSeoulDateTime(e.created_at)} ·{" "}
+                      {EVENT_LABELS[e.event] ?? e.event} ·{" "}
+                      {e.actor_user_id
+                        ? (userName.get(e.actor_user_id) ?? "알 수 없음")
+                        : "시스템"}
+                      {e.detail ? ` · ${e.detail}` : ""}
+                    </li>
+                  ))}
+                </ol>
+                <Link
+                  href={`/assessments/${task.latest_run_id}/items?asset=${task.asset_id}`}
+                  className={`${buttonStyles.secondary} self-start`}
+                >
+                  최근 진단에서 근거 보기
+                </Link>
+              </div>
+            </details>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   return (
     <>
       <PageHeader
@@ -353,115 +469,17 @@ export default async function RemediationPage({
             <p className="rounded-md border border-border px-3 py-6 text-center text-body text-muted-foreground">
               조건에 맞는 조치 과제가 없습니다.
             </p>
+          ) : canEdit ? (
+            <BulkSelection
+              selectableIds={tasks
+                .filter((t) => t.status !== "verified")
+                .map((t) => t.id)}
+              assignees={assignees}
+            >
+              {list}
+            </BulkSelection>
           ) : (
-            <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-              {tasks.map((task) => {
-                const asset = assetById.get(task.asset_id);
-                const host = asset?.hostname ?? "알 수 없는 자산";
-                const label = `${host} ${task.item_code}`;
-                const overdue = isOverdue(task.due_date, today, task.status);
-                const history = eventsByTask.get(task.id) ?? [];
-                return (
-                  <li key={task.id} className="flex flex-col gap-2 px-3 py-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-medium">
-                          {host}
-                          {asset?.ip_address && (
-                            <span className="ml-2 font-mono text-body font-normal text-muted-foreground">
-                              {asset.ip_address}
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-body">
-                          <span className="font-mono">{task.item_code}</span>{" "}
-                          {guideName.get(task.item_code) ?? ""}
-                        </p>
-                        <p className="text-caption text-muted-foreground">
-                          담당{" "}
-                          {task.assignee_user_id
-                            ? (userName.get(task.assignee_user_id) ??
-                              "알 수 없음")
-                            : "미지정"}{" "}
-                          · 기한{" "}
-                          <span
-                            className={
-                              overdue ? "font-medium text-status-danger" : ""
-                            }
-                          >
-                            {dueLabel(task.due_date, today, task.status)}
-                          </span>
-                          {task.verified_at
-                            ? ` · 양호 확인 ${formatSeoulDateTime(task.verified_at)}`
-                            : ""}
-                        </p>
-                        {task.status === "risk_accepted" &&
-                          task.accepted_reason && (
-                            <p className="text-caption text-muted-foreground">
-                              수용 사유: {task.accepted_reason}
-                            </p>
-                          )}
-                      </div>
-                      <div className="flex flex-col items-start gap-1 sm:items-end">
-                        <RiskBadge
-                          category={
-                            task.risk_category as
-                              "critical" | "warning" | "caution"
-                          }
-                          score={Number(task.risk_score)}
-                        />
-                        <span
-                          className={`text-body font-medium ${STATUS_TONES[task.status]}`}
-                        >
-                          {REMEDIATION_STATUS_LABELS[task.status]}
-                        </span>
-                      </div>
-                    </div>
-                    <details className="rounded-md border border-border">
-                      <summary className="flex min-h-11 cursor-pointer items-center px-3 text-body">
-                        {canEdit && task.status !== "verified"
-                          ? "조치 정보 수정 · 이력"
-                          : "이력"}{" "}
-                        ({history.length})
-                      </summary>
-                      <div className="flex flex-col gap-4 border-t border-border p-3">
-                        {canEdit && task.status !== "verified" && (
-                          <TaskForm
-                            taskId={task.id}
-                            label={label}
-                            status={task.status}
-                            assigneeId={task.assignee_user_id}
-                            dueDate={task.due_date}
-                            note={task.note}
-                            assignees={assignees}
-                            canAcceptRisk={membership.role === "owner"}
-                          />
-                        )}
-                        <ol className="flex flex-col gap-1 text-caption text-muted-foreground">
-                          {history.map((e) => (
-                            <li key={`${e.created_at}-${e.event}`}>
-                              {formatSeoulDateTime(e.created_at)} ·{" "}
-                              {EVENT_LABELS[e.event] ?? e.event} ·{" "}
-                              {e.actor_user_id
-                                ? (userName.get(e.actor_user_id) ??
-                                  "알 수 없음")
-                                : "시스템"}
-                              {e.detail ? ` · ${e.detail}` : ""}
-                            </li>
-                          ))}
-                        </ol>
-                        <Link
-                          href={`/assessments/${task.latest_run_id}/items?asset=${task.asset_id}`}
-                          className={`${buttonStyles.secondary} self-start`}
-                        >
-                          최근 진단에서 근거 보기
-                        </Link>
-                      </div>
-                    </details>
-                  </li>
-                );
-              })}
-            </ul>
+            list
           )}
           {pages > 1 && (
             <nav

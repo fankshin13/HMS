@@ -17,10 +17,14 @@ from modules.renderer.analysis import (
     STATUS_LABELS,
 )
 from modules.renderer.model import (
+    CHANGES,
     REPORT_TITLES,
     Block,
     Cell,
+    Change,
+    ChangeRow,
     Code,
+    Comparison,
     Cover,
     Document,
     Heading,
@@ -47,6 +51,30 @@ RISK_TONES: dict[RiskCategory, Tone] = {
     "warning": "warning",
     "caution": "muted",
 }
+
+
+CHANGE_LABELS: dict[Change, str] = {
+    "regressed": "악화",
+    "new_vulnerable": "신규 취약",
+    "still_vulnerable": "계속 취약",
+    "improved": "개선",
+    "not_assessed": "이번에 미확인",
+}
+CHANGE_HELP: dict[Change, str] = {
+    "regressed": "이전 양호·해당없음 → 이번 취약",
+    "new_vulnerable": "이전 진단에 없던 서버·항목에서 취약",
+    "still_vulnerable": "이전과 이번 모두 취약",
+    "improved": "이전 취약 → 이번 양호",
+    "not_assessed": "이전 취약, 이번엔 점검되지 않았거나 해당없음",
+}
+CHANGE_TONES: dict[Change, Tone] = {
+    "regressed": "danger",
+    "new_vulnerable": "danger",
+    "still_vulnerable": "warning",
+    "improved": "safe",
+    "not_assessed": "muted",
+}
+SUMMARY_CHANGE_ROWS = 10
 
 
 def _date(value: datetime) -> str:
@@ -105,6 +133,164 @@ def _overview(data: ReportData) -> list[Block]:
     ]
 
 
+# --- 이전 진단 대비 변화 -------------------------------------------------------------------------
+
+
+def _change_counts(comparison: Comparison) -> dict[Change, int]:
+    counts: dict[Change, int] = dict.fromkeys(CHANGES, 0)
+    for row in comparison.rows:
+        counts[row.change] += 1
+    return counts
+
+
+def _no_comparison() -> Paragraph:
+    return Paragraph(
+        "같은 서버를 진단한 이전 완료 차수가 없어 비교하지 않았습니다(첫 진단).", "muted"
+    )
+
+
+def _comparison_intro(comparison: Comparison) -> list[Block]:
+    counts = _change_counts(comparison)
+    return [
+        Paragraph(
+            f"비교 기준: 「{comparison.base_title}」({_date(comparison.base_created_at)} 등록). "
+            "같은 서버·같은 항목의 최종 판정을 비교했으며, 개선은 이번 진단에서 양호로 "
+            "확인된 것만 셉니다.",
+            small=True,
+        ),
+        Table(
+            ["구분", "건수", "의미"],
+            [
+                [
+                    Cell(CHANGE_LABELS[c], CHANGE_TONES[c], True),
+                    Cell(f"{counts[c]:,}", CHANGE_TONES[c] if counts[c] else "muted", True),
+                    Cell(CHANGE_HELP[c]),
+                ]
+                for c in CHANGES
+            ],
+            widths=[20, 12, 68],
+        ),
+    ]
+
+
+def _status_or_none(status: Status | None) -> Cell:
+    return _status(status) if status is not None else Cell("없음", "muted")
+
+
+def _change_table(rows: list[ChangeRow], with_change: bool = False) -> Table:
+    headers = ["호스트", "항목", "중요도", "이전", "이번", "위험 점수"]
+    widths = [20, 38, 9, 10, 10, 13]
+    if with_change:
+        headers, widths = ["구분", *headers], [11, 17, 33, 8, 9, 9, 13]
+    body: list[list[Cell]] = []
+    for r in rows:
+        score = r.target_score if r.target_score is not None else r.base_score
+        cells = [
+            Cell(r.hostname + (f" ({r.ip_address})" if r.ip_address else ""), bold=True),
+            Cell(f"{r.code} {r.name}"),
+            Cell(RISK_LABELS[r.risk_level]),
+            _status_or_none(r.base_status),
+            _status_or_none(r.target_status),
+            Cell(f"{score:.2f}" if score is not None else "-"),
+        ]
+        if with_change:
+            cells.insert(0, Cell(CHANGE_LABELS[r.change], CHANGE_TONES[r.change], True))
+        body.append(cells)
+    return Table(headers, body, widths=widths)
+
+
+def _comparison_by_host(comparison: Comparison) -> Table:
+    hosts: dict[str, dict[Change, int]] = {}
+    for row in comparison.rows:
+        hosts.setdefault(row.hostname, dict.fromkeys(CHANGES, 0))[row.change] += 1
+    ordered = sorted(
+        hosts.items(),
+        key=lambda h: (-(h[1]["regressed"] + h[1]["new_vulnerable"]), h[0]),
+    )
+    return Table(
+        ["호스트", *(CHANGE_LABELS[c] for c in CHANGES)],
+        [
+            [
+                Cell(host, bold=True),
+                *(
+                    Cell(str(counts[c]), CHANGE_TONES[c] if counts[c] else "muted", counts[c] > 0)
+                    for c in CHANGES
+                ),
+            ]
+            for host, counts in ordered
+        ],
+        widths=[25, 15, 15, 15, 15, 15],
+    )
+
+
+def _detailed_comparison(comparison: Comparison | None, section: int) -> list[Block]:
+    blocks: list[Block] = [PageBreak(), Heading(f"{section}. 이전 진단 대비 변화")]
+    if comparison is None:
+        return [*blocks, _no_comparison()]
+    blocks += _comparison_intro(comparison)
+    if not comparison.rows:
+        return [*blocks, Paragraph("두 차수 모두 취약 항목이 없습니다.", "muted")]
+    blocks += [Heading(f"{section}.1 서버별 변화", 2), _comparison_by_host(comparison)]
+    n = 1
+    for change in ("regressed", "new_vulnerable", "improved", "not_assessed"):
+        rows = [r for r in comparison.rows if r.change == change]
+        if not rows:
+            continue
+        n += 1
+        blocks += [
+            Heading(f"{section}.{n} {CHANGE_LABELS[change]} 항목 ({len(rows):,}건)", 2),
+            _change_table(rows),
+        ]
+    still = sum(1 for r in comparison.rows if r.change == "still_vulnerable")
+    if still:
+        blocks.append(
+            Paragraph(
+                f"계속 취약 {still:,}건은 「자산별 점검 결과」의 취약 항목과 같으므로 "
+                "목록을 따로 싣지 않습니다.",
+                small=True,
+            )
+        )
+    return blocks
+
+
+def _summary_comparison(comparison: Comparison | None) -> list[Block]:
+    if comparison is None:
+        return [_no_comparison()]
+    blocks = _comparison_intro(comparison)
+    worse = [r for r in comparison.rows if r.change in ("regressed", "new_vulnerable")]
+    if worse:
+        shown = sorted(
+            worse,
+            key=lambda r: -(r.target_score if r.target_score is not None else 0),
+        )[:SUMMARY_CHANGE_ROWS]
+        caption = "악화·신규 취약 항목" + (
+            f" (위험 점수 상위 {SUMMARY_CHANGE_ROWS}건, 전체는 상세 결과 보고서 참고)"
+            if len(worse) > SUMMARY_CHANGE_ROWS
+            else ""
+        )
+        blocks += [Paragraph(caption, small=True), _change_table(shown, with_change=True)]
+    return blocks
+
+
+def _comparison_opinion(comparison: Comparison | None) -> str | None:
+    if comparison is None or not comparison.rows:
+        return None
+    c = _change_counts(comparison)
+    line = (
+        f"이전 진단(「{comparison.base_title}」) 대비 개선 {c['improved']:,}건, "
+        f"악화 {c['regressed']:,}건, 신규 취약 {c['new_vulnerable']:,}건, "
+        f"계속 취약 {c['still_vulnerable']:,}건입니다."
+    )
+    if c["regressed"]:
+        line += " 양호였다가 취약으로 바뀐 항목은 설정 변경·신규 설치 경위를 확인하기 바랍니다."
+    if c["not_assessed"]:
+        line += (
+            f" 이전에 취약이던 {c['not_assessed']:,}건은 이번에 점검되지 않아 "
+            "조치 여부를 확인할 수 없습니다."
+        )
+    return line
+
+
 # --- 1. 상세 결과 보고서 -----------------------------------------------------------------------
 
 
@@ -138,7 +324,8 @@ def detailed(data: ReportData) -> Document:
             ],
             widths=[22, 22, 20, 10, 10, 12],
         ),
-        Heading("3. 자산별 점검 결과"),
+        *_detailed_comparison(data.comparison, 3),
+        Heading("4. 자산별 점검 결과"),
         Paragraph(
             "각 자산의 전 항목 판정을 표로 싣고, 취약 항목과 판정이 변경된 항목은 판정 근거, "
             f"스크립트 원문(최대 {SNIPPET_LINES}줄, 원본 파일 줄 번호 표시), 판단 기준, "
@@ -148,7 +335,7 @@ def detailed(data: ReportData) -> Document:
     ]
     for index, asset in enumerate(data.assets, start=1):
         blocks.append(PageBreak())
-        blocks.append(Heading(f"3.{index} {asset.hostname}", 2))
+        blocks.append(Heading(f"4.{index} {asset.hostname}", 2))
         blocks.append(
             Table(
                 ["코드", "점검 항목", "분야", "중요도", "판정", "위험"],
@@ -195,7 +382,7 @@ def detailed(data: ReportData) -> Document:
     if data.quarantined:
         blocks += [
             PageBreak(),
-            Heading("4. 수동 검토 필요(격리) 결과 파일"),
+            Heading("5. 수동 검토 필요(격리) 결과 파일"),
             _quarantine_table(data),
         ]
     return Document(REPORT_TITLES["detailed"], f"{data.organization} · {data.run_title}", blocks)
@@ -281,7 +468,9 @@ def summary(data: ReportData) -> Document:
             or [[Cell("취약 항목이 없습니다", "muted"), Cell(""), Cell(""), Cell("")]],
             widths=[12, 58, 12, 18],
         ),
-        Heading("5. 종합 의견"),
+        Heading("5. 이전 진단 대비 변화"),
+        *_summary_comparison(data.comparison),
+        Heading("6. 종합 의견"),
         *[Paragraph(line) for line in _opinion(data)],
     ]
     return Document(REPORT_TITLES["summary"], f"{data.organization} · {data.run_title}", blocks)
@@ -315,6 +504,9 @@ def _opinion(data: ReportData) -> list[str]:
             f"분야별로는 {stats[0].label}에서 취약 항목이 가장 많아({stats[0].vulnerable}건) "
             "해당 분야의 표준 설정 기준 수립과 일괄 적용이 효과적입니다."
         )
+    change_line = _comparison_opinion(data.comparison)
+    if change_line:
+        lines.append(change_line)
     if data.quarantined:
         lines.append(
             f"표준 형식과 다른 결과 파일 {len(data.quarantined)}건은 수동 검토가 필요하며, "

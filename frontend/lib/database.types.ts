@@ -997,6 +997,7 @@ export type Database = {
           invitation_id: string;
         }[];
       };
+      default_compare_base: { Args: { p_run_id: string }; Returns: string };
       get_assessment_progress: {
         Args: { p_run_id: string };
         Returns: {

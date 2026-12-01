@@ -102,3 +102,45 @@ def test_runs_of_different_tenants_are_not_compared(
     other = _new_id(db, "insert into tenants (name) values ('타 회사') returning id")
     foreign = _run(db, other, [])
     assert db.execute(COMPARE, (base, foreign)).fetchall() == []
+
+
+BASE = "select public.default_compare_base(%s)"
+
+
+def test_default_base_is_latest_earlier_run_with_shared_assets(
+    db: psycopg.Connection, setup: tuple[uuid.UUID, ...]
+) -> None:
+    base, target, viewer, outsider = setup
+    tenant = db.execute("select tenant_id from assessment_runs where id = %s", (base,)).fetchone()
+    assert tenant
+    other_asset = _new_id(
+        db,
+        "insert into assets (tenant_id, hostname, os_type) values (%s, 'mail-01', 'linux') "
+        "returning id",
+        (tenant[0],),
+    )
+    # 기준보다 늦게 등록됐지만 다른 서버만 진단한 차수, 진행 중인 차수는 건너뛴다
+    unrelated = _run(db, tenant[0], [(other_asset, "U-01", "vulnerable")])
+    web = db.execute(
+        "select id from assets where tenant_id = %s and hostname = 'web-01'", (tenant[0],)
+    ).fetchone()
+    assert web
+    pending = _run(db, tenant[0], [(web[0], "U-01", "good")])
+    db.execute("update assessment_runs set status = 'parsing' where id = %s", (pending,))
+    db.execute(
+        "update assessment_runs set created_at = now() - interval '3 days' where id = %s",
+        (base,),
+    )
+    db.execute(
+        "update assessment_runs set created_at = now() - interval '2 days' where id in (%s, %s)",
+        (unrelated, pending),
+    )
+    db.execute(
+        "update assessment_runs set created_at = now() - interval '1 day' where id = %s",
+        (target,),
+    )
+    with as_role(db, "authenticated", viewer):
+        assert db.execute(BASE, (target,)).fetchone() == (base,)
+        assert db.execute(BASE, (base,)).fetchone() == (None,)  # 첫 진단
+    with as_role(db, "authenticated", outsider):
+        assert db.execute(BASE, (target,)).fetchone() == (None,)

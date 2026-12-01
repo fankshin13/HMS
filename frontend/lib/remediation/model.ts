@@ -1,0 +1,119 @@
+import { z } from "zod";
+
+export const REMEDIATION_STATUSES = [
+  "open",
+  "in_progress",
+  "fixed_pending",
+  "verified",
+  "risk_accepted",
+] as const;
+export type RemediationStatus = (typeof REMEDIATION_STATUSES)[number];
+
+export const REMEDIATION_STATUS_LABELS: Record<RemediationStatus, string> = {
+  open: "미조치",
+  in_progress: "조치 중",
+  fixed_pending: "조치 완료(확인 대기)",
+  verified: "완료",
+  risk_accepted: "위험 수용",
+};
+
+/** 사람이 고를 수 있는 상태(완료는 다음 진단에서 양호로 확인될 때만) */
+export const SELECTABLE_STATUSES = [
+  "open",
+  "in_progress",
+  "fixed_pending",
+  "risk_accepted",
+] as const;
+
+/** 아직 조치가 끝나지 않은 상태(기한 초과 판단 대상) */
+export const ACTIVE_STATUSES: readonly RemediationStatus[] = [
+  "open",
+  "in_progress",
+  "fixed_pending",
+];
+
+export const EVENT_LABELS: Record<string, string> = {
+  created: "과제 생성",
+  reopened: "다시 열림",
+  verified: "양호 확인(완료)",
+  updated: "수정",
+  risk_accepted: "위험 수용 승인",
+};
+
+/** 기한까지 남은 날(오늘 기준, 한국 시간). 음수면 초과. */
+export function daysUntil(due: string, today: string): number {
+  const ms = Date.parse(`${due}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`);
+  return Math.round(ms / 86_400_000);
+}
+
+export function dueLabel(
+  due: string,
+  today: string,
+  status: RemediationStatus,
+): string {
+  if (!ACTIVE_STATUSES.includes(status)) return due;
+  const days = daysUntil(due, today);
+  if (days < 0) return `${due} (기한 ${-days}일 초과)`;
+  if (days === 0) return `${due} (오늘까지)`;
+  return `${due} (D-${days})`;
+}
+
+export function isOverdue(
+  due: string,
+  today: string,
+  status: RemediationStatus,
+): boolean {
+  return ACTIVE_STATUSES.includes(status) && daysUntil(due, today) < 0;
+}
+
+/** 한국 시간 기준 오늘(YYYY-MM-DD) */
+export function seoulToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(
+    now,
+  );
+}
+
+const one = (value: unknown) => (Array.isArray(value) ? value[0] : value);
+
+const filterSchema = z.object({
+  status: z.preprocess(
+    one,
+    z
+      .enum([...REMEDIATION_STATUSES, "active", "all", "overdue"])
+      .catch("active"),
+  ),
+  assignee: z.preprocess(
+    one,
+    z
+      .union([z.enum(["me", "none"]), z.string().uuid()])
+      .optional()
+      .catch(undefined),
+  ),
+  risk: z.preprocess(
+    one,
+    z.enum(["critical", "warning", "caution"]).optional().catch(undefined),
+  ),
+  q: z.preprocess(one, z.string().trim().max(100).optional().catch(undefined)),
+  page: z.preprocess(one, z.coerce.number().int().min(1).catch(1)),
+});
+export type RemediationFilters = z.infer<typeof filterSchema>;
+
+export function parseRemediationFilters(
+  params: Record<string, string | string[] | undefined>,
+): RemediationFilters {
+  return filterSchema.parse({ status: "active", ...params });
+}
+
+export function remediationHref(
+  filters: RemediationFilters,
+  page: number,
+): string {
+  const params = new URLSearchParams();
+  if (filters.status !== "active") params.set("status", filters.status);
+  if (filters.assignee) params.set("assignee", filters.assignee);
+  if (filters.risk) params.set("risk", filters.risk);
+  if (filters.q) params.set("q", filters.q);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/remediation?${query}` : "/remediation";
+}

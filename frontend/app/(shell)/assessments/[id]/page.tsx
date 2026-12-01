@@ -31,6 +31,8 @@ import {
   parseItemFilters,
 } from "@/lib/assessments/item-filters";
 import { formatSeoulDateTime } from "@/lib/format";
+import { latestScriptVersions } from "@/lib/scripts/catalog";
+import { versionLabel, versionState } from "@/lib/scripts/versions";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "진단 결과" };
@@ -166,7 +168,7 @@ export default async function AssessmentPage({
   const { data: logs, error: logsError } = await supabase
     .from("diagnostic_logs")
     .select(
-      "id, file_name, asset_id, parse_status, quarantined_error_lines, error_details, assets(hostname)",
+      "id, file_name, asset_id, parse_status, quarantined_error_lines, error_details, script_version, assets(hostname, os_type)",
     )
     .eq("assessment_run_id", id)
     .order("file_name");
@@ -194,6 +196,13 @@ export default async function AssessmentPage({
   }
 
   const quarantined = logs.filter((log) => log.parse_status !== "success");
+  const latestVersions = await latestScriptVersions();
+  const staleLogs = logs.filter(
+    (log) =>
+      log.parse_status === "success" &&
+      versionState(log.script_version, log.assets?.os_type, latestVersions) !==
+        "current",
+  );
   const healthyAssetIds = logs
     .filter((l) => l.parse_status === "success" && l.asset_id)
     .map((l) => l.asset_id ?? "");
@@ -235,6 +244,47 @@ export default async function AssessmentPage({
           {progress.na_count.toLocaleString("ko-KR")}
         </p>
       </section>
+
+      {staleLogs.length > 0 && (
+        <section
+          aria-label="스크립트 버전"
+          className="mb-6 flex flex-col gap-1 rounded-md border border-status-warning px-3 py-2 text-body"
+        >
+          <p className="flex items-start gap-2 font-medium">
+            <TriangleAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-status-warning"
+            />
+            {staleLogs.length}대의 결과가 최신이 아닌 점검 스크립트로
+            실행되었습니다.
+          </p>
+          <p className="text-muted-foreground">
+            예전 버전은 일부 항목을 수집하지 못하거나 알려진 오류로 판정이 틀릴
+            수 있습니다. 다음 진단은 스크립트 센터의 최신 버전으로 실행해
+            주세요.
+          </p>
+          <ul className="text-caption text-muted-foreground">
+            {staleLogs.slice(0, 10).map((log) => (
+              <li key={log.id}>
+                {log.assets?.hostname ?? log.file_name}:{" "}
+                {log.assets?.os_type === "windows" ? "Windows" : "Linux"}{" "}
+                {versionLabel(
+                  log.script_version,
+                  log.assets?.os_type,
+                  latestVersions,
+                )}
+              </li>
+            ))}
+            {staleLogs.length > 10 && <li>외 {staleLogs.length - 10}대</li>}
+          </ul>
+          <Link
+            href="/scripts"
+            className={`${buttonStyles.secondary} mt-1 self-start`}
+          >
+            스크립트 센터
+          </Link>
+        </section>
+      )}
 
       <nav
         aria-label="결과 보기"

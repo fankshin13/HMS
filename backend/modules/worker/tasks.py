@@ -67,7 +67,8 @@ on conflict (assessment_run_id, asset_id, item_code) do nothing
 
 MARK_LOG = """
 update public.diagnostic_logs
-set parse_status = %s, quarantined_error_lines = %s, error_details = %s
+set parse_status = %s, quarantined_error_lines = %s, error_details = %s,
+    script_version = coalesce(%s, script_version)
 where id = %s
 """
 
@@ -194,7 +195,8 @@ def _process_logs(
 
         # 저장소 장애는 예외로 올려 차수 전체를 failed 로 남긴다(사용자에게 재업로드 안내)
         text = source.read(storage_path)
-        mapped = map_log(parse_log(text))
+        parsed = parse_log(text)
+        mapped = map_log(parsed)
         rows = [
             (
                 tenant_id,
@@ -212,13 +214,22 @@ def _process_logs(
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.executemany(INSERT_RESULT, rows)
-            _mark_log(conn, log_id, mapped.errors)
+            _mark_log(conn, log_id, mapped.errors, _version_text(parsed.script_version))
 
 
-def _mark_log(conn: psycopg.Connection, log_id: UUID, errors: list[ErrorLine]) -> None:
+def _version_text(version: tuple[int, ...] | None) -> str | None:
+    return ".".join(str(p) for p in version[:4]) if version else None
+
+
+def _mark_log(
+    conn: psycopg.Connection,
+    log_id: UUID,
+    errors: list[ErrorLine],
+    script_version: str | None = None,
+) -> None:
     details = Jsonb(_errors_json(errors)) if errors else None
     status = "partial_error" if errors else "success"
-    conn.execute(MARK_LOG, (status, len(errors), details, log_id))
+    conn.execute(MARK_LOG, (status, len(errors), details, script_version, log_id))
 
 
 def _summary(conn: psycopg.Connection, run_id: UUID) -> RunSummary:

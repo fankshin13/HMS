@@ -4,6 +4,7 @@ import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
 import { UploadForm } from "@/components/upload/upload-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
+import { latestScriptVersions } from "@/lib/scripts/catalog";
 import { seoulToday } from "@/lib/format";
 
 export const metadata: Metadata = { title: "신규 진단" };
@@ -13,6 +14,7 @@ const DESCRIPTION =
 
 export default async function NewAssessmentPage() {
   const membership = await getMembershipWithRole(["owner", "operator"]);
+  const latestVersions = membership ? await latestScriptVersions() : {};
 
   return (
     <>
@@ -29,7 +31,10 @@ export default async function NewAssessmentPage() {
             </Link>
             에서 표준 점검 스크립트를 내려받아 대상 서버에서 실행하세요.
           </p>
-          <UploadForm defaultTitle={`${seoulToday()} 인프라 정기 진단`} />
+          <UploadForm
+            defaultTitle={`${seoulToday()} 인프라 정기 진단`}
+            latestVersions={latestVersions}
+          />
         </>
       ) : (
         <Forbidden description="진단 파일 업로드는 워크스페이스 소유자 또는 작업자만 할 수 있습니다." />

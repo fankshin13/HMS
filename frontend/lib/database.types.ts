@@ -168,6 +168,7 @@ export type Database = {
           id: string;
           parse_status: Database["public"]["Enums"]["parsing_status"];
           quarantined_error_lines: number;
+          script_version: string | null;
           storage_path: string | null;
           tenant_id: string;
         };
@@ -182,6 +183,7 @@ export type Database = {
           id?: string;
           parse_status?: Database["public"]["Enums"]["parsing_status"];
           quarantined_error_lines?: number;
+          script_version?: string | null;
           storage_path?: string | null;
           tenant_id: string;
         };
@@ -195,6 +197,7 @@ export type Database = {
           id?: string;
           parse_status?: Database["public"]["Enums"]["parsing_status"];
           quarantined_error_lines?: number;
+          script_version?: string | null;
           storage_path?: string | null;
           tenant_id?: string;
         };

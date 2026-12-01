@@ -13,6 +13,8 @@ export interface ParsedLog {
   osType: "linux" | "windows" | null;
   osVersion: string | null;
   detectedIp: string | null;
+  /** 결과를 만든 점검 스크립트 버전(머리말의 VERSION=). 예전 형식이면 null */
+  scriptVersion: string | null;
   quarantinedErrorLines: number;
   problem: LogProblem | null;
   /** 문제가 시작된 줄 번호(1부터) */
@@ -40,6 +42,7 @@ export function parseLog(text: string): ParsedLog {
     osType: null,
     osVersion: null,
     detectedIp: null,
+    scriptVersion: null,
     quarantinedErrorLines: 0,
     problem: null,
     problemLine: null,
@@ -68,6 +71,10 @@ export function parseLog(text: string): ParsedLog {
     return fail("invalid_hostname", headerIndex + 1);
 
   result.hostname = hostname;
+  result.scriptVersion =
+    /\sVERSION=(\d+(?:\.\d+){0,3})(?:\s|$)/.exec(
+      lines[headerIndex] ?? "",
+    )?.[1] ?? null;
   result.osType = header?.[1] === "Windows" ? "windows" : "linux";
 
   for (const line of lines.slice(

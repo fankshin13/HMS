@@ -82,3 +82,15 @@ export async function listScriptPackages(): Promise<ScriptPackage[]> {
   );
   return packages.filter((item) => item !== null);
 }
+
+/** 운영체제별 최신 공식 스크립트 버전(배포 중인 파일 기준) */
+export async function latestScriptVersions(): Promise<
+  Partial<Record<"linux" | "windows", string>>
+> {
+  const packages = await listScriptPackages();
+  return Object.fromEntries(
+    packages
+      .filter((p) => /^\d+(\.\d+)*$/.test(p.version))
+      .map((p) => [p.os, p.version]),
+  );
+}

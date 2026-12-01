@@ -60,3 +60,18 @@ describe("parseLog", () => {
     expect(parseLog("PK\u0003\u0004\u0000\u0000").problem).toBe("not_text");
   });
 });
+
+describe("스크립트 버전", () => {
+  it("머리말의 VERSION 을 읽는다", () => {
+    expect(parseLog(sampleLog()).scriptVersion).toBe("1.0.0");
+    expect(
+      parseLog(sampleLog().replace("VERSION=1.0.0", "VERSION=1.3.1"))
+        .scriptVersion,
+    ).toBe("1.3.1");
+  });
+
+  it("버전이 없는 예전 형식은 null", () => {
+    const text = sampleLog().replace(/ VERSION=\S+/, "");
+    expect(parseLog(text).scriptVersion).toBeNull();
+  });
+});

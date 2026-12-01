@@ -59,7 +59,7 @@ export function RemediationOverviewSection({
   return (
     <section
       aria-labelledby="remediation-title"
-      className="flex flex-col gap-3"
+      className="mb-6 flex flex-col gap-3"
     >
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h2 id="remediation-title" className="text-h3">

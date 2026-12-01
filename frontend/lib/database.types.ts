@@ -122,6 +122,55 @@ export type Database = {
           },
         ];
       };
+      assessment_schedule_policies: {
+        Row: {
+          high_min_importance: number;
+          high_months: number;
+          low_max_importance: number;
+          low_months: number;
+          medium_months: number;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          high_min_importance?: number;
+          high_months?: number;
+          low_max_importance?: number;
+          low_months?: number;
+          medium_months?: number;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          high_min_importance?: number;
+          high_months?: number;
+          low_max_importance?: number;
+          low_months?: number;
+          medium_months?: number;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_schedule_policies_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "schedule_policy_updater_fk";
+            columns: ["updated_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
       assets: {
         Row: {
           availability_score: number;
@@ -134,6 +183,8 @@ export type Database = {
           last_assessed_at: string | null;
           os_type: Database["public"]["Enums"]["os_family"];
           os_version: string | null;
+          schedule_excluded: boolean;
+          schedule_interval_months: number | null;
           tenant_id: string;
           updated_at: string;
         };
@@ -149,6 +200,8 @@ export type Database = {
           last_assessed_at?: string | null;
           os_type: Database["public"]["Enums"]["os_family"];
           os_version?: string | null;
+          schedule_excluded?: boolean;
+          schedule_interval_months?: number | null;
           tenant_id: string;
           updated_at?: string;
         };
@@ -163,6 +216,8 @@ export type Database = {
           last_assessed_at?: string | null;
           os_type?: Database["public"]["Enums"]["os_family"];
           os_version?: string | null;
+          schedule_excluded?: boolean;
+          schedule_interval_months?: number | null;
           tenant_id?: string;
           updated_at?: string;
         };
@@ -1242,6 +1297,21 @@ export type Database = {
           warning_threshold: number;
         }[];
       };
+      get_assessment_schedule: {
+        Args: { p_tenant_id: string; p_today?: string };
+        Returns: {
+          asset_id: string;
+          days_left: number;
+          hostname: string;
+          importance: number;
+          interval_months: number;
+          interval_source: string;
+          ip_address: string;
+          last_assessed_on: string;
+          next_due_on: string;
+          schedule_status: string;
+        }[];
+      };
       get_asset_overview: {
         Args: { p_tenant_id: string };
         Returns: {
@@ -1365,6 +1435,25 @@ export type Database = {
           p_warning_threshold: number;
         };
         Returns: Json;
+      };
+      save_schedule_policy: {
+        Args: {
+          p_high_min_importance: number;
+          p_high_months: number;
+          p_low_max_importance: number;
+          p_low_months: number;
+          p_medium_months: number;
+          p_tenant_id: string;
+        };
+        Returns: undefined;
+      };
+      set_asset_schedule: {
+        Args: {
+          p_asset_id: string;
+          p_excluded?: boolean;
+          p_interval_months?: number;
+        };
+        Returns: undefined;
       };
       set_report_logo: {
         Args: { p_logo_base64?: string; p_tenant_id: string };

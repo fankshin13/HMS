@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ImportanceForm } from "@/components/assets/importance-form";
 import { AssetFilterForm } from "@/components/assets/asset-filter-form";
 import { IpForm } from "@/components/assets/ip-form";
+import { ScheduleForm } from "@/components/assets/schedule-form";
 import { RiskBadge } from "@/components/assessment/risk-badge";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
@@ -18,6 +19,12 @@ import {
 } from "@/lib/assets/filters";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
+import {
+  SCHEDULE_STATUS_TONES,
+  SOURCE_LABELS,
+  isScheduleStatus,
+  scheduleLabel,
+} from "@/lib/schedule/model";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "자산 목록" };
@@ -47,18 +54,28 @@ export default async function AssetsPage({
     );
 
   const supabase = await createClient();
-  const [assets, policy] = await Promise.all([
+  const [assets, policy, schedule, overrides] = await Promise.all([
     supabase.rpc("get_asset_overview", { p_tenant_id: membership.tenantId }),
     supabase
       .from("risk_scoring_policies")
       .select("critical_threshold, warning_threshold")
       .eq("tenant_id", membership.tenantId)
       .maybeSingle(),
+    supabase.rpc("get_assessment_schedule", {
+      p_tenant_id: membership.tenantId,
+    }),
+    supabase
+      .from("assets")
+      .select("id, schedule_interval_months, schedule_excluded")
+      .eq("tenant_id", membership.tenantId),
   ]);
-  if (assets.error || policy.error) {
+  if (assets.error || policy.error || schedule.error || overrides.error) {
     console.error(
       "자산 목록 조회 실패",
-      assets.error?.code ?? policy.error?.code,
+      assets.error?.code ??
+        policy.error?.code ??
+        schedule.error?.code ??
+        overrides.error?.code,
     );
     throw new Error("자산 목록을 불러오지 못했습니다");
   }
@@ -67,11 +84,18 @@ export default async function AssetsPage({
     warning: policy.data?.warning_threshold ?? 8,
   };
   const canEdit = membership.role !== "viewer";
+  const isOwner = membership.role === "owner";
+  const scheduleById = new Map(schedule.data.map((s) => [s.asset_id, s]));
+  const overrideById = new Map(overrides.data.map((o) => [o.id, o]));
+  const rows = assets.data.map((a) => ({
+    ...a,
+    schedule_status: scheduleById.get(a.asset_id)?.schedule_status,
+  }));
   const filters = parseAssetFilters(await searchParams);
-  const filtered = filterAssets(assets.data, filters, thresholds);
+  const filtered = filterAssets(rows, filters, thresholds);
   const { items: pageItems, page, pages } = paginate(filtered, filters.page);
   const filtering = Boolean(
-    filters.q || filters.os || filters.risk || filters.ip,
+    filters.q || filters.os || filters.risk || filters.ip || filters.schedule,
   );
 
   return (
@@ -122,6 +146,12 @@ export default async function AssetsPage({
                 asset.confidentiality_score +
                 asset.integrity_score +
                 asset.availability_score;
+              const plan = scheduleById.get(asset.asset_id);
+              const override = overrideById.get(asset.asset_id);
+              const planStatus =
+                plan && isScheduleStatus(plan.schedule_status)
+                  ? plan.schedule_status
+                  : "upcoming";
               return (
                 <li
                   key={asset.asset_id}
@@ -145,6 +175,17 @@ export default async function AssetsPage({
                           ? ` · 최근 진단 ${formatSeoulDateTime(asset.last_assessed_at)}`
                           : " · 진단 기록 없음"}
                       </p>
+                      {plan && (
+                        <p
+                          className={`text-caption font-medium ${SCHEDULE_STATUS_TONES[planStatus]}`}
+                        >
+                          {scheduleLabel(plan)}
+                          <span className="font-normal text-muted-foreground">
+                            {planStatus !== "excluded" &&
+                              ` · 주기 ${plan.interval_months}개월(${SOURCE_LABELS[plan.interval_source] ?? plan.interval_source})`}
+                          </span>
+                        </p>
+                      )}
                     </div>
                     <div className="flex flex-col items-start gap-1 text-body sm:items-end">
                       <RiskBadge
@@ -174,6 +215,21 @@ export default async function AssetsPage({
                             availability: asset.availability_score,
                           }}
                         />
+                        {isOwner && (
+                          <ScheduleForm
+                            assetId={asset.asset_id}
+                            hostname={asset.hostname}
+                            intervalOverride={
+                              override?.schedule_interval_months ?? null
+                            }
+                            excluded={override?.schedule_excluded ?? false}
+                            defaultLabel={
+                              plan && plan.interval_source !== "override"
+                                ? `${plan.interval_months}개월`
+                                : "중요도별"
+                            }
+                          />
+                        )}
                       </div>
                     ) : (
                       <span />

@@ -15,6 +15,7 @@ describe("NAVIGATION", () => {
         "/settings/audit",
         "/settings/report",
         "/settings/risk-policy",
+        "/settings/schedule",
         "/settings/team",
       ].sort(),
     );

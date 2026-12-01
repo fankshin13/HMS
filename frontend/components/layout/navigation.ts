@@ -1,4 +1,5 @@
 import {
+  CalendarClock,
   ClipboardCheck,
   ClipboardList,
   FileBadge,
@@ -74,6 +75,12 @@ export const NAVIGATION: NavigationGroup[] = [
         roles: ["owner"],
       },
       {
+        title: "진단 주기",
+        href: "/settings/schedule",
+        icon: CalendarClock,
+        roles: ["owner"],
+      },
+      {
         title: "보고서 표기",
         href: "/settings/report",
         icon: FileBadge,
@@ -121,6 +128,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   settings: "설정",
   "risk-policy": "위험도 정책",
   report: "보고서 표기",
+  schedule: "진단 주기",
   team: "팀원 관리",
   audit: "접속·작업 기록",
 };

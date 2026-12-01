@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { assetScheduleSchema } from "@/lib/schedule/model";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 
@@ -122,4 +123,54 @@ export async function updateAssetIp(
       ? "IP 를 저장했습니다."
       : "IP 를 지웠습니다.",
   };
+}
+
+export type ScheduleState = {
+  status: "idle" | "saved" | "error";
+  message: string;
+};
+
+/** 서버별 진단 주기 예외·일정 관리 제외(소유자). 빈 주기 = 중요도별 기본 주기 */
+export async function updateAssetSchedule(
+  _prev: ScheduleState,
+  formData: FormData,
+): Promise<ScheduleState> {
+  const parsed = assetScheduleSchema.safeParse({
+    assetId: formData.get("assetId"),
+    interval: formData.get("interval") ?? "",
+    excluded: formData.get("excluded") ?? undefined,
+  });
+  if (!parsed.success)
+    return { status: "error", message: "주기는 1~24개월이어야 합니다." };
+  const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
+  const membership = userId ? await getMembership(supabase, userId) : null;
+  if (membership?.role !== "owner")
+    return {
+      status: "error",
+      message: "진단 주기는 워크스페이스 소유자만 바꿀 수 있습니다.",
+    };
+  const v = parsed.data;
+  const { error } = await supabase.rpc("set_asset_schedule", {
+    p_asset_id: v.assetId,
+    ...(v.interval === "" ? {} : { p_interval_months: v.interval }),
+    p_excluded: v.excluded === "on",
+  });
+  if (error) {
+    if (error.code === "42501")
+      return { status: "error", message: "권한이 없습니다." };
+    if (error.code === "22023")
+      return {
+        status: "error",
+        message: error.message || "입력값을 확인해 주세요.",
+      };
+    console.error("진단 주기 예외 저장 실패", error.code);
+    return {
+      status: "error",
+      message: "저장하지 못했습니다. 다시 시도해 주세요.",
+    };
+  }
+  revalidatePath("/assets");
+  revalidatePath("/dashboard");
+  return { status: "saved", message: "저장했습니다." };
 }

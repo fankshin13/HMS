@@ -34,6 +34,7 @@ class OsFamily(StrEnum):
     IIS = "iis"
     JEUS = "jeus"
     WEBTOB = "webtob"
+    CISCO = "cisco"
 
 
 class AssessmentStatus(StrEnum):
@@ -66,6 +67,7 @@ class ComplianceCategory(StrEnum):
     SECURITY_MANAGEMENT = "security_management"
     ACCESS_MANAGEMENT = "access_management"
     OPTION_MANAGEMENT = "option_management"
+    FUNCTION_MANAGEMENT = "function_management"
 
 
 class ItemStatus(StrEnum):

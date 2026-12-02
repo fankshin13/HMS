@@ -53,6 +53,7 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
           <option value="iis">IIS</option>
           <option value="jeus">JEUS</option>
           <option value="webtob">WebtoB</option>
+          <option value="cisco">Cisco</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">

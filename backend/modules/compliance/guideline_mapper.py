@@ -9,6 +9,7 @@ from modules.compliance.judgement import Rule, Status, explicit_result
 from modules.compliance.kisa_dbms_mssql import MSSQL_RULES
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
+from modules.compliance.kisa_network_cisco import CISCO_RULES
 from modules.compliance.kisa_web_apache import APACHE_RULES
 from modules.compliance.kisa_web_iis import IIS_RULES
 from modules.compliance.kisa_web_tmax import JEUS_RULES, WEBTOB_RULES
@@ -26,6 +27,7 @@ RULES: dict[str, list[Rule]] = {
     "iis": IIS_RULES,
     "jeus": JEUS_RULES,
     "webtob": WEBTOB_RULES,
+    "cisco": CISCO_RULES,
 }
 
 
@@ -79,7 +81,8 @@ def map_log(log: ParsedLog) -> MappedLog:
                 item_code=rule.item_code,
                 status=judgement.status,
                 reason=judgement.reason,
-                stdout_snippet=f"[판정 근거] {judgement.reason}\n{section.snippet()}",
+                stdout_snippet=f"[판정 근거] {judgement.reason}\n"
+                + (judgement.evidence if judgement.evidence is not None else section.snippet()),
                 start_line=section.start_line,
                 end_line=section.end_line,
             )

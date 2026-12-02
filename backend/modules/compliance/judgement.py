@@ -14,6 +14,8 @@ Status = Literal["good", "vulnerable", "na"]
 class Judgement:
     status: Status
     reason: str
+    # 구간 전체 대신 보여줄 판정 근거 원문(설정 전체를 한 구간으로 받는 네트워크 장비 등)
+    evidence: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,16 +56,16 @@ def explicit_result(section: Section) -> Judgement | None:
     return None
 
 
-def good(reason: str) -> Judgement:
-    return Judgement("good", reason)
+def good(reason: str, evidence: str | None = None) -> Judgement:
+    return Judgement("good", reason, evidence)
 
 
-def vulnerable(reason: str) -> Judgement:
-    return Judgement("vulnerable", reason)
+def vulnerable(reason: str, evidence: str | None = None) -> Judgement:
+    return Judgement("vulnerable", reason, evidence)
 
 
-def na(reason: str) -> Judgement:
-    return Judgement("na", reason)
+def na(reason: str, evidence: str | None = None) -> Judgement:
+    return Judgement("na", reason, evidence)
 
 
 def int_or_none(value: str | None) -> int | None:

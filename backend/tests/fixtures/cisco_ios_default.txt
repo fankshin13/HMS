@@ -1,0 +1,73 @@
+[START] OS=Cisco HOSTNAME=BR-RTR-01 DATE=2026-12-04 SCRIPT=show_running_config VERSION=1.0.0
+[INFO] PRODUCT_VERSION=Cisco IOS 15.2(4)M6
+==== CONFIG BEGIN ====
+Building configuration...
+
+Current configuration : 2210 bytes
+!
+version 15.2
+service timestamps debug datetime msec
+no service password-encryption
+!
+hostname BR-RTR-01
+!
+boot-start-marker
+boot-end-marker
+!
+enable password (가림)
+!
+no aaa new-model
+!
+ip domain name corp.example.com
+ip cef
+!
+username admin privilege 15 password 0 (가림)
+username netops01 privilege 15 secret 5 (가림)
+!
+interface GigabitEthernet0/0
+ description WAN-ISP
+ ip address 203.0.113.2 255.255.255.252
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/1
+ description LAN
+ ip address 10.10.1.1 255.255.255.0
+ duplex auto
+ speed auto
+!
+interface GigabitEthernet0/2
+ no ip address
+ duplex auto
+ speed auto
+!
+ip forward-protocol nd
+!
+ip http server
+ip http secure-server
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.1
+!
+access-list 10 permit 10.10.1.0 0.0.0.255
+snmp-server community (가림:len=6,classes=1,default=1) RO
+snmp-server community (가림:len=5,classes=3,default=0) RW
+!
+control-plane
+!
+banner motd ^C
+Authorized access only
+^C
+!
+line con 0
+ password 7 (가림)
+ login
+line aux 0
+line vty 0 4
+ password 7 (가림)
+ login
+ transport input telnet ssh
+!
+scheduler allocate 20000 1000
+end
+==== CONFIG END ====
+[END]

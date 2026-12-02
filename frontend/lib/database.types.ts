@@ -1724,7 +1724,8 @@ export type Database = {
         | "log_management"
         | "security_management"
         | "access_management"
-        | "option_management";
+        | "option_management"
+        | "function_management";
       compliance_risk_level: "high" | "medium" | "low";
       item_status: "good" | "vulnerable" | "na";
       os_family:
@@ -1736,7 +1737,8 @@ export type Database = {
         | "tomcat"
         | "iis"
         | "jeus"
-        | "webtob";
+        | "webtob"
+        | "cisco";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -1889,6 +1891,7 @@ export const Constants = {
         "security_management",
         "access_management",
         "option_management",
+        "function_management",
       ],
       compliance_risk_level: ["high", "medium", "low"],
       item_status: ["good", "vulnerable", "na"],
@@ -1902,6 +1905,7 @@ export const Constants = {
         "iis",
         "jeus",
         "webtob",
+        "cisco",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

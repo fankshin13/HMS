@@ -8,7 +8,8 @@ export type OsType =
   | "tomcat"
   | "iis"
   | "jeus"
-  | "webtob";
+  | "webtob"
+  | "cisco";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
@@ -20,6 +21,7 @@ export const OS_TYPES: readonly OsType[] = [
   "iis",
   "jeus",
   "webtob",
+  "cisco",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -32,6 +34,7 @@ export const OS_LABELS: Record<OsType, string> = {
   iis: "IIS",
   jeus: "JEUS",
   webtob: "WebtoB",
+  cisco: "Cisco",
 };
 
 export function isDbms(os: string | null | undefined): boolean {

@@ -40,6 +40,7 @@ const schema = z.object({
         "iis",
         "jeus",
         "webtob",
+        "cisco",
       ])
       .optional()
       .catch(undefined),

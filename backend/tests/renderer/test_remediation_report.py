@@ -9,8 +9,10 @@ from modules.renderer.model import Cover, Table
 from modules.renderer.pdf_builder import build_pdf, to_html
 from modules.renderer.remediation_report import (
     AcceptanceRow,
+    AccessReviewSummary,
     EvidenceRow,
     RemediationReportData,
+    ReviewItemRow,
     ScheduleRow,
     TaskRow,
     build,
@@ -170,3 +172,59 @@ def test_empty_period_messages_and_files() -> None:
     assert "작성일 기준 정기 진단 기한이 지난 서버가 없습니다" in html
     assert build_docx(build(data)).startswith(b"PK")
     assert build_pdf(build(sample())).startswith(b"%PDF")
+
+
+def test_access_review_section() -> None:
+    review = AccessReviewSummary(
+        status="completed",
+        completed_at=datetime(2026, 12, 10, 1, tzinfo=UTC),
+        completed_by="신현민",
+        note="이상 없음",
+        items=[
+            ReviewItemRow(
+                "김민지담당",
+                "kim@example.com",
+                "operator",
+                False,
+                None,
+                "keep",
+                None,
+                None,
+                "신현민",
+            ),
+            ReviewItemRow(
+                "퇴사자",
+                "old@example.com",
+                "operator",
+                True,
+                None,
+                "deactivate",
+                None,
+                "퇴사",
+                "신현민",
+            ),
+            ReviewItemRow(
+                "이열람",
+                "lee@example.com",
+                "operator",
+                False,
+                None,
+                "change_role",
+                "viewer",
+                "업무 변경",
+                "신현민",
+            ),
+        ],
+    )
+    html = to_html(build(replace(sample(), access_review=review)))
+    for text in (
+        "9. 사용자 권한 검토",
+        "완료 (2026-12-10 10:00, 신현민)",
+        "3명 (장기 미사용 1명)",
+        "유지 1 · 역할 변경 1 · 비활성화 1",
+        "역할 변경 → 열람자",
+        "장기 미사용",
+    ):
+        assert text in html, text
+    missing = to_html(build(sample()))
+    assert "대상 분기의 사용자 권한 검토 기록이 없습니다" in missing

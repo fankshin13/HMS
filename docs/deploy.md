@@ -87,6 +87,7 @@ Fly 대시보드 → `hmva-worker` → Live Logs 에서 바로 원인을 볼 수
 - 점검: `select kind, created_at, sent_at, last_error from private.alert_outbox order by id desc limit 10;`
 - 조치 기한 알림(`hms-remediation-reminders`, 매일 09:00 KST): 담당자별 하루 한 통. 기한 3일 전 1회, 기한 초과 시 7일마다. 담당자 없는 과제·완료·위험 수용은 제외.
 - 정기 진단 일정(`hms-assessment-schedule`, 매일 09:10 KST 확인): 매월 1일 이번 달 진단 대상·기한 초과 서버 요약, 그 밖의 월요일에는 기한 초과 서버가 있으면 소유자·작업자에게 알림. 주기 기준은 설정 > 진단 주기, 서버별 예외는 자산 목록.
+- 사용자 권한 검토(`hms-access-review`, 매일 09:15 KST): 현재 분기 검토 건을 만들고(활성·초대 중 계정 스냅숏), 분기 마지막 달 1일·월요일에 미완료면 소유자에게 알림.
 - 위험 수용 만료(`hms-risk-expiry`, 매일 09:05 KST): 만료 14일 전 담당자·소유자에게 1회, 만료일에 '미조치'로 재개(새 기한)하고 알림. 승인 요청(소유자에게)·결과(요청자에게) 메일은 요청·결정 즉시 대기열에 들어간다.
 
 ## 4. 2단계: 사내 클라우드 VM 이관

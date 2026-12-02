@@ -92,9 +92,12 @@ describe("MaskingSession", () => {
         "GRANTEE=public OBJECT=xp_regread PRIV=EXECUTE",
         "GRANTEE=report_user OBJECT=master.xp_cmdshell PRIV=EXECUTE",
         "LOGIN_AUDIT=failure",
+        "TOMCAT_USER=deploy01 ROLES=manager-script PASSWORD_WEAK=0",
+        "TOMCAT_USER=admin ROLES=manager-gui PASSWORD_WEAK=1",
       ].join("\n"),
     );
-    expect(processedText).not.toMatch(/APP_USER|dba_kim|report_user/);
+    expect(processedText).not.toMatch(/APP_USER|dba_kim|report_user|deploy01/);
+    expect(processedText).toContain("TOMCAT_USER=admin ROLES=manager-gui");
     for (const kept of [
       "DEFPWD_USER=SCOTT",
       "USER=SYSTEM",

@@ -1,0 +1,153 @@
+[START] OS=Tomcat HOSTNAME=tomcat@was-01 DATE=2026-12-03T10:00:00+0900 SCRIPT=kisa_check_tomcat VERSION=1.0.0
+[INFO] PRODUCT_VERSION=Apache Tomcat/10.1.61 (Ubuntu)
+[INFO] CATALINA_BASE=/var/lib/tomcat10
+[INFO] CATALINA_HOME=/usr/share/tomcat10
+[INFO] DISTRO=Ubuntu 24.04.5 LTS
+==== WEB-01 BEGIN ====
+$ tomcat-users.xml <user> (이름·역할만)
+TOMCAT_USER=tomcat ROLES=manager-gui,admin-gui PASSWORD_WEAK=1 PASSWORD_HASHED=0
+TOMCAT_USER=deploy01 ROLES=manager-script PASSWORD_WEAK=0 PASSWORD_HASHED=0
+==== WEB-01 END ====
+
+==== WEB-02 BEGIN ====
+$ tomcat-users.xml 비밀번호 약함·해시 여부(값은 수집하지 않음)
+TOMCAT_USER=tomcat ROLES=manager-gui,admin-gui PASSWORD_WEAK=1 PASSWORD_HASHED=0
+TOMCAT_USER=deploy01 ROLES=manager-script PASSWORD_WEAK=0 PASSWORD_HASHED=0
+XML=/var/lib/tomcat10/conf/server.xml <Realm className="org.apache.catalina.realm.LockOutRealm">
+XML=/var/lib/tomcat10/conf/server.xml <Realm className="org.apache.catalina.realm.UserDatabaseRealm" resourceName="UserDatabase"/>
+==== WEB-02 END ====
+
+==== WEB-03 BEGIN ====
+$ stat tomcat-users.xml
+FILE=/var/lib/tomcat10/conf/tomcat-users.xml OWNER=root GROUP=tomcat MODE=644
+==== WEB-03 END ====
+
+==== WEB-04 BEGIN ====
+$ conf/web.xml DefaultServlet listings
+LISTINGS=false
+==== WEB-04 END ====
+
+==== WEB-05 BEGIN ====
+$ conf/web.xml·context.xml CGI 서블릿 매핑
+==== WEB-05 END ====
+
+==== WEB-06 BEGIN ====
+$ Context·Resources allowLinking
+XML=/var/lib/tomcat10/conf/Catalina/localhost/examples.xml <Resources allowLinking="true"/>
+==== WEB-06 END ====
+
+==== WEB-07 BEGIN ====
+$ 기본 웹앱(docs·examples·manager·host-manager) 존재·배포 여부
+DEPLOYED=/var/lib/tomcat10/conf/Catalina/localhost/docs.xml
+DEPLOYED=/var/lib/tomcat10/conf/Catalina/localhost/examples.xml
+DEPLOYED=/var/lib/tomcat10/conf/Catalina/localhost/host-manager.xml
+DEPLOYED=/var/lib/tomcat10/conf/Catalina/localhost/manager.xml
+==== WEB-07 END ====
+
+==== WEB-08 BEGIN ====
+$ Connector maxPostSize·web.xml multipart-config
+XML=/var/lib/tomcat10/conf/server.xml <Connector port="8080" protocol="HTTP/1.1" connectionTimeout="20000" redirectPort="8443" maxParameterCount="1000" />
+==== WEB-08 END ====
+
+==== WEB-09 BEGIN ====
+$ ps (Tomcat java 프로세스 계정)
+PROCESS_USER=tomcat PID=14082
+==== WEB-09 END ====
+
+==== WEB-10 BEGIN ====
+$ Connector proxyName·proxyPort
+==== WEB-10 END ====
+
+==== WEB-11 BEGIN ====
+$ Host appBase·Context docBase
+XML=/var/lib/tomcat10/conf/server.xml <Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="true">
+XML=/var/lib/tomcat10/conf/Catalina/localhost/docs.xml <Context path="/docs" docBase="/usr/share/tomcat10-docs/docs" antiResourceLocking="false" />
+XML=/var/lib/tomcat10/conf/Catalina/localhost/examples.xml <Context path="/examples" docBase="/usr/share/tomcat10-examples/examples">
+XML=/var/lib/tomcat10/conf/Catalina/localhost/host-manager.xml <Context path="/host-manager" docBase="/usr/share/tomcat10-admin/host-manager" antiResourceLocking="false" privileged="true" />
+XML=/var/lib/tomcat10/conf/Catalina/localhost/manager.xml <Context path="/manager" docBase="/usr/share/tomcat10-admin/manager" antiResourceLocking="false" privileged="true" />
+XML=/var/lib/tomcat10/conf/context.xml <Context>
+==== WEB-11 END ====
+
+==== WEB-12 BEGIN ====
+$ Context·Resources allowLinking (설정 없음은 기본값 false)
+XML=/var/lib/tomcat10/conf/Catalina/localhost/examples.xml <Resources allowLinking="true"/>
+==== WEB-12 END ====
+
+==== WEB-13 BEGIN ====
+$ DB 연결 Resource(비밀번호 속성 포함) 가 있는 설정 파일과 권한
+==== WEB-13 END ====
+
+==== WEB-14 BEGIN ====
+$ stat conf/*
+FILE=/var/lib/tomcat10/conf/server.xml OWNER=root GROUP=tomcat MODE=640
+FILE=/var/lib/tomcat10/conf/web.xml OWNER=root GROUP=tomcat MODE=640
+FILE=/var/lib/tomcat10/conf/context.xml OWNER=root GROUP=tomcat MODE=640
+FILE=/var/lib/tomcat10/conf/tomcat-users.xml OWNER=root GROUP=tomcat MODE=644
+FILE=/var/lib/tomcat10/conf/catalina.properties OWNER=root GROUP=tomcat MODE=640
+FILE=/var/lib/tomcat10/conf/logging.properties OWNER=root GROUP=tomcat MODE=640
+==== WEB-14 END ====
+
+==== WEB-15 BEGIN ====
+$ conf/web.xml servlet·filter mapping
+MAPPING=default URL=/ FILE=/var/lib/tomcat10/conf/web.xml
+MAPPING=jsp URL=*.jsp FILE=/var/lib/tomcat10/conf/web.xml
+MAPPING=jsp URL=*.jspx FILE=/var/lib/tomcat10/conf/web.xml
+==== WEB-15 END ====
+
+==== WEB-16 BEGIN ====
+$ Connector server 속성·ErrorReportValve (Valve 없으면 showServerInfo 기본값 true)
+XML=/var/lib/tomcat10/conf/server.xml <Connector port="8080" protocol="HTTP/1.1" connectionTimeout="20000" redirectPort="8443" maxParameterCount="1000" />
+==== WEB-16 END ====
+
+==== WEB-17 BEGIN ====
+$ Context path·docBase
+XML=/var/lib/tomcat10/conf/Catalina/localhost/docs.xml <Context path="/docs" docBase="/usr/share/tomcat10-docs/docs" antiResourceLocking="false" />
+XML=/var/lib/tomcat10/conf/Catalina/localhost/examples.xml <Context path="/examples" docBase="/usr/share/tomcat10-examples/examples">
+XML=/var/lib/tomcat10/conf/Catalina/localhost/host-manager.xml <Context path="/host-manager" docBase="/usr/share/tomcat10-admin/host-manager" antiResourceLocking="false" privileged="true" />
+XML=/var/lib/tomcat10/conf/Catalina/localhost/manager.xml <Context path="/manager" docBase="/usr/share/tomcat10-admin/manager" antiResourceLocking="false" privileged="true" />
+XML=/var/lib/tomcat10/conf/context.xml <Context>
+==== WEB-17 END ====
+
+==== WEB-18 BEGIN ====
+NOT_APPLICABLE=WebDAV 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-18 END ====
+
+==== WEB-19 BEGIN ====
+$ conf/web.xml SSI 서블릿·필터 매핑
+==== WEB-19 END ====
+
+==== WEB-20 BEGIN ====
+NOT_APPLICABLE=SSL/TLS 활성화 점검은 Apache·Nginx·IIS·WebtoB 대상(Tomcat 앞단 웹서버에서 점검)
+==== WEB-20 END ====
+
+==== WEB-21 BEGIN ====
+NOT_APPLICABLE=HTTP 리디렉션 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-21 END ====
+
+==== WEB-22 BEGIN ====
+$ conf/web.xml error-page
+==== WEB-22 END ====
+
+==== WEB-23 BEGIN ====
+$ JNDIRealm digest·CredentialHandler
+==== WEB-23 END ====
+
+==== WEB-24 BEGIN ====
+$ 업로드 경로로 보이는 Context·설정
+==== WEB-24 END ====
+
+==== WEB-25 BEGIN ====
+VERSION=Apache Tomcat/10.1.61 (Ubuntu)
+PACKAGE=tomcat10 10.1.61~us1-0ubuntu1~24.04.2
+==== WEB-25 END ====
+
+==== WEB-26 BEGIN ====
+$ stat logs 디렉터리·파일
+FILE=/var/lib/tomcat10/logs OWNER=tomcat GROUP=adm MODE=2770
+FILE=/var/lib/tomcat10/logs/catalina.2026-12-02.log OWNER=tomcat GROUP=adm MODE=640
+FILE=/var/lib/tomcat10/logs/localhost_access_log.2026-12-02.txt OWNER=tomcat GROUP=adm MODE=640
+FILE=/var/lib/tomcat10/logs/localhost.2026-12-02.log OWNER=tomcat GROUP=adm MODE=640
+FILE=/var/lib/tomcat10/logs/catalina.out OWNER=tomcat GROUP=adm MODE=640
+==== WEB-26 END ====
+
+[END]

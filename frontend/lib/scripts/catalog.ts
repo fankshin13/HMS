@@ -73,6 +73,21 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "tomcat",
+    title: "Tomcat 점검 스크립트",
+    supported:
+      "Apache Tomcat 9 이상 (Linux, 패키지·압축 해제 설치), 실행 중인 프로세스에서 CATALINA_BASE 를 자동으로 찾음",
+    fileName: "kisa_check_tomcat.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label:
+          "root 권한으로 실행(자동 탐지 실패·여러 인스턴스는 CATALINA_BASE 와 이름 지정)",
+        command: `sudo bash ${file}   # 또는: sudo bash ${file} /app/tomcat/inst1 was1`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

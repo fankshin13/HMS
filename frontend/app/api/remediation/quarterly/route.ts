@@ -3,9 +3,12 @@ import { apiError } from "@/lib/assessments/api";
 import { requestSchema } from "@/lib/remediation/quarterly";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 /** 분기 조치 결과 보고서 생성 요청(소유자·작업자). 조판은 워커가 한다. */
 export async function POST(request: NextRequest) {
+  const blocked = guardApi(request, "quarterly", 20);
+  if (blocked) return blocked;
   const body: unknown = await request.json().catch(() => null);
   const parsed = requestSchema.safeParse(body);
   if (!parsed.success)

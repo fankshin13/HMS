@@ -7,11 +7,14 @@ import { contentDisposition } from "@/lib/reports/reports";
 import { seoulCompactDate } from "@/lib/reports/download";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 const MAX_ROWS = 50_000;
 
 /** 접속·작업 기록 CSV 내려받기(소유자). 내려받은 사실도 기록한다. ?period=7|30|90|365&category= */
 export async function GET(request: NextRequest) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const supabase = await createClient();
   const userId = await getAuthUserId(supabase);
   if (!userId) return apiError(401, "unauthorized", "로그인이 필요합니다.");

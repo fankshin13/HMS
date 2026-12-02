@@ -3,6 +3,7 @@ import { z } from "zod";
 import { apiError } from "@/lib/assessments/api";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 const NOT_FOUND = "진단 차수를 찾을 수 없습니다.";
 const resultSchema = z.object({
@@ -19,6 +20,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const id = z
     .string()
     .uuid()

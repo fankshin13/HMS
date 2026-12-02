@@ -11,6 +11,7 @@ import {
 } from "@/lib/remediation/evidence";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ taskId: string }> },
 ) {
+  const blocked = guardApi(request, "evidence-upload", 20);
+  if (blocked) return blocked;
   const { taskId } = await params;
   if (!z.string().uuid().safeParse(taskId).success)
     return fail(404, "not_found", "조치 과제를 찾을 수 없습니다.");

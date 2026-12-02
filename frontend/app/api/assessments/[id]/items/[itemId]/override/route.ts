@@ -4,6 +4,7 @@ import { NOT_FOUND, apiError, routeIdsSchema } from "@/lib/assessments/api";
 import { riskCategory } from "@/lib/assessments/risk";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 const bodySchema = z.object({
   new_status: z.enum(["good", "vulnerable", "na"], {
@@ -34,6 +35,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; itemId: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const ids = routeIdsSchema.safeParse(await params);
   if (!ids.success) return apiError(404, "not_found", NOT_FOUND);
 

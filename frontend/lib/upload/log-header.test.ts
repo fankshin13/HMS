@@ -24,6 +24,41 @@ describe("parseLog", () => {
     });
   });
 
+  it("identifies DBMS results with instance@host names and DB version", () => {
+    const oracle = [
+      "[START] OS=Oracle HOSTNAME=ORCL@db-01 DATE=2026-12-02T10:00:00 SCRIPT=kisa_check_oracle.sql VERSION=1.0.0",
+      "[INFO] DB_VERSION=19.0.0.0.0",
+      "==== D-01 BEGIN ====",
+      "==== D-01 END ====",
+      "[END]",
+    ].join("\n");
+    expect(parseLog(oracle)).toMatchObject({
+      parseStatus: "success",
+      hostname: "ORCL@db-01",
+      osType: "oracle",
+      osVersion: "19.0.0.0.0",
+      scriptVersion: "1.0.0",
+    });
+    const mssql = oracle
+      .replace(
+        "OS=Oracle HOSTNAME=ORCL@db-01",
+        "OS=MSSQL HOSTNAME=MSSQLSERVER@DBWIN-01",
+      )
+      .replace("19.0.0.0.0", "15.0.4405.4")
+      .replaceAll("\n", "\r\n");
+    expect(parseLog(mssql)).toMatchObject({
+      parseStatus: "success",
+      hostname: "MSSQLSERVER@DBWIN-01",
+      osType: "mssql",
+      osVersion: "15.0.4405.4",
+    });
+    expect(parseLog(oracle.replace("ORCL@db-01", "ORCL@@db-01"))).toMatchObject(
+      {
+        parseStatus: "partial_error",
+      },
+    );
+  });
+
   it("quarantines files without the standard header", () => {
     expect(parseLog("random text\nnot a result")).toMatchObject({
       parseStatus: "partial_error",

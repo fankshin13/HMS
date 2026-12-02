@@ -14,8 +14,16 @@ export const PRIVATE_IP_REGEX =
   /\b(?:10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})\b/g;
 
 // "ACCOUNT=이름", "user: 이름", "계정=이름", 파일 소유자 "OWNER=이름"·"GROUP=이름" 형태의 계정 식별자
+// "도메인\이름"(예: CORP\kim) 형태는 도메인을 두고 이름만 가린다.
 export const USERNAME_MASK_REGEX =
-  /\b(user|account|owner|group|사용자|계정)(\s*[:=]\s*)([A-Za-z0-9_.$-]+)/gi;
+  /\b(user|account|owner|group|사용자|계정)(\s*[:=]\s*(?:[A-Za-z0-9_.-]+\\)?)([A-Za-z0-9_.$#-]+)/gi;
+
+// DBMS 점검 결과의 계정 식별자: 권한 보유자·로그인·sysadmin 구성원·DB 구동 OS 계정 등
+export const DB_ACCOUNT_REGEX =
+  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
+
+// DBMS 객체 이름 앞의 스키마(=계정) 이름 (OBJECT=APP.ORDERS 의 APP)
+export const DB_SCHEMA_REGEX = /\b(OBJECT=)([A-Za-z0-9_$#]+)(?=\.)/g;
 
 // 홈 디렉터리 경로의 계정 이름 (/home/이름)
 export const HOME_PATH_REGEX = /(\/home\/)([A-Za-z0-9_.-]+)/g;
@@ -76,6 +84,77 @@ const SYSTEM_ACCOUNTS = new Set(
     // Windows 기본 프로필 폴더
     "public",
     "default",
+    // Oracle 이 설치·관리하는 기본 계정과 기본 역할(판정 기준이며 조직을 식별하지 않음)
+    "system",
+    "sysbackup",
+    "sysdg",
+    "syskm",
+    "sysrac",
+    "sys$umf",
+    "outln",
+    "dbsnmp",
+    "xdb",
+    "ctxsys",
+    "mdsys",
+    "mddata",
+    "ordsys",
+    "orddata",
+    "ordplugins",
+    "si_informtn_schema",
+    "wmsys",
+    "dip",
+    "oracle_ocm",
+    "appqossys",
+    "gsmadmin_internal",
+    "gsmcatuser",
+    "gsmuser",
+    "gsmrootuser",
+    "ggsys",
+    "audsys",
+    "ojvmsys",
+    "lbacsys",
+    "dvsys",
+    "dvf",
+    "dbsfwuser",
+    "remote_scheduler_agent",
+    "xs$null",
+    "olapsys",
+    "sysman",
+    "mgmt_view",
+    "exfsys",
+    "owbsys",
+    "flows_files",
+    "apex_public_user",
+    "dba",
+    "connect",
+    "resource",
+    "select_catalog_role",
+    "execute_catalog_role",
+    // Oracle 샘플 스키마·흔한 테스트 계정(D-02 판정 기준)
+    "scott",
+    "adams",
+    "blake",
+    "clark",
+    "jones",
+    "hr",
+    "oe",
+    "sh",
+    "pm",
+    "ix",
+    "bi",
+    "demo",
+    "test",
+    "testuser",
+    // DB 구동 OS 계정
+    "oracle",
+    "grid",
+    // SQL Server 기본 로그인·사용자·DB
+    "sa",
+    "dbo",
+    "master",
+    "msdb",
+    "mssqlserver",
+    "sqlserveragent",
   ].map((name) => name.toLowerCase()),
 );
 
@@ -109,6 +188,14 @@ export class MaskingSession {
           return `${label}${sep}${this.alias(this.users, name, "MASKED_USER")}`;
         },
       );
+      const maskPrefixed = (match: string, prefix: string, name: string) => {
+        if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;
+        maskedUserCount += 1;
+        return `${prefix}${this.alias(this.users, name, "MASKED_USER")}`;
+      };
+      processedText = processedText
+        .replace(DB_ACCOUNT_REGEX, maskPrefixed)
+        .replace(DB_SCHEMA_REGEX, maskPrefixed);
       // 같은 이름은 어디에 나오든 같은 가명이 되어야 소유자 비교 같은 판정이 유지된다
       processedText = processedText
         .replace(HOME_PATH_REGEX, (match, prefix: string, name: string) => {

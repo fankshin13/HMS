@@ -6,11 +6,18 @@
 from dataclasses import dataclass, field
 
 from modules.compliance.judgement import Rule, Status, explicit_result
+from modules.compliance.kisa_dbms_mssql import MSSQL_RULES
+from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_windows import WINDOWS_RULES
 from modules.parser.log_parser import ErrorLine, ParsedLog
 
-RULES: dict[str, list[Rule]] = {"linux": LINUX_RULES, "windows": WINDOWS_RULES}
+RULES: dict[str, list[Rule]] = {
+    "linux": LINUX_RULES,
+    "windows": WINDOWS_RULES,
+    "oracle": ORACLE_RULES,
+    "mssql": MSSQL_RULES,
+}
 
 
 @dataclass(frozen=True)
@@ -35,7 +42,7 @@ class MappedLog:
 
 def map_log(log: ParsedLog) -> MappedLog:
     mapped = MappedLog(errors=list(log.error_lines))
-    if log.os_type is None:
+    if log.os_type is None or log.os_type not in RULES:
         return mapped
 
     for rule in RULES[log.os_type]:

@@ -1,5 +1,6 @@
 "use client";
 
+import { OS_LABELS, type OsType } from "@/lib/os";
 import {
   FileUp,
   LoaderCircle,
@@ -46,7 +47,6 @@ type WorkerReply =
   | { ok: true; result: PreparedUpload }
   | { ok: false; code: UploadErrorCode | "unknown" };
 
-const OS_LABELS = { linux: "Linux", windows: "Windows" } as const;
 const UPLOAD_FAILED =
   "진단 파일 업로드 중 오류가 발생했습니다. 네트워크 상태를 확인하고 다시 시도해 주세요.";
 
@@ -505,7 +505,7 @@ function PreparedPreview({
 type Row = {
   key: string;
   hostname: string | null;
-  os: "linux" | "windows" | null;
+  os: OsType | null;
   ip: string | null;
   fileName: string;
   size?: number;

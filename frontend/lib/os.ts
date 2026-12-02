@@ -1,0 +1,29 @@
+/** 진단 대상 종류(서버 OS·DBMS). DB enum os_family 와 같다. */
+export type OsType = "linux" | "windows" | "oracle" | "mssql";
+
+export const OS_TYPES: readonly OsType[] = [
+  "linux",
+  "windows",
+  "oracle",
+  "mssql",
+];
+
+export const OS_LABELS: Record<OsType, string> = {
+  linux: "Linux",
+  windows: "Windows",
+  oracle: "Oracle",
+  mssql: "MSSQL",
+};
+
+export function isDbms(os: string | null | undefined): boolean {
+  return os === "oracle" || os === "mssql";
+}
+
+/** 표시용: "Linux Ubuntu 22.04", "Oracle 19.0.0.0.0". 버전에 이미 이름이 있으면 반복하지 않는다. */
+export function osLabel(os: string, version: string | null): string {
+  const family = OS_LABELS[os as OsType] ?? os;
+  if (!version) return family;
+  return version.toLowerCase().includes(family.toLowerCase())
+    ? version
+    : `${family} ${version}`;
+}

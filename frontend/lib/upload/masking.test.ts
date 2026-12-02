@@ -71,6 +71,53 @@ describe("MaskingSession", () => {
     expect(processedText).toContain("ADMIN_MEMBER=WIN-SRV-01\\Administrator");
   });
 
+  it("masks DBMS accounts consistently but keeps Oracle·SQL Server built-ins the rules rely on", () => {
+    const session = new MaskingSession(both);
+    const { processedText } = session.mask(
+      [
+        "DEFPWD_USER=SCOTT STATUS=OPEN",
+        "USER=APP_USER STATUS=OPEN MAINTAINED=N LAST_LOGIN=2026-12-01",
+        "USER=SYSTEM STATUS=OPEN MAINTAINED=Y LAST_LOGIN=2026-11-30",
+        "GRANTEE=APP_USER ROLE=DBA MAINTAINED=N",
+        "GRANTEE=SYS ROLE=DBA MAINTAINED=Y",
+        "PWFILE_USER=SYS SYSDBA=TRUE",
+        "PROCESS_USER=oracle CMD=ora_pmon_ORCL",
+        "GRANTEE=SCOTT OBJECT=APP_USER.ORDERS PRIV=SELECT",
+        "OWNER=APP_USER OBJECTS=12",
+        "SA_LOGIN=sa DISABLED=0 POLICY=1",
+        "LOGIN=CORP\\dba_kim TYPE=U DISABLED=0",
+        "USER=CORP\\dba_kim",
+        "SYSADMIN=NT_SERVICE\\MSSQLSERVER DISABLED=0",
+        "SYSADMIN=app_user DISABLED=0",
+        "GRANTEE=public OBJECT=xp_regread PRIV=EXECUTE",
+        "GRANTEE=report_user OBJECT=master.xp_cmdshell PRIV=EXECUTE",
+        "LOGIN_AUDIT=failure",
+      ].join("\n"),
+    );
+    expect(processedText).not.toMatch(/APP_USER|dba_kim|report_user/);
+    for (const kept of [
+      "DEFPWD_USER=SCOTT",
+      "USER=SYSTEM",
+      "GRANTEE=SYS ROLE=DBA",
+      "PWFILE_USER=SYS",
+      "PROCESS_USER=oracle",
+      "SA_LOGIN=sa",
+      "SYSADMIN=NT_SERVICE\\MSSQLSERVER",
+      "GRANTEE=public OBJECT=xp_regread",
+      "OBJECT=master.xp_cmdshell",
+      "LOGIN_AUDIT=failure",
+      "LAST_LOGIN=2026-12-01",
+    ])
+      expect(processedText).toContain(kept);
+    // 같은 계정은 키가 달라도 같은 가명
+    expect(processedText).toContain("USER=MASKED_USER_001 STATUS=OPEN");
+    expect(processedText).toContain("GRANTEE=MASKED_USER_001 ROLE=DBA");
+    expect(processedText).toContain("OBJECT=MASKED_USER_001.ORDERS");
+    expect(processedText).toContain("OWNER=MASKED_USER_001 OBJECTS");
+    expect(processedText).toContain("LOGIN=CORP\\MASKED_USER_002 TYPE=U");
+    expect(processedText).toContain("USER=CORP\\MASKED_USER_002");
+  });
+
   it("masks Remote Desktop members and Windows profile folders consistently", () => {
     const { processedText } = new MaskingSession(both).mask(
       [

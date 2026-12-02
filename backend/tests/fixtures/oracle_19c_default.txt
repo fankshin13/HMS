@@ -1,0 +1,125 @@
+[START] OS=Oracle HOSTNAME=ORCL@db-01 DATE=2026-12-02T10:00:00 SCRIPT=kisa_check_oracle.sql VERSION=1.0.0
+[INFO] DB_VERSION=19.0.0.0.0
+[INFO] INSTANCE=ORCL
+==== D-01 BEGIN ====
+$ dba_users_with_defpwd (초기 비밀번호 그대로인 계정)
+DEFPWD_USER=DIP STATUS=EXPIRED_&_LOCKED
+DEFPWD_USER=SCOTT STATUS=OPEN
+==== D-01 END ====
+==== D-02 BEGIN ====
+$ dba_users (계정 상태·마지막 로그인)
+USER=APP_USER STATUS=OPEN MAINTAINED=N LAST_LOGIN=2026-12-01 CREATED=2025-03-02
+USER=OUTLN STATUS=OPEN MAINTAINED=Y LAST_LOGIN=NONE CREATED=2019-04-17
+USER=SCOTT STATUS=OPEN MAINTAINED=N LAST_LOGIN=NONE CREATED=2019-04-17
+USER=SYS STATUS=OPEN MAINTAINED=Y LAST_LOGIN=2026-12-02 CREATED=2019-04-17
+USER=SYSTEM STATUS=OPEN MAINTAINED=Y LAST_LOGIN=2026-11-30 CREATED=2019-04-17
+==== D-02 END ====
+==== D-03 BEGIN ====
+$ dba_profiles (비밀번호 사용 기간·복잡도)
+PROFILE=DEFAULT RESOURCE=PASSWORD_LIFE_TIME LIMIT=180
+PROFILE=DEFAULT RESOURCE=PASSWORD_VERIFY_FUNCTION LIMIT=NULL
+==== D-03 END ====
+==== D-04 BEGIN ====
+$ dba_role_privs·v$pwfile_users (관리자 권한 보유 계정)
+GRANTEE=APP_USER ROLE=DBA MAINTAINED=N
+GRANTEE=SYS ROLE=DBA MAINTAINED=Y
+GRANTEE=SYSTEM ROLE=DBA MAINTAINED=Y
+PWFILE_USER=SYS SYSDBA=TRUE SYSOPER=TRUE
+==== D-04 END ====
+==== D-05 BEGIN ====
+$ dba_profiles (비밀번호 재사용 제한)
+PROFILE=DEFAULT RESOURCE=PASSWORD_REUSE_MAX LIMIT=UNLIMITED
+PROFILE=DEFAULT RESOURCE=PASSWORD_REUSE_TIME LIMIT=UNLIMITED
+==== D-05 END ====
+==== D-06 BEGIN ====
+$ dba_users (사용 중인 일반 계정 — 공용 계정 여부는 담당자 확인)
+USER=APP_USER LAST_LOGIN=2026-12-01
+USER=SCOTT LAST_LOGIN=NONE
+==== D-06 END ====
+==== D-07 BEGIN ====
+$ ps -eo user,args (DB·리스너 구동 계정)
+PROCESS_USER=oracle CMD=ora_pmon_ORCL
+PROCESS_USER=oracle CMD=/u01/app/oracle/product/19.0.0/dbhome_1/bin/tnslsnr
+==== D-07 END ====
+==== D-08 BEGIN ====
+$ dba_users.password_versions (비밀번호 해시 알고리즘)
+USER=APP_USER VERSIONS=11G_12C
+USER=SCOTT VERSIONS=11G_12C
+USER=SYS VERSIONS=11G_12C
+==== D-08 END ====
+==== D-09 BEGIN ====
+$ dba_profiles (로그인 실패 잠금)
+PROFILE=DEFAULT RESOURCE=FAILED_LOGIN_ATTEMPTS LIMIT=10
+==== D-09 END ====
+==== D-10 BEGIN ====
+$ sqlnet.ora TCP.VALIDNODE_CHECKING·TCP.INVITED_NODES
+SQLNET_FILE=FOUND
+==== D-10 END ====
+==== D-11 BEGIN ====
+$ 시스템 테이블·딕셔너리 조회 권한(Oracle 관리 계정·역할 제외)
+GRANTEE=APP_USER PRIV=SELECT_ANY_DICTIONARY
+==== D-11 END ====
+==== D-12 BEGIN ====
+$ v$instance.version (12c R2 이후 리스너 비밀번호 미지원)
+DB_VERSION=19.0.0.0.0
+==== D-12 END ====
+==== D-13 BEGIN ====
+NOT_APPLICABLE=ODBC/OLE-DB 데이터 소스 점검은 Windows OS 대상(Oracle 서버 점검 제외)
+==== D-13 END ====
+==== D-14 BEGIN ====
+$ ls -l 주요 설정·비밀번호 파일
+FILE_PERM=-rw-r----- OWNER=oracle GROUP=oinstall PATH=/u01/app/oracle/product/19.0.0/dbhome_1/dbs/spfileORCL.ora
+FILE_PERM=-rw-r--r-- OWNER=oracle GROUP=oinstall PATH=/u01/app/oracle/product/19.0.0/dbhome_1/dbs/orapwORCL
+FILE_PERM=-rw-rw-rw- OWNER=oracle GROUP=oinstall PATH=/u01/app/oracle/product/19.0.0/dbhome_1/network/admin/listener.ora
+==== D-14 END ====
+==== D-15 BEGIN ====
+$ listener.ora ADMIN_RESTRICTIONS·리스너 로그 권한
+FILE_PERM=-rw-rw-rw- PATH=/u01/app/oracle/product/19.0.0/dbhome_1/network/admin/listener.ora
+LISTENER_FILE=FOUND
+LOG_DIR_PERM=drwxr-x--- PATH=/u01/app/oracle/diag/tnslsnr/db-01/listener/trace
+==== D-15 END ====
+==== D-16 BEGIN ====
+NOT_APPLICABLE=Windows 인증 모드는 MSSQL 대상
+==== D-16 END ====
+==== D-17 BEGIN ====
+$ 감사 테이블 접근 권한(Oracle 관리 계정·역할 제외)
+==== D-17 END ====
+==== D-18 BEGIN ====
+$ PUBLIC 에 부여된 역할
+==== D-18 END ====
+==== D-19 BEGIN ====
+$ v$parameter os_roles·remote_os_authent·remote_os_roles
+PARAM=OS_ROLES VALUE=FALSE
+PARAM=REMOTE_OS_AUTHENT VALUE=FALSE
+PARAM=REMOTE_OS_ROLES VALUE=FALSE
+==== D-19 END ====
+==== D-20 BEGIN ====
+$ dba_objects (Oracle 관리 계정이 아닌 객체 소유자 — 인가 여부는 담당자 확인)
+OWNER=APP_USER OBJECTS=412
+OWNER=SCOTT OBJECTS=4
+==== D-20 END ====
+==== D-21 BEGIN ====
+$ GRANT OPTION 을 역할이 아닌 계정에 직접 부여한 객체 권한
+GRANTEE=SCOTT OBJECT=APP_USER.ORDERS PRIV=SELECT
+==== D-21 END ====
+==== D-22 BEGIN ====
+$ v$parameter resource_limit
+PARAM=RESOURCE_LIMIT VALUE=TRUE
+==== D-22 END ====
+==== D-23 BEGIN ====
+NOT_APPLICABLE=xp_cmdshell 은 MSSQL 대상
+==== D-23 END ====
+==== D-24 BEGIN ====
+NOT_APPLICABLE=Registry Procedure 는 MSSQL 대상
+==== D-24 END ====
+==== D-25 BEGIN ====
+$ 버전·적용된 패치(Release Update)
+DB_VERSION=19.0.0.0.0
+PATCH=2025-01-20 STATUS=SUCCESS DESC=Database_Release_Update_:_19.26.0.0.250121
+==== D-25 END ====
+==== D-26 BEGIN ====
+$ 감사 설정(통합 감사 정책·audit_trail)
+UNIFIED_AUDITING=FALSE
+PARAM=AUDIT_TRAIL VALUE=NONE
+==== D-26 END ====
+[END]

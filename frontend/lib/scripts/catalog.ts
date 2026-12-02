@@ -3,9 +3,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import type { OsType } from "@/lib/os";
 
 export type ScriptPackage = {
-  os: "linux" | "windows";
+  os: OsType;
   title: string;
   supported: string;
   fileName: string;
@@ -40,6 +41,38 @@ const DEFINITIONS = [
         command: `certutil -hashfile ${file} SHA256`,
       },
       { label: "관리자 권한 명령 프롬프트에서 실행", command: file },
+    ],
+  },
+  {
+    os: "oracle",
+    title: "Oracle 점검 스크립트",
+    supported:
+      "Oracle Database 12c R2 이상(19c 권장), DB 서버에서 SQL*Plus 로 실행",
+    fileName: "kisa_check_oracle.sql",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "oracle 계정으로 DB 서버에서 실행(조회만, 결과를 파일로 저장)",
+        command: `sqlplus -S "/ as sysdba" @${file} > ORACLE_$(hostname)_$(date +%Y%m%d%H%M%S).txt`,
+      },
+    ],
+  },
+  {
+    os: "mssql",
+    title: "MSSQL 점검 스크립트",
+    supported:
+      "SQL Server 2016 이상(2019 권장), DB 서버에서 sqlcmd 로 인스턴스마다 실행",
+    fileName: "kisa_check_mssql.sql",
+    steps: (file: string) => [
+      {
+        label: "체크섬 확인 (명령 프롬프트)",
+        command: `certutil -hashfile ${file} SHA256`,
+      },
+      {
+        label:
+          "sysadmin 권한 Windows 계정으로 실행(조회만, 이름 있는 인스턴스는 -S .\\인스턴스명)",
+        command: `sqlcmd -S . -E -f 65001 -h -1 -W -i ${file} -o MSSQL_%COMPUTERNAME%.txt`,
+      },
     ],
   },
 ] as const;
@@ -85,7 +118,7 @@ export async function listScriptPackages(): Promise<ScriptPackage[]> {
 
 /** 운영체제별 최신 공식 스크립트 버전(배포 중인 파일 기준) */
 export async function latestScriptVersions(): Promise<
-  Partial<Record<"linux" | "windows", string>>
+  Partial<Record<OsType, string>>
 > {
   const packages = await listScriptPackages();
   return Object.fromEntries(

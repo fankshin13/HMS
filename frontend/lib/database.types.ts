@@ -1722,10 +1722,12 @@ export type Database = {
         | "service_management"
         | "patch_management"
         | "log_management"
-        | "security_management";
+        | "security_management"
+        | "access_management"
+        | "option_management";
       compliance_risk_level: "high" | "medium" | "low";
       item_status: "good" | "vulnerable" | "na";
-      os_family: "linux" | "windows";
+      os_family: "linux" | "windows" | "oracle" | "mssql";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -1876,10 +1878,12 @@ export const Constants = {
         "patch_management",
         "log_management",
         "security_management",
+        "access_management",
+        "option_management",
       ],
       compliance_risk_level: ["high", "medium", "low"],
       item_status: ["good", "vulnerable", "na"],
-      os_family: ["linux", "windows"],
+      os_family: ["linux", "windows", "oracle", "mssql"],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [
         "open",

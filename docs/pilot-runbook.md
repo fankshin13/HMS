@@ -32,6 +32,24 @@ kisa_check_windows.bat
 - 결과: 현재 폴더의 `<호스트명>_windows_<일시>.txt`
 - **실서버 실행 이력이 없으므로 1단계에서 1대로 먼저 확인**하고, 오류 메시지·실행 시간을 기록한다.
 
+### Oracle (스크립트 1.0.0 이상, DBA 가 실행)
+- DB 서버에서 oracle 계정으로(SYSDBA 조회만, 설정 변경 없음):
+```
+sha256sum kisa_check_oracle.sql
+sqlplus -S "/ as sysdba" @kisa_check_oracle.sql > ORACLE_$(hostname)_$(date +%Y%m%d%H%M%S).txt
+```
+- 인스턴스마다 `ORACLE_SID` 를 바꿔 실행한다. 자산 이름은 `인스턴스@호스트`(예: `ORCL@db-01`)로 등록되어 같은 서버의 Linux 자산과 구분된다.
+- 공용 계정(D-06)·객체 소유자(D-20)는 자동 판정이 불가해 '취약(수동 확인)'으로 나온다. DBA 확인 후 판정 변경으로 확정한다.
+
+### MSSQL (스크립트 1.0.0 이상, DBA 가 실행)
+- sysadmin 권한 Windows 계정의 명령 프롬프트에서(조회만, 임시 테이블 1개 생성·삭제):
+```
+certutil -hashfile kisa_check_mssql.sql SHA256
+sqlcmd -S . -E -f 65001 -h -1 -W -i kisa_check_mssql.sql -o MSSQL_%COMPUTERNAME%.txt
+```
+- 이름 있는 인스턴스는 `-S .\인스턴스명` 으로 인스턴스마다 실행한다(결과 파일 이름도 구분).
+- 허용 IP(D-10, Windows 방화벽)·ODBC(D-13)·공용 계정(D-06)은 '취약(수동 확인)'으로 나온다. 확인 후 판정 변경으로 확정한다.
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

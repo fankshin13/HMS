@@ -14,6 +14,8 @@ CATEGORY_LABELS = {
     "patch_management": "패치 관리",
     "log_management": "로그 관리",
     "security_management": "보안 관리",
+    "access_management": "접근 관리",
+    "option_management": "옵션 관리",
 }
 STATUS_LABELS = {"good": "양호", "vulnerable": "취약", "na": "해당없음"}
 RISK_LABELS = {"high": "상", "medium": "중", "low": "하"}

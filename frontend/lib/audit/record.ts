@@ -20,7 +20,12 @@ export function clientIp(headers: Headers): string | null {
 export async function recordAccess(
   supabase: Supabase,
   headers: Headers,
-  event: "login" | "report_download" | "audit_export" | "evidence_download",
+  event:
+    | "login"
+    | "report_download"
+    | "audit_export"
+    | "evidence_download"
+    | "remediation_report",
   options: { tenantId?: string; runId?: string; detail?: string } = {},
 ): Promise<void> {
   const { error } = await supabase.rpc("record_access_event", {

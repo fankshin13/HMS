@@ -3,14 +3,17 @@ import { z } from "zod";
 import { apiError } from "@/lib/assessments/api";
 import { loadReportStatus } from "@/lib/reports/status";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 const NOT_FOUND = "진단 차수를 찾을 수 없습니다.";
 
 /** 보고서 조판 상태와 산출물 목록 (owner·operator·viewer) */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const id = z
     .string()
     .uuid()

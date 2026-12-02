@@ -6,6 +6,7 @@ import { UPLOAD_LIMITS, UploadError } from "@/lib/upload/limits";
 import { LOG_PROBLEM_MESSAGES, parseLog } from "@/lib/upload/log-header";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,8 @@ function storageName(index: number, name: string): string {
 
 /** 진단 결과 파일 업로드: 인증 → 크기·형식 검사 → 로그별 머리말 검사 → 비공개 저장 → 진단 차수 등록 */
 export async function POST(request: NextRequest) {
+  const blocked = guardApi(request, "upload", 10);
+  if (blocked) return blocked;
   const started = performance.now();
 
   const declaredLength = Number(request.headers.get("content-length") ?? "0");

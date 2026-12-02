@@ -6,6 +6,7 @@ import {
   attachmentDisposition,
 } from "@/lib/remediation/evidence";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 export const runtime = "nodejs";
 
@@ -14,6 +15,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success)
     return new NextResponse("찾을 수 없습니다", { status: 404 });

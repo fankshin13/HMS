@@ -1,14 +1,32 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
 import { publicEnv } from "@/lib/env";
+import { ipAllowed, parseCidrs, requestIp } from "@/lib/security/ip";
+import { hit } from "@/lib/security/rate-limit";
+import {
+  SESSION_SEEN_COOKIE,
+  SESSION_START_COOKIE,
+  sessionExpired,
+  sessionLimits,
+} from "@/lib/security/session";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
   "/assets",
   "/scripts",
   "/assessments",
+  "/remediation",
   "/settings",
 ];
+const ALLOWED_CIDRS = parseCidrs(process.env.ALLOWED_CLIENT_CIDRS);
+const AUTH_LIMIT = 30; // 로그인·초대 화면: IP 당 1분 30회
+const LIMITS = sessionLimits();
+const COOKIE = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+};
 
 function isProtected(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
@@ -16,8 +34,35 @@ function isProtected(pathname: string): boolean {
   );
 }
 
-/** 모든 요청에서 Supabase 세션을 갱신하고, 로그인하지 않은 사용자는 보호된 화면에서 로그인 화면으로 보낸다. */
+function plain(
+  status: number,
+  message: string,
+  headers: Record<string, string> = {},
+) {
+  return new NextResponse(message, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", ...headers },
+  });
+}
+
+/**
+ * 모든 화면 요청의 관문:
+ * 1) 접속 IP 허용 목록(ALLOWED_CLIENT_CIDRS 가 있을 때) 2) 로그인·초대 화면 요청 횟수 제한
+ * 3) Supabase 세션 갱신 4) 세션 유휴(기본 30분)·최대(기본 12시간) 시간 초과 시 로그아웃
+ * 5) 로그인하지 않은 사용자는 보호된 화면에서 로그인 화면으로 보낸다.
+ */
 export async function proxy(request: NextRequest) {
+  const ip = requestIp(request.headers);
+  if (!ipAllowed(ip, ALLOWED_CIDRS))
+    return plain(403, "허용된 네트워크에서만 접속할 수 있습니다.");
+  if (request.nextUrl.pathname.startsWith("/auth/")) {
+    const limited = hit(`auth:${ip ?? "unknown"}`, AUTH_LIMIT, 60_000);
+    if (!limited.allowed)
+      return plain(429, "요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.", {
+        "Retry-After": String(limited.retryAfterSeconds),
+      });
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
@@ -40,19 +85,48 @@ export async function proxy(request: NextRequest) {
   );
 
   const { data } = await supabase.auth.getClaims();
+  const now = Date.now();
 
-  if (!data?.claims && isProtected(request.nextUrl.pathname)) {
+  if (data?.claims) {
+    const expired = sessionExpired(
+      request.cookies.get(SESSION_SEEN_COOKIE)?.value,
+      request.cookies.get(SESSION_START_COOKIE)?.value,
+      now,
+      LIMITS,
+    );
+    if (expired) {
+      await supabase.auth.signOut();
+      const login = request.nextUrl.clone();
+      login.pathname = "/auth/verify";
+      login.search = `?expired=${expired}`;
+      const redirect = NextResponse.redirect(login);
+      for (const cookie of response.cookies.getAll())
+        redirect.cookies.set(cookie);
+      redirect.cookies.delete(SESSION_SEEN_COOKIE);
+      redirect.cookies.delete(SESSION_START_COOKIE);
+      return redirect;
+    }
+    response.cookies.set(SESSION_SEEN_COOKIE, String(now), COOKIE);
+    if (!request.cookies.get(SESSION_START_COOKIE))
+      response.cookies.set(SESSION_START_COOKIE, String(now), COOKIE);
+    return response;
+  }
+
+  if (request.cookies.get(SESSION_START_COOKIE)) {
+    response.cookies.delete(SESSION_SEEN_COOKIE);
+    response.cookies.delete(SESSION_START_COOKIE);
+  }
+  if (isProtected(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();
     login.pathname = "/auth/verify";
     login.search = "";
     return NextResponse.redirect(login);
   }
-
   return response;
 }
 
 export const config = {
-  // /api 는 라우트에서 직접 인증한다. 프록시를 거치면 요청 본문이 10MB 까지만 버퍼링되어 업로드가 잘린다.
+  // /api 는 라우트에서 직접 인증한다(lib/security/guard). 프록시를 거치면 요청 본문이 10MB 까지만 버퍼링되어 업로드가 잘린다.
   matcher: [
     "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2)$).*)",
   ],

@@ -2,12 +2,15 @@ import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { progressPercentage } from "@/lib/assessments/labels";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 /** 진단 진행률 폴링. RLS 로 자기 테넌트 차수만 보이며, 다른 테넌트 차수는 404 이다. */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const id = z
     .string()
     .uuid()

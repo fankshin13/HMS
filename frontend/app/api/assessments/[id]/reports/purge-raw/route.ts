@@ -4,6 +4,7 @@ import { apiError } from "@/lib/assessments/api";
 import { PURGE_FAILURE_MESSAGES, purgeRawLogs } from "@/lib/assessments/purge";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 const bodySchema = z.object({ confirm_purge: z.literal(true) });
 const STATUS = {
@@ -21,6 +22,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const id = z
     .string()
     .uuid()

@@ -1,12 +1,15 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { NOT_FOUND, apiError, routeIdsSchema } from "@/lib/assessments/api";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 /** 점검 항목의 판정 변경 이력(최신순). RLS 로 같은 테넌트 멤버만 조회된다. */
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string; itemId: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const ids = routeIdsSchema.safeParse(await params);
   if (!ids.success) return apiError(404, "not_found", NOT_FOUND);
 

@@ -11,12 +11,15 @@ import {
   reportFileName,
 } from "@/lib/reports/reports";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 /** 3종 × 2형식 6개 파일을 ZIP 하나로 (owner·operator·viewer). DOCX·PDF 는 이미 압축돼 있어 저장만 한다. */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const id = z
     .string()
     .uuid()

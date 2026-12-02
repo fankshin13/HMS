@@ -5,6 +5,7 @@ import { PURGE_FAILURE_MESSAGES, purgeRawLogs } from "@/lib/assessments/purge";
 import { MAX_BULK_PURGE } from "@/lib/assessments/purge-limits";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
+import { guardApi } from "@/lib/security/guard";
 
 const bodySchema = z.object({
   confirm_purge: z.literal(true),
@@ -16,6 +17,8 @@ const bodySchema = z.object({
  * 판정 결과와 보고서는 남는다.
  */
 export async function POST(request: NextRequest) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const supabase = await createClient();
   const userId = await getAuthUserId(supabase);
   if (!userId) return apiError(401, "unauthorized", "로그인이 필요합니다.");

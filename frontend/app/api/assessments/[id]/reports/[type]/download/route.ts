@@ -11,6 +11,7 @@ import {
   reportTypeSchema,
 } from "@/lib/reports/reports";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 const paramsSchema = z.object({
   id: z.string().uuid(),
@@ -22,6 +23,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; type: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const parsed = paramsSchema.safeParse(await params);
   if (!parsed.success)
     return apiError(404, "not_found", "보고서를 찾을 수 없습니다.");

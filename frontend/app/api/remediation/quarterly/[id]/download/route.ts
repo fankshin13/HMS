@@ -9,6 +9,7 @@ import {
 } from "@/lib/remediation/quarterly";
 import { contentDisposition } from "@/lib/reports/reports";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 const CONTENT_TYPES = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -20,6 +21,8 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const { id } = await params;
   if (!z.string().uuid().safeParse(id).success)
     return apiError(404, "not_found", "보고서를 찾을 수 없습니다.");

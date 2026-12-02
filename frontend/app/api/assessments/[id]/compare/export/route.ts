@@ -6,12 +6,15 @@ import { compareCsv } from "@/lib/compare/model";
 import { seoulCompactDate } from "@/lib/reports/download";
 import { contentDisposition } from "@/lib/reports/reports";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
+import { guardApi } from "@/lib/security/guard";
 
 /** 진단 비교 결과 CSV(구성원). ?base=<기준 차수> 없으면 직전 완료 차수와 비교 */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const blocked = guardApi(request, "api", 120);
+  if (blocked) return blocked;
   const id = z
     .string()
     .uuid()

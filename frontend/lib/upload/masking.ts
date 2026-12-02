@@ -15,12 +15,17 @@ export const PRIVATE_IP_REGEX =
 
 // "ACCOUNT=이름", "user: 이름", "계정=이름", 파일 소유자 "OWNER=이름"·"GROUP=이름" 형태의 계정 식별자
 // "도메인\이름"(예: CORP\kim) 형태는 도메인을 두고 이름만 가린다.
+// 값이 빈 "USER=" 뒤 다음 줄 단어를 계정으로 오인하지 않도록 줄바꿈은 건너지 않는다.
 export const USERNAME_MASK_REGEX =
-  /\b(user|account|owner|group|사용자|계정)(\s*[:=]\s*(?:[A-Za-z0-9_.-]+\\)?)([A-Za-z0-9_.$#-]+)/gi;
+  /\b(user|account|owner|group|사용자|계정)([ \t]*[:=][ \t]*(?:[A-Za-z0-9_.-]+\\)?)([A-Za-z0-9_.$#-]+)/gi;
 
 // DBMS 점검 결과의 계정 식별자: 권한 보유자·로그인·sysadmin 구성원·DB 구동 OS 계정 등
 export const DB_ACCOUNT_REGEX =
-  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
+  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER|IIS_MANAGER_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
+
+// Windows 파일 권한(ACL) 줄의 계정 이름 (ACL=<경로> ID=도메인\이름)
+export const ACL_ACCOUNT_REGEX =
+  /(\bACL=\S+ ID=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
 
 // DBMS 객체 이름 앞의 스키마(=계정) 이름 (OBJECT=APP.ORDERS 의 APP)
 export const DB_SCHEMA_REGEX = /\b(OBJECT=)([A-Za-z0-9_$#]+)(?=\.)/g;
@@ -145,6 +150,17 @@ const SYSTEM_ACCOUNTS = new Set(
     "demo",
     "test",
     "testuser",
+    // Windows 기본 보안 주체(ACL 판정 기준)
+    "system",
+    "administrators",
+    "authenticated_users",
+    "trustedinstaller",
+    "everyone",
+    "creator_owner",
+    "iis_iusrs",
+    "iusr",
+    "local_service",
+    "network_service",
     // Tomcat 기본·예제 관리자 계정명(WEB-01 판정 기준)
     "admin",
     "manager",
@@ -206,6 +222,7 @@ export class MaskingSession {
       };
       processedText = processedText
         .replace(DB_ACCOUNT_REGEX, maskPrefixed)
+        .replace(ACL_ACCOUNT_REGEX, maskPrefixed)
         .replace(DB_SCHEMA_REGEX, maskPrefixed);
       // 같은 이름은 어디에 나오든 같은 가명이 되어야 소유자 비교 같은 판정이 유지된다
       processedText = processedText

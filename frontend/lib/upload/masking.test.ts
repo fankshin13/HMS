@@ -94,6 +94,8 @@ describe("MaskingSession", () => {
         "LOGIN_AUDIT=failure",
         "TOMCAT_USER=deploy01 ROLES=manager-script PASSWORD_WEAK=0",
         "TOMCAT_USER=admin ROLES=manager-gui PASSWORD_WEAK=1",
+        "JEUS_USER=ops_park GROUPS=Administrators PASSWORD_SCHEME={SHA-256}",
+        "JEUS_USER=administrator GROUPS=Administrators PASSWORD_SCHEME={base64}",
         "ACL=D:\\WebRoot\\web.config ID=CORP\\web_admin RIGHTS=FullControl TYPE=Allow",
         "ACL=D:\\WebRoot\\web.config ID=NT_AUTHORITY\\SYSTEM RIGHTS=FullControl TYPE=Allow",
         "ACL=D:\\WebRoot\\web.config ID=Everyone RIGHTS=Read TYPE=Allow",
@@ -103,14 +105,17 @@ describe("MaskingSession", () => {
       ].join("\n"),
     );
     expect(processedText).not.toMatch(
-      /APP_USER|dba_kim|report_user|deploy01|web_admin/,
+      /APP_USER|dba_kim|report_user|deploy01|web_admin|ops_park/,
     );
     expect(processedText).toContain("ID=CORP\\MASKED_USER_");
     expect(processedText).toContain("ID=NT_AUTHORITY\\SYSTEM RIGHTS");
     expect(processedText).toContain("ID=Everyone RIGHTS");
+    expect(processedText).toContain("JEUS_USER=administrator GROUPS");
     expect(processedText).toContain("SITE=ERP ID=2 POOL");
     // 빈 USER= 다음 줄의 POOL 을 계정명으로 가리지 않는다
-    expect(processedText).toContain("USER=\nPOOL=LegacyPool IDENTITY=LocalSystem");
+    expect(processedText).toContain(
+      "USER=\nPOOL=LegacyPool IDENTITY=LocalSystem",
+    );
     expect(processedText).toContain("TOMCAT_USER=admin ROLES=manager-gui");
     for (const kept of [
       "DEFPWD_USER=SCOTT",

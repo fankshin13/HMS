@@ -11,6 +11,7 @@ from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_web_apache import APACHE_RULES
 from modules.compliance.kisa_web_iis import IIS_RULES
+from modules.compliance.kisa_web_tmax import JEUS_RULES, WEBTOB_RULES
 from modules.compliance.kisa_web_tomcat import TOMCAT_RULES
 from modules.compliance.kisa_windows import WINDOWS_RULES
 from modules.parser.log_parser import ErrorLine, ParsedLog
@@ -23,6 +24,8 @@ RULES: dict[str, list[Rule]] = {
     "apache": APACHE_RULES,
     "tomcat": TOMCAT_RULES,
     "iis": IIS_RULES,
+    "jeus": JEUS_RULES,
+    "webtob": WEBTOB_RULES,
 }
 
 

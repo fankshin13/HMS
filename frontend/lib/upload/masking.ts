@@ -21,7 +21,7 @@ export const USERNAME_MASK_REGEX =
 
 // DBMS 점검 결과의 계정 식별자: 권한 보유자·로그인·sysadmin 구성원·DB 구동 OS 계정 등
 export const DB_ACCOUNT_REGEX =
-  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER|IIS_MANAGER_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
+  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER|IIS_MANAGER_USER|JEUS_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
 
 // Windows 파일 권한(ACL) 줄의 계정 이름 (ACL=<경로> ID=도메인\이름)
 export const ACL_ACCOUNT_REGEX =
@@ -172,6 +172,7 @@ const SYSTEM_ACCOUNTS = new Set(
     "tomcat",
     "jeus",
     "webtob",
+    "tmax",
     // DB 구동 OS 계정
     "oracle",
     "grid",

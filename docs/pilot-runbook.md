@@ -82,6 +82,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_iis.ps1
 - **실서버 실행 이력이 없으므로 1대로 먼저 확인**하고, 빨간 오류 메시지·실행 시간을 기록한다.
 - WEB-01·17·23 은 IIS 비대상, 업로드 경로(WEB-24)는 수동 확인. 패치(WEB-25)는 마지막 Windows 업데이트가 90일을 넘으면 취약.
 
+### JEUS 8 · WebtoB 5 (스크립트 1.0.0 이상, Linux, root 로 실행)
+```
+sha256sum kisa_check_jeus.sh kisa_check_webtob.sh
+sudo bash kisa_check_jeus.sh      # 또는: sudo bash kisa_check_jeus.sh /home/jeus/jeus8 jeus_domain
+sudo bash kisa_check_webtob.sh    # 또는: sudo bash kisa_check_webtob.sh /home/tmax/webtob
+```
+- JEUS: 실행 중 프로세스(-Djeus.home)에서 JEUS_HOME·도메인을 찾아 domain.xml·accounts.xml·배포 애플리케이션 설정을 읽는다.
+  관리자 비밀번호는 저장 방식 접두어({SHA-256} 등)만, DB 비밀번호는 수집하지 않는다.
+- WebtoB: 실행 중 wsm 의 WEBTOBDIR 에서 config/http.m 을 읽는다(컴파일·재기동 없음). SSL 비밀번호 설정은 가린다.
+- **실제 제품 설정 견본 없이 가이드 예시 구조로 만들었으므로 1대로 먼저 확인**하고, 누락·오판 항목을 알려 준다.
+- 패치(WEB-25)는 공개된 최신 Fix 목록이 없어 버전만 남기고 수동 확인(TmaxSoft 기술지원 확인), 업로드 경로(WEB-24)도 수동 확인.
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

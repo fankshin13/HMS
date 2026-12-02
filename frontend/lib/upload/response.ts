@@ -21,6 +21,8 @@ export const uploadResponseSchema = z.object({
             "apache",
             "tomcat",
             "iis",
+            "jeus",
+            "webtob",
           ])
           .nullable(),
         detected_ip: z.string().nullable(),

@@ -88,6 +88,23 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "iis",
+    title: "IIS 점검 스크립트",
+    supported:
+      "Windows Server 2016 이상 IIS 10, 관리자 PowerShell 에서 실행(설정 파일을 읽기만 함)",
+    fileName: "kisa_check_iis.ps1",
+    steps: (file: string) => [
+      {
+        label: "체크섬 확인 (PowerShell)",
+        command: `Get-FileHash .\\${file} -Algorithm SHA256`,
+      },
+      {
+        label: "관리자 권한 PowerShell 에서 실행",
+        command: `powershell -NoProfile -ExecutionPolicy Bypass -File .\\${file}`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-OsType = Literal["linux", "windows", "oracle", "mssql", "apache", "tomcat"]
+OsType = Literal["linux", "windows", "oracle", "mssql", "apache", "tomcat", "iis"]
 OS_TYPES: dict[str, OsType] = {
     "Linux": "linux",
     "Windows": "windows",
@@ -23,10 +23,11 @@ OS_TYPES: dict[str, OsType] = {
     "MSSQL": "mssql",
     "Apache": "apache",
     "Tomcat": "tomcat",
+    "IIS": "iis",
 }
 
 START = re.compile(
-    r"^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache|Tomcat) "
+    r"^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache|Tomcat|IIS) "
     r"HOSTNAME=([A-Za-z0-9][A-Za-z0-9._-]{0,254}(?:@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?)(?:\s|$)"
 )
 VERSION = re.compile(r"\sVERSION=(\d+(?:\.\d+){0,3})(?:\s|$)")

@@ -72,6 +72,16 @@ sudo bash kisa_check_tomcat.sh
 - 관리자 비밀번호는 값을 수집하지 않고, 서버 안에서 기본값·계정명과 같음·8자 미만인지만 확인해 참·거짓으로 남긴다.
 - SSL/TLS(WEB-20)·HTTP 리디렉션(WEB-21)·WebDAV(WEB-18)는 Tomcat 비대상(앞단 웹서버에서 점검), 업로드 경로(WEB-24)는 수동 확인.
 
+### IIS (스크립트 1.0.0 이상, Windows Server 2016 이상, 관리자 PowerShell)
+```
+Get-FileHash .\kisa_check_iis.ps1 -Algorithm SHA256
+powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_iis.ps1
+```
+- IIS 설정 파일(applicationHost.config·사이트 web.config)과 파일 권한·응용 프로그램 풀 계정·최근 Windows 업데이트 날짜만 읽는다.
+- 결과: `<컴퓨터이름>_iis_<일시>.txt`, 자산 이름은 `iis@컴퓨터이름`.
+- **실서버 실행 이력이 없으므로 1대로 먼저 확인**하고, 빨간 오류 메시지·실행 시간을 기록한다.
+- WEB-01·17·23 은 IIS 비대상, 업로드 경로(WEB-24)는 수동 확인. 패치(WEB-25)는 마지막 Windows 업데이트가 90일을 넘으면 취약.
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

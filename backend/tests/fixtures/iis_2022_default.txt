@@ -1,0 +1,140 @@
+﻿[START] OS=IIS HOSTNAME=iis@WEB-WIN-01 DATE=2026-12-03T10:00:00+09:00 SCRIPT=kisa_check_iis VERSION=1.0.0
+[INFO] PRODUCT_VERSION=IIS 10.0
+[INFO] DISTRO=Microsoft Windows Server 2022 Standard 10.0.20348
+[INFO] SITE=Default_Web_Site ID=1 POOL=DefaultAppPool PATH="C:\inetpub\wwwroot" BINDINGS=http:*:80:
+==== WEB-01 BEGIN ====
+NOT_APPLICABLE=기본 관리자 계정 점검은 Tomcat·JEUS 대상(IIS 는 Windows 계정 사용)
+==== WEB-01 END ====
+
+==== WEB-02 BEGIN ====
+$ administration.config IIS 관리자 사용자(이름만, 비밀번호는 해시로 저장됨)
+WMSVC=NotInstalled
+==== WEB-02 END ====
+
+==== WEB-03 BEGIN ====
+$ Get-Acl %SystemRoot%\System32\config\SAM
+ACL=C:\Windows\System32\config\SAM ID=NT_AUTHORITY\SYSTEM RIGHTS=FullControl TYPE=Allow
+ACL=C:\Windows\System32\config\SAM ID=BUILTIN\Administrators RIGHTS=FullControl TYPE=Allow
+==== WEB-03 END ====
+
+==== WEB-04 BEGIN ====
+$ directoryBrowse
+CONF=applicationHost.config| directoryBrowse enabled="false"
+CONF=applicationHost.config|Default_Web_Site/legacy directoryBrowse enabled="true"
+==== WEB-04 END ====
+
+==== WEB-05 BEGIN ====
+$ isapiCgiRestriction
+CONF=applicationHost.config| isapiCgiRestriction notListedIsapisAllowed="false" notListedCgisAllowed="false"
+CONF=applicationHost.config| add path="%windir%\Microsoft.NET\Framework64\v4.0.30319\aspnet_isapi.dll" allowed="true" groupId="ASP.NET v4.0.30319" description="ASP.NET v4.0.30319"
+==== WEB-05 END ====
+
+==== WEB-06 BEGIN ====
+$ asp enableParentPaths
+CONF=applicationHost.config| asp appAllowClientDebug="false" enableParentPaths="true"
+==== WEB-06 END ====
+
+==== WEB-07 BEGIN ====
+$ IIS 샘플·관리 예제 디렉터리
+==== WEB-07 END ====
+
+==== WEB-08 BEGIN ====
+$ requestLimits maxAllowedContentLength·asp limits
+==== WEB-08 END ====
+
+==== WEB-09 BEGIN ====
+$ applicationPools processModel identityType
+CONF=applicationHost.config| processModel identityType="ApplicationPoolIdentity" loadUserProfile="true" setProfileEnvironment="false"
+POOL=DefaultAppPool IDENTITY=DEFAULT USER=
+POOL=.NET_v4.5 IDENTITY=DEFAULT USER=
+POOL=LegacyPool IDENTITY=LocalSystem USER=
+==== WEB-09 END ====
+
+==== WEB-10 BEGIN ====
+$ ARR proxy
+==== WEB-10 END ====
+
+==== WEB-11 BEGIN ====
+$ 사이트 실제 경로
+SITE_PATH=Default_Web_Site PATH="C:\inetpub\wwwroot"
+==== WEB-11 END ====
+
+==== WEB-12 BEGIN ====
+$ 사이트 실제 경로의 바로가기(.lnk) 파일
+==== WEB-12 END ====
+
+==== WEB-13 BEGIN ====
+$ handlers *.asa·*.asax, requestFiltering fileExtensions .asa·.asax
+CONF=applicationHost.config| add name="ASAX-ISAPI-4.0_64bit" path="*.asax" verb="GET,HEAD,POST,DEBUG" modules="IsapiModule" scriptProcessor="%windir%\Microsoft.NET\Framework64\v4.0.30319\aspnet_isapi.dll" preCondition="classicMode,runtimeVersionv4.0,bitness64" responseBufferLimit="0"
+CONF=applicationHost.config| add name="ASAX-Integrated-4.0" path="*.asax" verb="GET,HEAD,POST,DEBUG" type="System.Web.HttpForbiddenHandler" preCondition="integratedMode,runtimeVersionv4.0"
+CONF=applicationHost.config| add fileExtension=".asa" allowed="false"
+CONF=applicationHost.config| add fileExtension=".asax" allowed="false"
+==== WEB-13 END ====
+
+==== WEB-14 BEGIN ====
+$ Get-Acl <사이트 실제 경로>\web.config
+MISSING=C:\inetpub\wwwroot\web.config
+==== WEB-14 END ====
+
+==== WEB-15 BEGIN ====
+$ handlers 취약 확장자(.htr .idc .stm .shtm .shtml .printer .htw .ida .idq)
+==== WEB-15 END ====
+
+==== WEB-16 BEGIN ====
+$ httpErrors errorMode·customHeaders·removeServerHeader
+CONF=applicationHost.config| httpErrors lockAttributes="allowAbsolutePathsWhenDelegated,defaultPath"
+CONF=applicationHost.config| add name="X-Powered-By" value="ASP.NET"
+CONF=applicationHost.config| requestFiltering
+==== WEB-16 END ====
+
+==== WEB-17 BEGIN ====
+NOT_APPLICABLE=가상 디렉터리 삭제 점검은 Apache·Tomcat·Nginx·WebtoB 대상
+==== WEB-17 END ====
+
+==== WEB-18 BEGIN ====
+$ WebDAV 모듈·authoring
+==== WEB-18 END ====
+
+==== WEB-19 BEGIN ====
+$ handlers *.shtml·*.shtm·*.stm
+==== WEB-19 END ====
+
+==== WEB-20 BEGIN ====
+$ 사이트 바인딩
+SITE_BINDING=Default_Web_Site BINDINGS=http:*:80:
+==== WEB-20 END ====
+
+==== WEB-21 BEGIN ====
+$ 사이트 바인딩·httpRedirect·rewrite·sslFlags
+SITE_BINDING=Default_Web_Site BINDINGS=http:*:80:
+CONF=applicationHost.config| access sslFlags="None"
+==== WEB-21 END ====
+
+==== WEB-22 BEGIN ====
+$ httpErrors errorMode
+CONF=applicationHost.config| httpErrors lockAttributes="allowAbsolutePathsWhenDelegated,defaultPath"
+==== WEB-22 END ====
+
+==== WEB-23 BEGIN ====
+NOT_APPLICABLE=LDAP 다이제스트 알고리즘 점검은 Tomcat 대상
+==== WEB-23 END ====
+
+==== WEB-24 BEGIN ====
+$ 사이트 실제 경로 아래 업로드로 보이는 폴더
+==== WEB-24 END ====
+
+==== WEB-25 BEGIN ====
+$ InetStp VersionString·최근 보안 업데이트
+IIS_VERSION=Version_10.0
+OS_BUILD=10.0.20348
+LATEST_HOTFIX=KB5044281 INSTALLED=2026-06-11
+==== WEB-25 END ====
+
+==== WEB-26 BEGIN ====
+$ Get-Acl IIS 로그 폴더
+ACL=C:\inetpub\logs\LogFiles ID=NT_AUTHORITY\SYSTEM RIGHTS=FullControl TYPE=Allow
+ACL=C:\inetpub\logs\LogFiles ID=BUILTIN\Administrators RIGHTS=FullControl TYPE=Allow
+ACL=C:\inetpub\logs\LogFiles ID=BUILTIN\Users RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+==== WEB-26 END ====
+
+[END]

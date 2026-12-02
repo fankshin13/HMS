@@ -1,0 +1,137 @@
+[START] OS=JEUS HOSTNAME=jeus@was-11 DATE=2026-12-03T10:00:00+0900 SCRIPT=kisa_check_jeus VERSION=1.0.0
+[INFO] PRODUCT_VERSION=JEUS 8 Fix#2 (8.0.0.2-b39)
+[INFO] JEUS_HOME=/home/jeus/jeus8
+[INFO] DOMAIN=jeus_domain
+[INFO] DISTRO=Ubuntu 24.04.5 LTS
+==== WEB-01 BEGIN ====
+$ accounts.xml 사용자(이름·그룹만)
+JEUS_USER=administrator GROUPS=Administrators PASSWORD_SCHEME={base64}
+JEUS_USER=ops_kim GROUPS=Administrators PASSWORD_SCHEME={SHA-256}
+==== WEB-01 END ====
+
+==== WEB-02 BEGIN ====
+$ accounts.xml 비밀번호 저장 방식 접두어(값은 수집하지 않음)
+JEUS_USER=administrator GROUPS=Administrators PASSWORD_SCHEME={base64}
+JEUS_USER=ops_kim GROUPS=Administrators PASSWORD_SCHEME={SHA-256}
+==== WEB-02 END ====
+
+==== WEB-03 BEGIN ====
+$ stat accounts.xml·policies.xml
+FILE=/home/jeus/jeus8/domains/jeus_domain/config/security/SYSTEM_DOMAIN/accounts.xml OWNER=root GROUP=root MODE=644
+FILE=/home/jeus/jeus8/domains/jeus_domain/config/security/SYSTEM_DOMAIN/policies.xml OWNER=root GROUP=root MODE=644
+==== WEB-03 END ====
+
+==== WEB-04 BEGIN ====
+$ jeus-web-dd.xml·webcommon.xml allow-indexing
+ALLOW_INDEXING=true FILE=/home/jeus/jeus8/domains/jeus_domain/.applications/erp/WEB-INF/jeus-web-dd.xml
+==== WEB-04 END ====
+
+==== WEB-05 BEGIN ====
+NOT_APPLICABLE=CGI 실행 제한 점검은 Apache·Tomcat·Nginx·IIS·WebtoB 대상
+==== WEB-05 END ====
+
+==== WEB-06 BEGIN ====
+NOT_APPLICABLE=상위 디렉터리 접근 제한 점검은 Apache·Tomcat·Nginx·IIS·WebtoB 대상
+==== WEB-06 END ====
+
+==== WEB-07 BEGIN ====
+$ JEUS 매뉴얼·샘플 디렉터리
+EXISTS=/home/jeus/jeus8/docs
+EXISTS=/home/jeus/jeus8/samples
+EXISTS=/home/jeus/jeus8/docs/manuals
+==== WEB-07 END ====
+
+==== WEB-08 BEGIN ====
+$ 애플리케이션 web.xml multipart-config
+APP_WEB_XML=/home/jeus/jeus8/domains/jeus_domain/.applications/erp/WEB-INF/web.xml
+==== WEB-08 END ====
+
+==== WEB-09 BEGIN ====
+$ ps (JEUS java 프로세스 계정)
+PROCESS_USER=jeus PID=4321 SERVER=adminServer
+PROCESS_USER=jeus PID=4388 SERVER=server1
+==== WEB-09 END ====
+
+==== WEB-10 BEGIN ====
+$ domain.xml 프록시·ReverseProxy 웹앱
+==== WEB-10 END ====
+
+==== WEB-11 BEGIN ====
+$ 배포 애플리케이션 경로
+APP_PATH=/home/jeus/jeus8/domains/jeus_domain/.applications/erp
+==== WEB-11 END ====
+
+==== WEB-12 BEGIN ====
+$ jeus-web-dd.xml aliasing
+ALIAS=/images/ FILE=/home/jeus/jeus8/domains/jeus_domain/.applications/erp/WEB-INF/jeus-web-dd.xml
+==== WEB-12 END ====
+
+==== WEB-13 BEGIN ====
+$ data-source 비밀번호가 있는 설정 파일과 권한
+DB_RESOURCE_FILE=/home/jeus/jeus8/domains/jeus_domain/config/domain.xml OWNER=root MODE=644
+==== WEB-13 END ====
+
+==== WEB-14 BEGIN ====
+$ stat 주요 설정 파일
+FILE=/home/jeus/jeus8/domains/jeus_domain/config/domain.xml OWNER=root GROUP=root MODE=644
+FILE=/home/jeus/jeus8/domains/jeus_domain/config/security/SYSTEM_DOMAIN/accounts.xml OWNER=root GROUP=root MODE=644
+FILE=/home/jeus/jeus8/domains/jeus_domain/config/security/SYSTEM_DOMAIN/policies.xml OWNER=root GROUP=root MODE=644
+FILE=/home/jeus/jeus8/domains/jeus_domain/config/webcommon.xml OWNER=root GROUP=root MODE=644
+==== WEB-14 END ====
+
+==== WEB-15 BEGIN ====
+$ webcommon.xml servlet-mapping
+MAPPING=jsp URL=*.jsp FILE=/home/jeus/jeus8/domains/jeus_domain/config/webcommon.xml
+MAPPING=welcome URL=/welcome FILE=/home/jeus/jeus8/domains/jeus_domain/config/webcommon.xml
+==== WEB-15 END ====
+
+==== WEB-16 BEGIN ====
+$ JVM 옵션 jeus.servlet.response.header.serverInfo
+==== WEB-16 END ====
+
+==== WEB-17 BEGIN ====
+NOT_APPLICABLE=가상 디렉터리 삭제 점검은 Apache·Tomcat·Nginx·WebtoB 대상
+==== WEB-17 END ====
+
+==== WEB-18 BEGIN ====
+NOT_APPLICABLE=WebDAV 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-18 END ====
+
+==== WEB-19 BEGIN ====
+NOT_APPLICABLE=SSI 점검은 Apache·Tomcat·Nginx·IIS·WebtoB 대상
+==== WEB-19 END ====
+
+==== WEB-20 BEGIN ====
+NOT_APPLICABLE=SSL/TLS 활성화 점검은 Apache·Nginx·IIS·WebtoB 대상(앞단 WebtoB 에서 점검)
+==== WEB-20 END ====
+
+==== WEB-21 BEGIN ====
+NOT_APPLICABLE=HTTP 리디렉션 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-21 END ====
+
+==== WEB-22 BEGIN ====
+$ webcommon.xml·애플리케이션 web.xml error-page
+ERROR_CODE=404 FILE=/home/jeus/jeus8/domains/jeus_domain/.applications/erp/WEB-INF/web.xml
+==== WEB-22 END ====
+
+==== WEB-23 BEGIN ====
+NOT_APPLICABLE=LDAP 다이제스트 알고리즘 점검은 Tomcat 대상
+==== WEB-23 END ====
+
+==== WEB-24 BEGIN ====
+$ web.xml 업로드 경로로 보이는 context-param
+UPLOAD_PARAM=uploadDir PATH=/data/erp/upload 
+==== WEB-24 END ====
+
+==== WEB-25 BEGIN ====
+$ jeusadmin -version
+VERSION=JEUS 8 Fix#2 (8.0.0.2-b39)
+==== WEB-25 END ====
+
+==== WEB-26 BEGIN ====
+$ stat servers/*/logs
+FILE=/home/jeus/jeus8/domains/jeus_domain/servers/adminServer/logs OWNER=root GROUP=root MODE=755
+FILE=/home/jeus/jeus8/domains/jeus_domain/servers/adminServer/logs/JeusServer.log OWNER=root GROUP=root MODE=644
+==== WEB-26 END ====
+
+[END]

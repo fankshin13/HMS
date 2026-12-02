@@ -51,6 +51,8 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
           <option value="apache">Apache</option>
           <option value="tomcat">Tomcat</option>
           <option value="iis">IIS</option>
+          <option value="jeus">JEUS</option>
+          <option value="webtob">WebtoB</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">

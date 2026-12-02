@@ -105,6 +105,34 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "jeus",
+    title: "JEUS 점검 스크립트",
+    supported:
+      "JEUS 8 (Linux), 실행 중인 프로세스에서 JEUS_HOME·도메인을 자동으로 찾음",
+    fileName: "kisa_check_jeus.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "root 권한으로 실행(자동 탐지 실패 시 경로 지정)",
+        command: `sudo bash ${file}   # 또는: sudo bash ${file} /home/jeus/jeus8 jeus_domain`,
+      },
+    ],
+  },
+  {
+    os: "webtob",
+    title: "WebtoB 점검 스크립트",
+    supported:
+      "WebtoB 5 (Linux), 실행 중인 wsm 에서 WEBTOBDIR 를 자동으로 찾음(http.m 을 읽기만 함)",
+    fileName: "kisa_check_webtob.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "root 권한으로 실행(자동 탐지 실패 시 경로 지정)",
+        command: `sudo bash ${file}   # 또는: sudo bash ${file} /home/tmax/webtob`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

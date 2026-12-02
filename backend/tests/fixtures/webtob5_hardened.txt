@@ -1,0 +1,133 @@
+[START] OS=WebtoB HOSTNAME=webtob@web-12 DATE=2026-12-03T10:00:00+0900 SCRIPT=kisa_check_webtob VERSION=1.0.0
+[INFO] PRODUCT_VERSION=WebtoB Version 5.0 SP1 Fix#3
+[INFO] WEBTOBDIR=/home/tmax/webtob
+[INFO] HTTPM=/home/tmax/webtob/config/http.m
+[INFO] DISTRO=Ubuntu 24.04.5 LTS
+==== WEB-01 BEGIN ====
+NOT_APPLICABLE=기본 관리자 계정 점검은 Tomcat·JEUS 대상
+==== WEB-01 END ====
+
+==== WEB-02 BEGIN ====
+NOT_APPLICABLE=관리자 비밀번호 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-02 END ====
+
+==== WEB-03 BEGIN ====
+NOT_APPLICABLE=비밀번호 파일 권한 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-03 END ====
+
+==== WEB-04 BEGIN ====
+$ http.m Options
+HTTPM=*NODE mynode WEBTOBDIR="/home/tmax/webtob", SHMKEY = 54000, DOCROOT="/app/web/htdocs", PORT = "8080", HTH = 1, Options = "-Indexes", LimitRequestBody = 5242880, ServerTokens = Prod, Method = "GET, POST, HEAD", LOGGING = "log1", ERRORLOG = "log2"
+==== WEB-04 END ====
+
+==== WEB-05 BEGIN ====
+$ http.m SVRGROUP·URI 의 CGI
+==== WEB-05 END ====
+
+==== WEB-06 BEGIN ====
+$ http.m UpperDirRestrict
+==== WEB-06 END ====
+
+==== WEB-07 BEGIN ====
+$ WebtoB 매뉴얼·샘플 디렉터리
+==== WEB-07 END ====
+
+==== WEB-08 BEGIN ====
+$ http.m LimitRequestBody
+HTTPM=*NODE mynode WEBTOBDIR="/home/tmax/webtob", SHMKEY = 54000, DOCROOT="/app/web/htdocs", PORT = "8080", HTH = 1, Options = "-Indexes", LimitRequestBody = 5242880, ServerTokens = Prod, Method = "GET, POST, HEAD", LOGGING = "log1", ERRORLOG = "log2"
+==== WEB-08 END ====
+
+==== WEB-09 BEGIN ====
+$ ps (wsm·htl·hth 프로세스 계정)
+PROCESS_USER=tmax PID=2201 NAME=wsm
+PROCESS_USER=tmax PID=2205 NAME=hth
+==== WEB-09 END ====
+
+==== WEB-10 BEGIN ====
+$ http.m REVERSE_PROXY
+==== WEB-10 END ====
+
+==== WEB-11 BEGIN ====
+$ http.m NODE·VHOST DOCROOT
+HTTPM=*NODE mynode WEBTOBDIR="/home/tmax/webtob", SHMKEY = 54000, DOCROOT="/app/web/htdocs", PORT = "8080", HTH = 1, Options = "-Indexes", LimitRequestBody = 5242880, ServerTokens = Prod, Method = "GET, POST, HEAD", LOGGING = "log1", ERRORLOG = "log2"
+HTTPM=*VHOST vhost1 DOCROOT="/app/web/htdocs", NODENAME = "mynode", HOSTNAME = "erp.example.com", PORT = "443", SSLFLAG = Y, SSLNAME = "ssl_erp", ERRORDOCUMENT = "400,401,403,404,500", URLRewrite = Y, URLRewriteConfig = "config/rewrite_ssl.conf"
+==== WEB-11 END ====
+
+==== WEB-12 BEGIN ====
+$ http.m ALIAS
+==== WEB-12 END ====
+
+==== WEB-13 BEGIN ====
+NOT_APPLICABLE=DB 연결 파일 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-13 END ====
+
+==== WEB-14 BEGIN ====
+$ stat http.m·wsconfig
+FILE=/home/tmax/webtob/config/http.m OWNER=root GROUP=root MODE=640
+==== WEB-14 END ====
+
+==== WEB-15 BEGIN ====
+NOT_APPLICABLE=스크립트 매핑 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-15 END ====
+
+==== WEB-16 BEGIN ====
+$ http.m ServerTokens·ServerSignature
+HTTPM=*NODE mynode WEBTOBDIR="/home/tmax/webtob", SHMKEY = 54000, DOCROOT="/app/web/htdocs", PORT = "8080", HTH = 1, Options = "-Indexes", LimitRequestBody = 5242880, ServerTokens = Prod, Method = "GET, POST, HEAD", LOGGING = "log1", ERRORLOG = "log2"
+==== WEB-16 END ====
+
+==== WEB-17 BEGIN ====
+$ http.m ALIAS
+==== WEB-17 END ====
+
+==== WEB-18 BEGIN ====
+$ http.m Method
+HTTPM=*NODE mynode WEBTOBDIR="/home/tmax/webtob", SHMKEY = 54000, DOCROOT="/app/web/htdocs", PORT = "8080", HTH = 1, Options = "-Indexes", LimitRequestBody = 5242880, ServerTokens = Prod, Method = "GET, POST, HEAD", LOGGING = "log1", ERRORLOG = "log2"
+==== WEB-18 END ====
+
+==== WEB-19 BEGIN ====
+$ http.m SVRGROUP SSI
+==== WEB-19 END ====
+
+==== WEB-20 BEGIN ====
+$ http.m SSLFLAG·SSL 절
+HTTPM=*VHOST vhost1 DOCROOT="/app/web/htdocs", NODENAME = "mynode", HOSTNAME = "erp.example.com", PORT = "443", SSLFLAG = Y, SSLNAME = "ssl_erp", ERRORDOCUMENT = "400,401,403,404,500", URLRewrite = Y, URLRewriteConfig = "config/rewrite_ssl.conf"
+HTTPM=*SSL ssl_erp CertificateFile = "/sw/webtob5/ssl/cert.crt", CertificateKeyFile = "/sw/webtob5/ssl/privkey.key", PassPhraseDialog = "(가림)", Protocols = "-SSLv2, -SSLv3, -TLSv1, -TLSv1.1, TLSv1.2, TLSv1.3"
+==== WEB-20 END ====
+
+==== WEB-21 BEGIN ====
+$ http.m SSLFLAG·URLRewrite·Rewrite 규칙
+HTTPM=*VHOST vhost1 DOCROOT="/app/web/htdocs", NODENAME = "mynode", HOSTNAME = "erp.example.com", PORT = "443", SSLFLAG = Y, SSLNAME = "ssl_erp", ERRORDOCUMENT = "400,401,403,404,500", URLRewrite = Y, URLRewriteConfig = "config/rewrite_ssl.conf"
+REWRITE=RewriteCond %{HTTPS} off FILE=/home/tmax/webtob/config/rewrite_ssl.conf
+REWRITE=RewriteRule .* https://%{SERVER_NAME}%{REQUEST_URI} [R=307,L] FILE=/home/tmax/webtob/config/rewrite_ssl.conf
+==== WEB-21 END ====
+
+==== WEB-22 BEGIN ====
+$ http.m ERRORDOCUMENT
+HTTPM=*ERRORDOCUMENT 400 status = 400, url = "/error.html"
+HTTPM=*ERRORDOCUMENT 401 status = 401, url = "/error.html"
+HTTPM=*ERRORDOCUMENT 403 status = 403, url = "/error.html"
+HTTPM=*ERRORDOCUMENT 404 status = 404, url = "/404.html"
+HTTPM=*ERRORDOCUMENT 500 status = 500, url = "/500.html"
+HTTPM=*VHOST vhost1 DOCROOT="/app/web/htdocs", NODENAME = "mynode", HOSTNAME = "erp.example.com", PORT = "443", SSLFLAG = Y, SSLNAME = "ssl_erp", ERRORDOCUMENT = "400,401,403,404,500", URLRewrite = Y, URLRewriteConfig = "config/rewrite_ssl.conf"
+==== WEB-22 END ====
+
+==== WEB-23 BEGIN ====
+NOT_APPLICABLE=LDAP 다이제스트 알고리즘 점검은 Tomcat 대상
+==== WEB-23 END ====
+
+==== WEB-24 BEGIN ====
+$ http.m 업로드로 보이는 ALIAS·URI
+==== WEB-24 END ====
+
+==== WEB-25 BEGIN ====
+$ wscfl -version
+VERSION=WebtoB Version 5.0 SP1 Fix#3
+==== WEB-25 END ====
+
+==== WEB-26 BEGIN ====
+$ stat LOGGING 파일 경로와 디렉터리
+FILE=/home/tmax/webtob/log OWNER=root GROUP=root MODE=750
+FILE=/home/tmax/webtob/log/error.log OWNER=root GROUP=root MODE=640
+==== WEB-26 END ====
+
+[END]

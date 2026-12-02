@@ -4,6 +4,7 @@ import {
   packLogFiles,
   sha256Hex,
 } from "./archive";
+import { wrapCiscoConfig } from "./cisco";
 import { type ParsedLog, parseLog } from "./log-header";
 import { type MaskingConfig, MaskingSession } from "./masking";
 
@@ -32,8 +33,11 @@ export async function prepareUpload(
   let maskedIpCount = 0;
   let maskedUserCount = 0;
 
+  const today = new Date().toISOString().slice(0, 10);
   const files: LogFile[] = extractLogFiles(fileName, bytes).map((file) => {
-    const result = session.mask(file.text);
+    // 네트워크 장비 설정 원문은 표준 형식으로 감싸면서 비밀 값을 항상 가린다
+    const text = wrapCiscoConfig(file.text, today) ?? file.text;
+    const result = session.mask(text);
     maskedIpCount += result.maskedIpCount;
     maskedUserCount += result.maskedUserCount;
     return { ...file, text: result.processedText };

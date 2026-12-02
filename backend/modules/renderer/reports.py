@@ -62,6 +62,7 @@ OS_LABELS = {
     "iis": "IIS",
     "jeus": "JEUS",
     "webtob": "WebtoB",
+    "cisco": "Cisco",
 }
 
 

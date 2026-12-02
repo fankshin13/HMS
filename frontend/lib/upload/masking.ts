@@ -27,6 +27,9 @@ export const DB_ACCOUNT_REGEX =
 export const ACL_ACCOUNT_REGEX =
   /(\bACL=\S+ ID=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
 
+// Cisco 설정의 로컬 계정 이름 (username <이름> ...)
+export const CISCO_USERNAME_REGEX = /^(\s*username\s+)(\S+)/gm;
+
 // DBMS 객체 이름 앞의 스키마(=계정) 이름 (OBJECT=APP.ORDERS 의 APP)
 export const DB_SCHEMA_REGEX = /\b(OBJECT=)([A-Za-z0-9_$#]+)(?=\.)/g;
 
@@ -161,6 +164,8 @@ const SYSTEM_ACCOUNTS = new Set(
     "iusr",
     "local_service",
     "network_service",
+    // 네트워크 장비 기본 계정명(N-01 판정 기준)
+    "cisco",
     // Tomcat 기본·예제 관리자 계정명(WEB-01 판정 기준)
     "admin",
     "manager",
@@ -224,6 +229,7 @@ export class MaskingSession {
       processedText = processedText
         .replace(DB_ACCOUNT_REGEX, maskPrefixed)
         .replace(ACL_ACCOUNT_REGEX, maskPrefixed)
+        .replace(CISCO_USERNAME_REGEX, maskPrefixed)
         .replace(DB_SCHEMA_REGEX, maskPrefixed);
       // 같은 이름은 어디에 나오든 같은 가명이 되어야 소유자 비교 같은 판정이 유지된다
       processedText = processedText

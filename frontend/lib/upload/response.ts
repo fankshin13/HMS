@@ -23,6 +23,7 @@ export const uploadResponseSchema = z.object({
             "iis",
             "jeus",
             "webtob",
+            "cisco",
           ])
           .nullable(),
         detected_ip: z.string().nullable(),

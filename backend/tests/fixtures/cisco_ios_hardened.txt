@@ -1,0 +1,114 @@
+[START] OS=Cisco HOSTNAME=EDGE-RTR-01 DATE=2026-12-04 SCRIPT=show_running_config VERSION=1.0.0
+[INFO] PRODUCT_VERSION=Cisco IOS 17.9
+==== CONFIG BEGIN ====
+Building configuration...
+
+Current configuration : 4120 bytes
+!
+! Last configuration change at 09:12:40 KST Mon Nov 30 2026 by netops02
+!
+version 17.9
+service tcp-keepalives-in
+service tcp-keepalives-out
+service timestamps debug datetime msec localtime show-timezone
+service timestamps log datetime msec localtime show-timezone
+service password-encryption
+no service pad
+!
+hostname EDGE-RTR-01
+!
+logging buffered 64000 informational
+logging trap informational
+logging host 10.20.1.50
+!
+aaa new-model
+aaa authentication login default group tacacs+ local
+aaa authorization commands 15 default group tacacs+ local
+aaa local authentication attempts max-fail 5
+!
+clock timezone KST 9 0
+no ip source-route
+no ip bootp server
+no ip domain lookup
+ip domain name corp.example.com
+!
+login block-for 300 attempts 5 within 60
+!
+security passwords min-length 10
+enable secret 9 (가림)
+!
+username netops02 privilege 15 secret 9 (가림)
+username monitor01 privilege 1 secret 9 (가림)
+!
+ip ssh version 2
+ip tcp intercept list 120
+no cdp run
+!
+tacacs server ISE-01
+ address ipv4 10.20.1.10
+ key 7 (가림)
+!
+interface GigabitEthernet0/0/0
+ description WAN-ISP
+ ip address 203.0.113.6 255.255.255.252
+ ip access-group 110 in
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip verify unicast source reachable-via rx
+!
+interface GigabitEthernet0/0/1
+ description LAN-CORE
+ ip address 10.20.0.1 255.255.255.0
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+!
+interface GigabitEthernet0/0/2
+ description UNUSED
+ no ip address
+ shutdown
+!
+no ip http server
+no ip http secure-server
+!
+access-list 10 permit 10.20.5.0 0.0.0.255
+access-list 10 deny   any log
+access-list 20 permit 10.20.1.60
+access-list 110 deny   ip 10.0.0.0 0.255.255.255 any
+access-list 110 deny   ip 172.16.0.0 0.15.255.255 any
+access-list 110 deny   ip 192.168.0.0 0.0.255.255 any
+access-list 110 deny   ip 127.0.0.0 0.255.255.255 any
+access-list 110 deny   ip 169.254.0.0 0.0.255.255 any
+access-list 110 permit ip any any
+access-list 120 permit tcp any 10.20.0.0 0.0.0.255
+!
+snmp-server community (가림:len=12,classes=4,default=0) RO 20
+!
+control-plane
+!
+banner login ^C
+**************************************************************
+ This system is for authorized use only. Activity is logged.
+**************************************************************
+^C
+!
+line con 0
+ exec-timeout 5 0
+line aux 0
+ no exec
+ transport input none
+line vty 0 4
+ access-class 10 in
+ exec-timeout 5 0
+ transport input ssh
+line vty 5 15
+ access-class 10 in
+ exec-timeout 5 0
+ transport input ssh
+!
+ntp server 10.20.1.5
+!
+end
+==== CONFIG END ====
+[END]

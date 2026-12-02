@@ -116,6 +116,36 @@ export default async function ScriptsPage() {
               </li>
             </ol>
           </section>
+
+          <section
+            aria-labelledby="network-title"
+            className="flex flex-col gap-2"
+          >
+            <h2 id="network-title" className="text-h3">
+              네트워크 장비(Cisco IOS)
+            </h2>
+            <p className="text-body text-muted-foreground">
+              장비에는 스크립트를 설치하지 않습니다. 관리 PC 의 터미널(SSH)에서
+              아래 명령 결과를 장비마다 텍스트 파일로 저장해 그대로 올리세요.
+            </p>
+            <pre className="overflow-x-auto rounded-md border border-border bg-background p-3 font-mono text-caption whitespace-pre">
+              {"terminal length 0\nshow version\nshow running-config"}
+            </pre>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-muted-foreground">
+              <li>
+                업로드 화면이 비밀번호·키·SNMP Community 값을 브라우저에서 항상
+                가린 뒤 전송합니다(Community 는 길이·문자 종류만 남김).
+              </li>
+              <li>
+                설정 끝의 &apos;end&apos; 줄까지 저장되어야 합니다. 잘린 파일은
+                격리됩니다.
+              </li>
+              <li>
+                경계 라우터 전용 항목(스푸핑 방지·DDoS)은 내부 스위치면 결과
+                화면에서 해당없음으로 판정을 변경하세요.
+              </li>
+            </ul>
+          </section>
         </div>
       )}
     </>

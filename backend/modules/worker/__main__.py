@@ -1,6 +1,7 @@
 """진단 워커 실행: uv run python -m modules.worker [--once]
 
-처리 순서: 진단 파싱·판정 대기열 → 보고서 조판 대기열 → (한가할 때) 보존 기한 관리.
+처리 순서: 진단 파싱·판정 대기열 → 보고서 조판 대기열 → 조치 결과 보고서 대기열
+→ (한가할 때) 보존 기한 관리.
 필요한 환경 변수: DATABASE_URL(백엔드 전용 DB 접속), SUPABASE_URL,
 SUPABASE_SERVICE_ROLE_KEY(시크릿), REPORT_FONT_DIR(선택: Pretendard 글꼴 폴더)
 """
@@ -14,6 +15,11 @@ import time
 import psycopg
 
 from modules.worker.heartbeat import Heartbeat
+from modules.worker.remediation_report import (
+    claim_next_remediation_report,
+    generate_remediation_report,
+    purge_expired_remediation_reports,
+)
 from modules.worker.reports import claim_next_report_job, generate_reports, purge_expired
 from modules.worker.storage import (
     BUCKET,
@@ -64,7 +70,18 @@ def main(argv: list[str] | None = None) -> None:
                         result.seconds,
                     )
                     continue
+                quarterly = claim_next_remediation_report(conn)
+                if quarterly is not None:
+                    done = generate_remediation_report(conn, *quarterly, reports)
+                    logging.info(
+                        "조치 결과 보고서 %s → %s (%d바이트)",
+                        done.job_id,
+                        done.status,
+                        done.total_bytes,
+                    )
+                    continue
                 if time.monotonic() - last_housekeeping > HOUSEKEEPING_SECONDS or args.once:
+                    purge_expired_remediation_reports(conn, reports)
                     kept = purge_expired(conn, reports, raw)
                     last_housekeeping = time.monotonic()
                     if kept.expired_reports or kept.purged_runs:

@@ -772,6 +772,73 @@ export type Database = {
           },
         ];
       };
+      remediation_report_jobs: {
+        Row: {
+          completed_at: string | null;
+          docx_bytes: number | null;
+          docx_path: string | null;
+          error_message: string | null;
+          expires_at: string | null;
+          id: string;
+          pdf_bytes: number | null;
+          pdf_path: string | null;
+          period_start: string;
+          requested_at: string;
+          requested_by: string | null;
+          started_at: string | null;
+          status: Database["public"]["Enums"]["report_job_status"];
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          docx_bytes?: number | null;
+          docx_path?: string | null;
+          error_message?: string | null;
+          expires_at?: string | null;
+          id?: string;
+          pdf_bytes?: number | null;
+          pdf_path?: string | null;
+          period_start: string;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: Database["public"]["Enums"]["report_job_status"];
+          tenant_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          docx_bytes?: number | null;
+          docx_path?: string | null;
+          error_message?: string | null;
+          expires_at?: string | null;
+          id?: string;
+          pdf_bytes?: number | null;
+          pdf_path?: string | null;
+          period_start?: string;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: Database["public"]["Enums"]["report_job_status"];
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "remediation_report_jobs_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "remediation_report_requester_fk";
+            columns: ["requested_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
       remediation_risk_requests: {
         Row: {
           compensating_control: string;
@@ -1399,6 +1466,10 @@ export type Database = {
           p_task_id: string;
         };
         Returns: string;
+      };
+      request_remediation_report: {
+        Args: { p_period_start: string; p_tenant_id: string };
+        Returns: Json;
       };
       request_report_generation: {
         Args: { p_force?: boolean; p_run_id: string };

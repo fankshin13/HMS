@@ -33,6 +33,7 @@ CORE_TABLES = {
     "remediation_evidence",
     "remediation_risk_requests",
     "assessment_schedule_policies",
+    "remediation_report_jobs",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

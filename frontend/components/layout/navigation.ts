@@ -125,6 +125,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   items: "점검 항목",
   reports: "보고서",
   compare: "진단 비교",
+  quarterly: "조치 결과 보고서",
   settings: "설정",
   "risk-policy": "위험도 정책",
   report: "보고서 표기",

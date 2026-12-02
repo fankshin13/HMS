@@ -7,6 +7,7 @@ export const AUDIT_CATEGORIES = [
   "item_override",
   "remediation",
   "evidence_download",
+  "remediation_report",
   "audit_export",
 ] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -18,6 +19,7 @@ export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
   item_override: "판정 변경",
   remediation: "조치 과제 변경",
   evidence_download: "증빙 다운로드",
+  remediation_report: "조치 결과 보고서 다운로드",
   audit_export: "기록 내려받기",
 };
 

@@ -24,6 +24,9 @@ export const uploadResponseSchema = z.object({
             "jeus",
             "webtob",
             "cisco",
+            "mysql",
+            "mariadb",
+            "postgresql",
           ])
           .nullable(),
         detected_ip: z.string().nullable(),

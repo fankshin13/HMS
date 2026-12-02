@@ -9,7 +9,10 @@ export type OsType =
   | "iis"
   | "jeus"
   | "webtob"
-  | "cisco";
+  | "cisco"
+  | "mysql"
+  | "mariadb"
+  | "postgresql";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
@@ -22,6 +25,9 @@ export const OS_TYPES: readonly OsType[] = [
   "jeus",
   "webtob",
   "cisco",
+  "mysql",
+  "mariadb",
+  "postgresql",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -35,10 +41,15 @@ export const OS_LABELS: Record<OsType, string> = {
   jeus: "JEUS",
   webtob: "WebtoB",
   cisco: "Cisco",
+  mysql: "MySQL",
+  mariadb: "MariaDB",
+  postgresql: "PostgreSQL",
 };
 
 export function isDbms(os: string | null | undefined): boolean {
-  return os === "oracle" || os === "mssql";
+  return ["oracle", "mssql", "mysql", "mariadb", "postgresql"].includes(
+    os ?? "",
+  );
 }
 
 /** 표시용: "Linux Ubuntu 22.04", "Oracle 19.0.0.0.0". 버전에 이미 이름이 있으면 반복하지 않는다. */

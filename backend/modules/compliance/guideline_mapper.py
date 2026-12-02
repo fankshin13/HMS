@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from modules.compliance.judgement import Rule, Status, explicit_result
 from modules.compliance.kisa_dbms_mssql import MSSQL_RULES
+from modules.compliance.kisa_dbms_open import MARIADB_RULES, MYSQL_RULES, POSTGRES_RULES
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_network_cisco import CISCO_RULES
@@ -28,6 +29,9 @@ RULES: dict[str, list[Rule]] = {
     "jeus": JEUS_RULES,
     "webtob": WEBTOB_RULES,
     "cisco": CISCO_RULES,
+    "mysql": MYSQL_RULES,
+    "mariadb": MARIADB_RULES,
+    "postgresql": POSTGRES_RULES,
 }
 
 

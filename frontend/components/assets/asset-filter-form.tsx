@@ -54,6 +54,9 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
           <option value="jeus">JEUS</option>
           <option value="webtob">WebtoB</option>
           <option value="cisco">Cisco</option>
+          <option value="mysql">MySQL</option>
+          <option value="mariadb">MariaDB</option>
+          <option value="postgresql">PostgreSQL</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">

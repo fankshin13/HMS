@@ -1738,7 +1738,10 @@ export type Database = {
         | "iis"
         | "jeus"
         | "webtob"
-        | "cisco";
+        | "cisco"
+        | "mysql"
+        | "mariadb"
+        | "postgresql";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -1906,6 +1909,9 @@ export const Constants = {
         "jeus",
         "webtob",
         "cisco",
+        "mysql",
+        "mariadb",
+        "postgresql",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

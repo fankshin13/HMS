@@ -48,6 +48,8 @@ certutil -hashfile kisa_check_mssql.sql SHA256
 sqlcmd -S . -E -f 65001 -h -1 -W -i kisa_check_mssql.sql -o MSSQL_%COMPUTERNAME%.txt
 ```
 - 이름 있는 인스턴스는 `-S .\인스턴스명` 으로 인스턴스마다 실행한다(결과 파일 이름도 구분).
+- **반드시 sqlcmd 로 실행**한다. DBeaver·SSMS 결과 창을 복사하면 형식이 달라 판정할 수 없다.
+- 1.0.1 부터 서버·DB 데이터 정렬이 다른 환경(Korean_Wansung 등)과 한국어 서버 언어에서도 오류 없이 수집된다.
 - 허용 IP(D-10, Windows 방화벽)·ODBC(D-13)·공용 계정(D-06)은 '취약(수동 확인)'으로 나온다. 확인 후 판정 변경으로 확정한다.
 
 ## 3. 수집 (도구 없이)

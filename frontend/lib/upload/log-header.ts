@@ -30,16 +30,18 @@ export const LOG_PROBLEM_MESSAGES: Record<LogProblem, string> = {
 };
 
 const HEADER_SCAN_LINES = 100;
-export type OsType = "linux" | "windows" | "oracle" | "mssql" | "apache";
+export type OsType =
+  "linux" | "windows" | "oracle" | "mssql" | "apache" | "tomcat";
 const OS_TYPES: Record<string, OsType> = {
   Linux: "linux",
   Windows: "windows",
   Oracle: "oracle",
   MSSQL: "mssql",
   Apache: "apache",
+  Tomcat: "tomcat",
 };
 const START =
-  /^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache) HOSTNAME=(\S*)/;
+  /^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache|Tomcat) HOSTNAME=(\S*)/;
 // DBMS 는 "인스턴스@호스트"(예: ORCL@db-01) 형식으로 같은 서버의 OS 자산과 구분한다
 const HOSTNAME =
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}(@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?$/;

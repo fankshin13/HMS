@@ -20,7 +20,7 @@ export const USERNAME_MASK_REGEX =
 
 // DBMS 점검 결과의 계정 식별자: 권한 보유자·로그인·sysadmin 구성원·DB 구동 OS 계정 등
 export const DB_ACCOUNT_REGEX =
-  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
+  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
 
 // DBMS 객체 이름 앞의 스키마(=계정) 이름 (OBJECT=APP.ORDERS 의 APP)
 export const DB_SCHEMA_REGEX = /\b(OBJECT=)([A-Za-z0-9_$#]+)(?=\.)/g;
@@ -145,6 +145,11 @@ const SYSTEM_ACCOUNTS = new Set(
     "demo",
     "test",
     "testuser",
+    // Tomcat 기본·예제 관리자 계정명(WEB-01 판정 기준)
+    "admin",
+    "manager",
+    "role1",
+    "both",
     // 웹서버·WAS 구동 계정(판정 기준: root 여부)
     "apache",
     "httpd",

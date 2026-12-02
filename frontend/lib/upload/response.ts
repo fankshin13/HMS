@@ -13,7 +13,7 @@ export const uploadResponseSchema = z.object({
         asset_id: z.string().nullable(),
         hostname: z.string().nullable(),
         os_type: z
-          .enum(["linux", "windows", "oracle", "mssql", "apache"])
+          .enum(["linux", "windows", "oracle", "mssql", "apache", "tomcat"])
           .nullable(),
         detected_ip: z.string().nullable(),
         file_name: z.string(),

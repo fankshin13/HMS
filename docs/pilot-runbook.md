@@ -62,6 +62,16 @@ sudo bash kisa_check_apache.sh
 - 결과: `<호스트명>_apache_<일시>.txt`, 자산 이름은 `apache@호스트`(이름 지정 시 `web1@호스트`).
 - 업로드 경로(WEB-24)는 애플리케이션 구성에 따라 달라 '취약(수동 확인)'으로 나온다. 배포판 패키지(httpd·apache2)는 보안 수정이 백포트되므로 버전이 기준보다 낮으면 WEB-25 도 수동 확인으로 나온다.
 
+### Tomcat (스크립트 1.0.0 이상, Linux, 서버 담당자가 root 로 실행)
+```
+sha256sum kisa_check_tomcat.sh
+sudo bash kisa_check_tomcat.sh
+```
+- 실행 중인 Tomcat(java … catalina.startup.Bootstrap)에서 CATALINA_BASE·HOME 을 자동으로 찾는다. 설정은 읽기만 한다.
+- 인스턴스가 여러 개면 CATALINA_BASE 와 이름을 지정한다: `sudo bash kisa_check_tomcat.sh /app/tomcat/inst1 was1`
+- 관리자 비밀번호는 값을 수집하지 않고, 서버 안에서 기본값·계정명과 같음·8자 미만인지만 확인해 참·거짓으로 남긴다.
+- SSL/TLS(WEB-20)·HTTP 리디렉션(WEB-21)·WebDAV(WEB-18)는 Tomcat 비대상(앞단 웹서버에서 점검), 업로드 경로(WEB-24)는 수동 확인.
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

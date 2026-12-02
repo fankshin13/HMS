@@ -10,6 +10,7 @@ from modules.compliance.kisa_dbms_mssql import MSSQL_RULES
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_web_apache import APACHE_RULES
+from modules.compliance.kisa_web_tomcat import TOMCAT_RULES
 from modules.compliance.kisa_windows import WINDOWS_RULES
 from modules.parser.log_parser import ErrorLine, ParsedLog
 
@@ -19,6 +20,7 @@ RULES: dict[str, list[Rule]] = {
     "oracle": ORACLE_RULES,
     "mssql": MSSQL_RULES,
     "apache": APACHE_RULES,
+    "tomcat": TOMCAT_RULES,
 }
 
 

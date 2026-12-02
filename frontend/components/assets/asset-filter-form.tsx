@@ -49,6 +49,7 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
           <option value="oracle">Oracle</option>
           <option value="mssql">MSSQL</option>
           <option value="apache">Apache</option>
+          <option value="tomcat">Tomcat</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">

@@ -30,7 +30,7 @@ const schema = z.object({
   os: z.preprocess(
     one,
     z
-      .enum(["linux", "windows", "oracle", "mssql", "apache"])
+      .enum(["linux", "windows", "oracle", "mssql", "apache", "tomcat"])
       .optional()
       .catch(undefined),
   ),

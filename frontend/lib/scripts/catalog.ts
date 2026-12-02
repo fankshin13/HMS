@@ -58,6 +58,21 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "apache",
+    title: "Apache 점검 스크립트",
+    supported:
+      "Apache httpd 2.4 (RHEL httpd · Ubuntu/Debian apache2 · 소스 설치), 실행 중인 프로세스에서 설정을 자동으로 찾음",
+    fileName: "kisa_check_apache.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label:
+          "root 권한으로 실행(자동 탐지 실패·여러 인스턴스는 실행 파일과 이름 지정)",
+        command: `sudo bash ${file}   # 또는: sudo bash ${file} /app/apache/bin/httpd web1`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

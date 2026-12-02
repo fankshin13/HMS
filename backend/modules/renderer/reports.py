@@ -52,7 +52,17 @@ RISK_TONES: dict[RiskCategory, Tone] = {
     "caution": "muted",
 }
 
-OS_LABELS = {"linux": "Linux", "windows": "Windows", "oracle": "Oracle", "mssql": "MSSQL"}
+OS_LABELS = {
+    "linux": "Linux",
+    "windows": "Windows",
+    "oracle": "Oracle",
+    "mssql": "MSSQL",
+    "apache": "Apache",
+    "tomcat": "Tomcat",
+    "iis": "IIS",
+    "jeus": "JEUS",
+    "webtob": "WebtoB",
+}
 
 
 CHANGE_LABELS: dict[Change, str] = {

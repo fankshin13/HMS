@@ -1,0 +1,271 @@
+[START] OS=Apache HOSTNAME=apache@web-02 DATE=2026-12-03T10:00:00+0900 SCRIPT=kisa_check_apache VERSION=1.0.0
+[INFO] PRODUCT_VERSION=Apache/2.4.58 (Ubuntu)
+[INFO] BINARY=/usr/sbin/apache2
+[INFO] SERVER_ROOT=/etc/apache2
+[INFO] MAIN_CONF=/etc/apache2/apache2.conf
+[INFO] DISTRO=Ubuntu 24.04.5 LTS
+[INFO] CONF_FILE=/etc/apache2/apache2.conf
+[INFO] CONF_FILE=/etc/apache2/conf-enabled/charset.conf
+[INFO] CONF_FILE=/etc/apache2/conf-enabled/localized-error-pages.conf
+[INFO] CONF_FILE=/etc/apache2/conf-enabled/other-vhosts-access-log.conf
+[INFO] CONF_FILE=/etc/apache2/conf-enabled/security.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/access_compat.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/alias.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/alias.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/auth_basic.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/authn_core.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/authn_file.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/authz_core.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/authz_host.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/authz_user.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/deflate.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/deflate.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/dir.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/dir.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/env.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/filter.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/mime.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/mime.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/mpm_event.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/mpm_event.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/negotiation.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/negotiation.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/reqtimeout.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/reqtimeout.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/rewrite.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/setenvif.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/setenvif.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/socache_shmcb.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/ssl.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/ssl.load
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/status.conf
+[INFO] CONF_FILE=/etc/apache2/mods-enabled/status.load
+[INFO] CONF_FILE=/etc/apache2/ports.conf
+[INFO] CONF_FILE=/etc/apache2/sites-enabled/000-default.conf
+[INFO] CONF_FILE=/etc/apache2/sites-enabled/default-ssl.conf
+[INFO] CONFIG_TEST=Syntax OK
+==== WEB-01 BEGIN ====
+NOT_APPLICABLE=기본 관리자 계정 점검은 Tomcat·JEUS 대상(Apache 는 관리자 콘솔 없음)
+==== WEB-01 END ====
+
+==== WEB-02 BEGIN ====
+NOT_APPLICABLE=관리자 비밀번호 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-02 END ====
+
+==== WEB-03 BEGIN ====
+NOT_APPLICABLE=비밀번호 파일 권한 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-03 END ====
+
+==== WEB-04 BEGIN ====
+$ apache2 -M (해당 모듈)
+MODULE=autoindex_module LOADED=0
+$ grep -niE "^\s*(Options)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:160 Options -FollowSymLinks
+CONF=/etc/apache2/apache2.conf:171 Options -Indexes -FollowSymLinks
+CONF=/etc/apache2/mods-enabled/alias.conf:16 Options -FollowSymLinks
+==== WEB-04 END ====
+
+==== WEB-05 BEGIN ====
+$ apache2 -M (해당 모듈)
+MODULE=cgi_module LOADED=0
+MODULE=cgid_module LOADED=0
+$ grep -niE "^\s*(Options|ScriptAlias|ScriptAliasMatch|AddHandler|SetHandler)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:160 Options -FollowSymLinks
+CONF=/etc/apache2/apache2.conf:171 Options -Indexes -FollowSymLinks
+CONF=/etc/apache2/mods-enabled/alias.conf:16 Options -FollowSymLinks
+CONF=/etc/apache2/mods-enabled/mime.conf:235 AddHandler type-map var
+CONF=/etc/apache2/mods-enabled/status.conf:6 SetHandler server-status
+==== WEB-05 END ====
+
+==== WEB-06 BEGIN ====
+$ grep -niE "^\s*(AllowOverride|<Directory)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:159 <Directory />
+CONF=/etc/apache2/apache2.conf:161 AllowOverride None
+CONF=/etc/apache2/apache2.conf:165 <Directory /usr/share>
+CONF=/etc/apache2/apache2.conf:166 AllowOverride None
+CONF=/etc/apache2/apache2.conf:170 <Directory /var/www/>
+CONF=/etc/apache2/apache2.conf:172 AllowOverride AuthConfig
+CONF=/etc/apache2/mods-enabled/alias.conf:15 <Directory "/usr/share/apache2/icons">
+CONF=/etc/apache2/mods-enabled/alias.conf:17 AllowOverride None
+CONF=/etc/apache2/sites-enabled/default-ssl.conf:98 <Directory /usr/lib/cgi-bin>
+==== WEB-06 END ====
+
+==== WEB-07 BEGIN ====
+$ ls 기본 매뉴얼 경로
+$ grep -niE "^\s*(Alias|AliasMatch)" <설정 파일>
+==== WEB-07 END ====
+
+==== WEB-08 BEGIN ====
+$ grep -niE "^\s*(LimitRequestBody|LimitXMLRequestBody)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:227 LimitRequestBody 10485760
+==== WEB-08 END ====
+
+==== WEB-09 BEGIN ====
+$ ps -o user,ppid,args (Apache 프로세스)
+PROCESS_USER=root PID=827 PPID=1
+PROCESS_USER=www-data PID=8398 PPID=827
+PROCESS_USER=www-data PID=8399 PPID=827
+$ grep -niE "^\s*(User|Group)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:115 User www-data
+CONF=/etc/apache2/apache2.conf:116 Group www-data
+ENVVARS_APACHE_RUN_USER=www-data
+ENVVARS_APACHE_RUN_GROUP=www-data
+==== WEB-09 END ====
+
+==== WEB-10 BEGIN ====
+$ apache2 -M (해당 모듈)
+MODULE=proxy_module LOADED=0
+MODULE=proxy_http_module LOADED=0
+MODULE=proxy_connect_module LOADED=0
+$ grep -niE "^\s*(ProxyRequests|ProxyPass|ProxyVia|AllowCONNECT)" <설정 파일>
+==== WEB-10 END ====
+
+==== WEB-11 BEGIN ====
+$ grep -niE "^\s*(DocumentRoot)" <설정 파일>
+CONF=/etc/apache2/sites-enabled/000-default.conf:12 DocumentRoot /srv/web/htdocs
+CONF=/etc/apache2/sites-enabled/default-ssl.conf:4 DocumentRoot /srv/web/htdocs
+==== WEB-11 END ====
+
+==== WEB-12 BEGIN ====
+$ grep -niE "^\s*(Options)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:160 Options -FollowSymLinks
+CONF=/etc/apache2/apache2.conf:171 Options -Indexes -FollowSymLinks
+CONF=/etc/apache2/mods-enabled/alias.conf:16 Options -FollowSymLinks
+==== WEB-12 END ====
+
+==== WEB-13 BEGIN ====
+NOT_APPLICABLE=DB 연결 파일 노출 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-13 END ====
+
+==== WEB-14 BEGIN ====
+$ stat <설정 파일>
+FILE=/etc/apache2/apache2.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/conf-enabled/charset.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/conf-enabled/localized-error-pages.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/conf-enabled/other-vhosts-access-log.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/conf-enabled/security.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/access_compat.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/alias.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/alias.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/auth_basic.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/authn_core.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/authn_file.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/authz_core.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/authz_host.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/authz_user.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/deflate.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/deflate.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/dir.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/dir.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/env.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/filter.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/mime.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/mime.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/mpm_event.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/mpm_event.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/negotiation.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/negotiation.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/reqtimeout.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/reqtimeout.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/rewrite.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/setenvif.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/setenvif.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/socache_shmcb.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/ssl.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/ssl.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/status.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/mods-enabled/status.load OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/ports.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/sites-enabled/000-default.conf OWNER=root GROUP=root MODE=640 TYPE=file
+FILE=/etc/apache2/sites-enabled/default-ssl.conf OWNER=root GROUP=root MODE=640 TYPE=file
+==== WEB-14 END ====
+
+==== WEB-15 BEGIN ====
+NOT_APPLICABLE=스크립트 매핑 점검은 Tomcat·IIS·JEUS 대상
+==== WEB-15 END ====
+
+==== WEB-16 BEGIN ====
+$ grep -niE "^\s*(ServerTokens|ServerSignature)" <설정 파일>
+CONF=/etc/apache2/conf-enabled/security.conf:12 ServerTokens Prod
+CONF=/etc/apache2/conf-enabled/security.conf:23 ServerSignature Off
+==== WEB-16 END ====
+
+==== WEB-17 BEGIN ====
+$ grep -niE "^\s*(Alias|AliasMatch|ScriptAlias)" <설정 파일>
+==== WEB-17 END ====
+
+==== WEB-18 BEGIN ====
+$ apache2 -M (해당 모듈)
+MODULE=dav_module LOADED=0
+MODULE=dav_fs_module LOADED=0
+$ grep -niE "^\s*(Dav)" <설정 파일>
+==== WEB-18 END ====
+
+==== WEB-19 BEGIN ====
+$ apache2 -M (해당 모듈)
+MODULE=include_module LOADED=0
+$ grep -niE "^\s*(Options|AddOutputFilter|AddType)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:160 Options -FollowSymLinks
+CONF=/etc/apache2/apache2.conf:171 Options -Indexes -FollowSymLinks
+CONF=/etc/apache2/mods-enabled/alias.conf:16 Options -FollowSymLinks
+CONF=/etc/apache2/mods-enabled/mime.conf:25 AddType application/x-compress .Z
+CONF=/etc/apache2/mods-enabled/mime.conf:26 AddType application/x-gzip .gz .tgz
+CONF=/etc/apache2/mods-enabled/mime.conf:27 AddType application/x-bzip2 .bz2
+CONF=/etc/apache2/mods-enabled/mime.conf:243 AddType text/html .shtml
+CONF=/etc/apache2/mods-enabled/mime.conf:245 AddOutputFilter INCLUDES .shtml
+CONF=/etc/apache2/mods-enabled/ssl.conf:27 AddType application/x-x509-ca-cert .crt
+CONF=/etc/apache2/mods-enabled/ssl.conf:28 AddType application/x-pkcs7-crl .crl
+==== WEB-19 END ====
+
+==== WEB-20 BEGIN ====
+$ apache2 -M (해당 모듈)
+MODULE=ssl_module LOADED=1
+$ grep -niE "^\s*(SSLEngine|SSLProtocol|Listen)" <설정 파일>
+CONF=/etc/apache2/mods-enabled/ssl.conf:71 SSLProtocol all -SSLv3
+CONF=/etc/apache2/ports.conf:5 Listen 80
+CONF=/etc/apache2/ports.conf:8 Listen 443
+CONF=/etc/apache2/ports.conf:12 Listen 443
+CONF=/etc/apache2/sites-enabled/default-ssl.conf:24 SSLEngine on
+==== WEB-20 END ====
+
+==== WEB-21 BEGIN ====
+$ grep -niE "^\s*(Redirect|RedirectMatch|RewriteRule|RewriteCond|<VirtualHost)" <설정 파일>
+CONF=/etc/apache2/sites-enabled/000-default.conf:1 <VirtualHost *:80>
+CONF=/etc/apache2/sites-enabled/000-default.conf:29 Redirect permanent / https://web-01.example.com/
+CONF=/etc/apache2/sites-enabled/default-ssl.conf:1 <VirtualHost *:443>
+==== WEB-21 END ====
+
+==== WEB-22 BEGIN ====
+$ grep -niE "^\s*(ErrorDocument)" <설정 파일>
+CONF=/etc/apache2/apache2.conf:228 ErrorDocument 400 /error.html
+CONF=/etc/apache2/apache2.conf:229 ErrorDocument 401 /error.html
+CONF=/etc/apache2/apache2.conf:230 ErrorDocument 403 /error.html
+CONF=/etc/apache2/apache2.conf:231 ErrorDocument 404 /error.html
+CONF=/etc/apache2/apache2.conf:232 ErrorDocument 500 /error.html
+==== WEB-22 END ====
+
+==== WEB-23 BEGIN ====
+NOT_APPLICABLE=LDAP 다이제스트 알고리즘 점검은 Tomcat 대상
+==== WEB-23 END ====
+
+==== WEB-24 BEGIN ====
+$ 업로드 경로로 보이는 Directory·Alias
+$ grep -niE "^\s*(<Directory|<Location|Alias)" <설정 파일>
+==== WEB-24 END ====
+
+==== WEB-25 BEGIN ====
+$ apache2 -v
+VERSION=Apache/2.4.58 (Ubuntu)
+$ 패키지 버전
+PACKAGE=apache2 2.4.58-1ubuntu8.20
+==== WEB-25 END ====
+
+==== WEB-26 BEGIN ====
+$ stat <ErrorLog·CustomLog 경로와 디렉터리>
+FILE=/var/log/apache2 OWNER=root GROUP=adm MODE=750 TYPE=dir
+FILE=/var/log/apache2/access.log OWNER=root GROUP=adm MODE=640 TYPE=file
+FILE=/var/log/apache2/error.log OWNER=root GROUP=adm MODE=640 TYPE=file
+FILE=/var/log/apache2/other_vhosts_access.log OWNER=root GROUP=adm MODE=640 TYPE=file
+==== WEB-26 END ====
+
+[END]

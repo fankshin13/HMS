@@ -59,6 +59,23 @@ describe("parseLog", () => {
     );
   });
 
+  it("identifies Apache results with product version", () => {
+    const apache = [
+      "[START] OS=Apache HOSTNAME=apache@web-01 DATE=2026-12-03T10:00:00+0900 SCRIPT=kisa_check_apache VERSION=1.0.0",
+      "[INFO] PRODUCT_VERSION=Apache/2.4.58 (Ubuntu)",
+      "[INFO] DISTRO=Ubuntu 24.04.5 LTS",
+      "==== WEB-01 BEGIN ====",
+      "==== WEB-01 END ====",
+      "[END]",
+    ].join("\n");
+    expect(parseLog(apache)).toMatchObject({
+      parseStatus: "success",
+      hostname: "apache@web-01",
+      osType: "apache",
+      osVersion: "Apache/2.4.58 (Ubuntu)",
+    });
+  });
+
   it("quarantines files without the standard header", () => {
     expect(parseLog("random text\nnot a result")).toMatchObject({
       parseStatus: "partial_error",

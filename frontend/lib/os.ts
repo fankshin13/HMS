@@ -1,11 +1,25 @@
-/** 진단 대상 종류(서버 OS·DBMS). DB enum os_family 와 같다. */
-export type OsType = "linux" | "windows" | "oracle" | "mssql";
+/** 진단 대상 종류(서버 OS·DBMS·웹서버). DB enum os_family 와 같다(점검 스크립트는 순차 제공). */
+export type OsType =
+  | "linux"
+  | "windows"
+  | "oracle"
+  | "mssql"
+  | "apache"
+  | "tomcat"
+  | "iis"
+  | "jeus"
+  | "webtob";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
   "windows",
   "oracle",
   "mssql",
+  "apache",
+  "tomcat",
+  "iis",
+  "jeus",
+  "webtob",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -13,6 +27,11 @@ export const OS_LABELS: Record<OsType, string> = {
   windows: "Windows",
   oracle: "Oracle",
   mssql: "MSSQL",
+  apache: "Apache",
+  tomcat: "Tomcat",
+  iis: "IIS",
+  jeus: "JEUS",
+  webtob: "WebtoB",
 };
 
 export function isDbms(os: string | null | undefined): boolean {

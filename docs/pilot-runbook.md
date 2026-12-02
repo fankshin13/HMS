@@ -52,6 +52,16 @@ sqlcmd -S . -E -f 65001 -h -1 -W -i kisa_check_mssql.sql -o MSSQL_%COMPUTERNAME%
 - 1.0.2 이상을 쓴다. 1.0.1 부터 서버·DB 데이터 정렬이 다른 환경(Korean_Wansung 등)과 한국어 서버 언어에서도 오류 없이 수집된다.
 - 허용 IP(D-10, Windows 방화벽)·ODBC(D-13)·공용 계정(D-06)은 '취약(수동 확인)'으로 나온다. 확인 후 판정 변경으로 확정한다.
 
+### Apache (스크립트 1.0.0 이상, 서버 담당자가 root 로 실행)
+```
+sha256sum kisa_check_apache.sh
+sudo bash kisa_check_apache.sh
+```
+- 실행 중인 httpd/apache2 프로세스에서 실행 파일·설정 파일(Include 포함)을 자동으로 찾는다. 설정은 읽기만 한다.
+- 찾지 못하거나 한 서버에 인스턴스가 여러 개면 실행 파일과 이름을 지정한다: `sudo bash kisa_check_apache.sh /app/apache/bin/httpd web1`
+- 결과: `<호스트명>_apache_<일시>.txt`, 자산 이름은 `apache@호스트`(이름 지정 시 `web1@호스트`).
+- 업로드 경로(WEB-24)는 애플리케이션 구성에 따라 달라 '취약(수동 확인)'으로 나온다. 배포판 패키지(httpd·apache2)는 보안 수정이 백포트되므로 버전이 기준보다 낮으면 WEB-25 도 수동 확인으로 나온다.
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

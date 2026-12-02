@@ -121,7 +121,7 @@ def test_core_tables_exist_with_rls_enabled(db: psycopg.Connection) -> None:
 def test_compliance_seed_matches_kisa_2026_server_items(db: psycopg.Connection) -> None:
     counts: dict[str, int] = dict(
         db.execute(
-            "select left(item_code, 1) || ':' || category::text, count(*)::int "
+            "select split_part(item_code, '-', 1) || ':' || category::text, count(*)::int "
             "from compliance_guidelines group by 1"
         ).fetchall()
     )
@@ -140,6 +140,10 @@ def test_compliance_seed_matches_kisa_2026_server_items(db: psycopg.Connection) 
         "D:access_management": 7,
         "D:option_management": 8,
         "D:patch_management": 2,
+        "WEB:account_management": 3,
+        "WEB:service_management": 15,
+        "WEB:security_management": 6,
+        "WEB:patch_management": 2,
     }
     assert _one(db, "select name from compliance_guidelines where item_code = 'U-01'") == (
         "root 계정 원격 접속 제한"

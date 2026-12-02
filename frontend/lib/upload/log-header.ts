@@ -30,14 +30,16 @@ export const LOG_PROBLEM_MESSAGES: Record<LogProblem, string> = {
 };
 
 const HEADER_SCAN_LINES = 100;
-export type OsType = "linux" | "windows" | "oracle" | "mssql";
+export type OsType = "linux" | "windows" | "oracle" | "mssql" | "apache";
 const OS_TYPES: Record<string, OsType> = {
   Linux: "linux",
   Windows: "windows",
   Oracle: "oracle",
   MSSQL: "mssql",
+  Apache: "apache",
 };
-const START = /^\[START\] OS=(Linux|Windows|Oracle|MSSQL) HOSTNAME=(\S*)/;
+const START =
+  /^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache) HOSTNAME=(\S*)/;
 // DBMS 는 "인스턴스@호스트"(예: ORCL@db-01) 형식으로 같은 서버의 OS 자산과 구분한다
 const HOSTNAME =
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}(@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?$/;
@@ -94,6 +96,8 @@ export function parseLog(text: string): ParsedLog {
       result.osVersion = line.slice(14).trim() || null;
     if (!result.osVersion && line.startsWith("[INFO] DB_VERSION="))
       result.osVersion = line.slice(18).trim() || null;
+    if (!result.osVersion && line.startsWith("[INFO] PRODUCT_VERSION="))
+      result.osVersion = line.slice(23).trim() || null;
     if (!result.detectedIp && line.startsWith("[INFO] IP="))
       result.detectedIp = line.slice(10).trim() || null;
   }

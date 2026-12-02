@@ -29,7 +29,10 @@ const schema = z.object({
   q: z.preprocess(one, z.string().trim().max(100).optional().catch(undefined)),
   os: z.preprocess(
     one,
-    z.enum(["linux", "windows", "oracle", "mssql"]).optional().catch(undefined),
+    z
+      .enum(["linux", "windows", "oracle", "mssql", "apache"])
+      .optional()
+      .catch(undefined),
   ),
   risk: z.preprocess(one, z.enum(RISK_FILTERS).optional().catch(undefined)),
   ip: z.preprocess(one, z.enum(["missing"]).optional().catch(undefined)),

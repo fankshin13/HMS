@@ -29,6 +29,11 @@ class OsFamily(StrEnum):
     WINDOWS = "windows"
     ORACLE = "oracle"
     MSSQL = "mssql"
+    APACHE = "apache"
+    TOMCAT = "tomcat"
+    IIS = "iis"
+    JEUS = "jeus"
+    WEBTOB = "webtob"
 
 
 class AssessmentStatus(StrEnum):

@@ -145,6 +145,12 @@ const SYSTEM_ACCOUNTS = new Set(
     "demo",
     "test",
     "testuser",
+    // 웹서버·WAS 구동 계정(판정 기준: root 여부)
+    "apache",
+    "httpd",
+    "tomcat",
+    "jeus",
+    "webtob",
     // DB 구동 OS 계정
     "oracle",
     "grid",

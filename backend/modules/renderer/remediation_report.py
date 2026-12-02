@@ -97,6 +97,28 @@ class ScheduleRow:
 
 
 @dataclass(frozen=True)
+class ReviewItemRow:
+    name: str
+    email: str
+    role: str
+    inactive: bool
+    last_login_at: datetime | None
+    decision: str | None  # keep | change_role | deactivate
+    new_role: str | None
+    reason: str | None
+    decided_by: str | None
+
+
+@dataclass(frozen=True)
+class AccessReviewSummary:
+    status: str  # open | completed
+    completed_at: datetime | None
+    completed_by: str | None
+    note: str | None
+    items: list[ReviewItemRow]
+
+
+@dataclass(frozen=True)
 class RemediationReportData:
     organization: str
     classification: str
@@ -110,6 +132,7 @@ class RemediationReportData:
     acceptances: list[AcceptanceRow] = field(default_factory=list)
     schedule_attention: list[ScheduleRow] = field(default_factory=list)
     logo_png: bytes | None = None
+    access_review: AccessReviewSummary | None = None
 
     @property
     def period_label(self) -> str:
@@ -235,6 +258,9 @@ def build(data: RemediationReportData) -> Document:
         *_evidence(data),
         Heading("8. 정기 진단 이행"),
         *_schedule(data),
+        PageBreak(),
+        Heading("9. 사용자 권한 검토"),
+        *_access_review(data),
     ]
     footer = " · ".join(p for p in (data.organization, data.classification) if p)
     return Document(TITLE, f"{data.organization} · {data.period_label} 조치 결과", blocks, footer)
@@ -489,3 +515,74 @@ def _schedule(data: RemediationReportData) -> list[Block]:
             widths=[40, 20, 20, 20],
         ),
     ]
+
+
+ROLE_LABELS = {"owner": "소유자", "operator": "작업자", "viewer": "열람자"}
+DECISION_LABELS = {"keep": "유지", "change_role": "역할 변경", "deactivate": "비활성화"}
+
+
+def _access_review(data: RemediationReportData) -> list[Block]:
+    review = data.access_review
+    if review is None:
+        return [Paragraph("대상 분기의 사용자 권한 검토 기록이 없습니다.", "warning")]
+    decided = [i for i in review.items if i.decision]
+    counts = {k: sum(1 for i in decided if i.decision == k) for k in DECISION_LABELS}
+    status = (
+        f"완료 ({_dt(review.completed_at)}, {review.completed_by})"
+        if review.status == "completed" and review.completed_at
+        else f"진행 중 (판정 {len(decided)}/{len(review.items)})"
+    )
+    blocks: list[Block] = [
+        KeyValues(
+            [
+                ("검토 상태", status),
+                (
+                    "검토 대상 계정",
+                    f"{len(review.items)}명 (장기 미사용 "
+                    f"{sum(1 for i in review.items if i.inactive)}명)",
+                ),
+                (
+                    "판정 결과",
+                    f"유지 {counts['keep']} · 역할 변경 {counts['change_role']} · "
+                    f"비활성화 {counts['deactivate']}",
+                ),
+                ("검토 의견", review.note or "-"),
+            ]
+        ),
+        Paragraph(
+            "장기 미사용: 마지막 로그인(기록이 없으면 등록일)이 검토 시작일 기준 90일을 넘은 계정.",
+            small=True,
+        ),
+        Table(
+            ["계정", "역할", "마지막 로그인", "판정", "사유", "판정자"],
+            [
+                [
+                    Cell(f"{i.name}\n{i.email}", bold=True),
+                    Cell(ROLE_LABELS.get(i.role, i.role)),
+                    Cell(
+                        (_dt(i.last_login_at) if i.last_login_at else "기록 없음")
+                        + ("\n장기 미사용" if i.inactive else ""),
+                        "warning" if i.inactive else "plain",
+                    ),
+                    _decision_cell(i),
+                    Cell(i.reason or "-"),
+                    Cell(i.decided_by or "-"),
+                ]
+                for i in review.items
+            ]
+            or [[Cell("검토 대상 계정이 없습니다", "muted")] + [Cell("")] * 5],
+            widths=[24, 10, 17, 15, 22, 12],
+        ),
+    ]
+    return blocks
+
+
+def _decision_cell(item: ReviewItemRow) -> Cell:
+    if not item.decision:
+        return Cell("미판정", "danger", True)
+    label = DECISION_LABELS.get(item.decision, item.decision)
+    if item.decision == "change_role" and item.new_role:
+        label += f" → {ROLE_LABELS.get(item.new_role, item.new_role)}"
+    if item.decision == "keep":
+        return Cell(label)
+    return Cell(label, "warning", True)

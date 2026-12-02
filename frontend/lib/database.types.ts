@@ -68,6 +68,145 @@ export type Database = {
           },
         ];
       };
+      access_review_items: {
+        Row: {
+          decided_at: string | null;
+          decided_by: string | null;
+          decision: string | null;
+          email: string;
+          id: string;
+          inactive: boolean;
+          last_login_at: string | null;
+          name: string;
+          new_role: Database["public"]["Enums"]["user_role"] | null;
+          reason: string | null;
+          registered_at: string;
+          review_id: string;
+          role: Database["public"]["Enums"]["user_role"];
+          tenant_id: string;
+          user_id: string;
+          user_status: Database["public"]["Enums"]["user_status"];
+        };
+        ComputedFields: never;
+        Insert: {
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision?: string | null;
+          email: string;
+          id?: string;
+          inactive: boolean;
+          last_login_at?: string | null;
+          name: string;
+          new_role?: Database["public"]["Enums"]["user_role"] | null;
+          reason?: string | null;
+          registered_at: string;
+          review_id: string;
+          role: Database["public"]["Enums"]["user_role"];
+          tenant_id: string;
+          user_id: string;
+          user_status: Database["public"]["Enums"]["user_status"];
+        };
+        Update: {
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision?: string | null;
+          email?: string;
+          id?: string;
+          inactive?: boolean;
+          last_login_at?: string | null;
+          name?: string;
+          new_role?: Database["public"]["Enums"]["user_role"] | null;
+          reason?: string | null;
+          registered_at?: string;
+          review_id?: string;
+          role?: Database["public"]["Enums"]["user_role"];
+          tenant_id?: string;
+          user_id?: string;
+          user_status?: Database["public"]["Enums"]["user_status"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "access_review_items_decider_fk";
+            columns: ["decided_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "access_review_items_review_fk";
+            columns: ["review_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "access_reviews";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "access_review_items_user_fk";
+            columns: ["user_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
+      access_reviews: {
+        Row: {
+          completed_at: string | null;
+          completed_by: string | null;
+          completion_note: string | null;
+          id: string;
+          period_start: string;
+          started_at: string;
+          started_by: string | null;
+          status: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          completed_by?: string | null;
+          completion_note?: string | null;
+          id?: string;
+          period_start: string;
+          started_at?: string;
+          started_by?: string | null;
+          status?: string;
+          tenant_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          completed_by?: string | null;
+          completion_note?: string | null;
+          id?: string;
+          period_start?: string;
+          started_at?: string;
+          started_by?: string | null;
+          status?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "access_reviews_completer_fk";
+            columns: ["completed_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "access_reviews_starter_fk";
+            columns: ["started_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "access_reviews_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assessment_runs: {
         Row: {
           completed_at: string | null;
@@ -1320,6 +1459,10 @@ export type Database = {
           target_status: Database["public"]["Enums"]["item_status"];
         }[];
       };
+      complete_access_review: {
+        Args: { p_note?: string; p_review_id: string };
+        Returns: undefined;
+      };
       create_invitation: {
         Args: {
           p_email: string;
@@ -1333,6 +1476,15 @@ export type Database = {
           expires_at: string;
           invitation_id: string;
         }[];
+      };
+      decide_access_review_item: {
+        Args: {
+          p_decision: string;
+          p_item_id: string;
+          p_new_role?: Database["public"]["Enums"]["user_role"];
+          p_reason?: string;
+        };
+        Returns: undefined;
       };
       decide_risk_acceptance: {
         Args: { p_approve: boolean; p_note?: string; p_request_id: string };
@@ -1530,6 +1682,7 @@ export type Database = {
         Args: { p_logo_base64?: string; p_tenant_id: string };
         Returns: string;
       };
+      start_access_review: { Args: { p_tenant_id: string }; Returns: string };
       update_asset_importance: {
         Args: {
           p_asset_id: string;

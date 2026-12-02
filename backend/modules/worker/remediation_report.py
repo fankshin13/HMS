@@ -18,8 +18,10 @@ from modules.renderer.logo import normalize_logo
 from modules.renderer.pdf_builder import build_pdf
 from modules.renderer.remediation_report import (
     AcceptanceRow,
+    AccessReviewSummary,
     EvidenceRow,
     RemediationReportData,
+    ReviewItemRow,
     ScheduleRow,
     TaskRow,
     build,
@@ -106,6 +108,23 @@ where s.schedule_status in ('overdue', 'never')
 """
 
 
+REVIEW = """
+select r.id, r.status, r.completed_at, u.name, r.completion_note
+from public.access_reviews r
+left join public.users u on u.id = r.completed_by
+where r.tenant_id = %s and r.period_start = %s
+"""
+
+REVIEW_ITEMS = """
+select i.name, i.email, i.role::text, i.inactive, i.last_login_at, i.decision,
+  i.new_role::text, i.reason, d.name
+from public.access_review_items i
+left join public.users d on d.id = i.decided_by
+where i.review_id = %s
+order by i.inactive desc, i.role, i.name
+"""
+
+
 def quarter_end(start: date) -> date:
     month = start.month + 2
     return date(start.year, month, calendar.monthrange(start.year, month)[1])
@@ -160,6 +179,19 @@ def load_remediation_report_data(
         ScheduleRow(r[0], r[1], r[2], r[3], int(r[4]))
         for r in conn.execute(SCHEDULE, (tenant_id,)).fetchall()
     ]
+    review_row = conn.execute(REVIEW, (tenant_id, period_start)).fetchone()
+    review = None
+    if review_row is not None:
+        review = AccessReviewSummary(
+            status=review_row[1],
+            completed_at=review_row[2],
+            completed_by=review_row[3],
+            note=review_row[4],
+            items=[
+                ReviewItemRow(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8])
+                for r in conn.execute(REVIEW_ITEMS, (review_row[0],)).fetchall()
+            ],
+        )
     return RemediationReportData(
         organization=org[0],
         classification=org[1],
@@ -173,6 +205,7 @@ def load_remediation_report_data(
         evidence=evidence,
         acceptances=acceptances,
         schedule_attention=schedule,
+        access_review=review,
     )
 
 

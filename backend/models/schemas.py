@@ -35,6 +35,9 @@ class OsFamily(StrEnum):
     JEUS = "jeus"
     WEBTOB = "webtob"
     CISCO = "cisco"
+    MYSQL = "mysql"
+    MARIADB = "mariadb"
+    POSTGRESQL = "postgresql"
 
 
 class AssessmentStatus(StrEnum):

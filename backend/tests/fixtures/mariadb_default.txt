@@ -1,0 +1,167 @@
+[START] OS=MariaDB HOSTNAME=mariadb@db-31 DATE=2026-12-05T10:00:00+0900 SCRIPT=kisa_check_mysql VERSION=1.0.0
+[INFO] PRODUCT_VERSION=MariaDB 10.11.14-MariaDB-0ubuntu0.24.04.1
+[INFO] DATADIR=/var/lib/mysql/
+[INFO] DISTRO=Ubuntu 24.04.5 LTS
+==== D-01 BEGIN ====
+$ mysql.user (계정·인증 방식·비밀번호 비어 있음 여부)
+ACCOUNT=erp_app@% PLUGIN=mysql_native_password SOCKET_AUTH=0 EMPTY_PASSWORD=0 LOCKED=N
+ACCOUNT=mariadb.sys@localhost PLUGIN=mysql_native_password SOCKET_AUTH=0 EMPTY_PASSWORD=1 LOCKED=N
+ACCOUNT=mysql@localhost PLUGIN=mysql_native_password SOCKET_AUTH=1 EMPTY_PASSWORD=0 LOCKED=N
+ACCOUNT=root@localhost PLUGIN=mysql_native_password SOCKET_AUTH=1 EMPTY_PASSWORD=0 LOCKED=N
+==== D-01 END ====
+
+==== D-02 BEGIN ====
+$ mysql.user, SHOW DATABASES LIKE test
+ACCOUNT=erp_app@% PLUGIN=mysql_native_password SOCKET_AUTH=0 EMPTY_PASSWORD=0 LOCKED=N
+ACCOUNT=mariadb.sys@localhost PLUGIN=mysql_native_password SOCKET_AUTH=0 EMPTY_PASSWORD=1 LOCKED=N
+ACCOUNT=mysql@localhost PLUGIN=mysql_native_password SOCKET_AUTH=1 EMPTY_PASSWORD=0 LOCKED=N
+ACCOUNT=root@localhost PLUGIN=mysql_native_password SOCKET_AUTH=1 EMPTY_PASSWORD=0 LOCKED=N
+TEST_DATABASE=test
+==== D-02 END ====
+
+==== D-03 BEGIN ====
+$ SHOW VARIABLES (validate_password·simple_password_check·cracklib·default_password_lifetime)
+VAR=default_password_lifetime VALUE=0
+==== D-03 END ====
+
+==== D-04 BEGIN ====
+$ information_schema.USER_PRIVILEGES SUPER
+GRANTEE=erp_app@% PRIV=SUPER
+GRANTEE=mysql@localhost PRIV=SUPER
+GRANTEE=root@localhost PRIV=SUPER
+==== D-04 END ====
+
+==== D-05 BEGIN ====
+NOT_APPLICABLE=비밀번호 재사용 제한은 Oracle·Altibase·Tibero 대상
+==== D-05 END ====
+
+==== D-06 BEGIN ====
+$ 잠기지 않은 계정(공용 계정 여부는 담당자 확인)
+USER=erp_app@%
+USER=mariadb.sys@localhost
+USER=mysql@localhost
+USER=root@localhost
+==== D-06 END ====
+
+==== D-07 BEGIN ====
+$ ps (mysqld·mariadbd 구동 계정), 설정 파일 [mysqld] user
+PROCESS_USER=mysql PID=27908 NAME=mariadbd
+==== D-07 END ====
+
+==== D-08 BEGIN ====
+$ mysql.user 인증 플러그인
+ACCOUNT=erp_app@% PLUGIN=mysql_native_password SOCKET_AUTH=0 EMPTY_PASSWORD=0 LOCKED=N
+ACCOUNT=mariadb.sys@localhost PLUGIN=mysql_native_password SOCKET_AUTH=0 EMPTY_PASSWORD=1 LOCKED=N
+ACCOUNT=mysql@localhost PLUGIN=mysql_native_password SOCKET_AUTH=1 EMPTY_PASSWORD=0 LOCKED=N
+ACCOUNT=root@localhost PLUGIN=mysql_native_password SOCKET_AUTH=1 EMPTY_PASSWORD=0 LOCKED=N
+==== D-08 END ====
+
+==== D-09 BEGIN ====
+NOT_APPLICABLE=로그인 실패 잠금은 Oracle·Altibase·Tibero 대상
+==== D-09 END ====
+
+==== D-10 BEGIN ====
+$ 모든 호스트(%) 허용 계정, bind_address
+ANY_HOST=erp_app@%
+BIND_ADDRESS=127.0.0.1
+SKIP_NETWORKING=OFF
+==== D-10 END ====
+
+==== D-11 BEGIN ====
+$ 전역·mysql 스키마 데이터 권한(관리 계정 제외)
+GRANTEE=erp_app@% SCOPE=GLOBAL PRIV=UPDATE
+GRANTEE=erp_app@% SCOPE=GLOBAL PRIV=DELETE
+GRANTEE=erp_app@% SCOPE=GLOBAL PRIV=SELECT
+GRANTEE=erp_app@% SCOPE=GLOBAL PRIV=INSERT
+GRANTEE=mysql@localhost SCOPE=GLOBAL PRIV=UPDATE
+GRANTEE=mysql@localhost SCOPE=GLOBAL PRIV=DELETE
+GRANTEE=mysql@localhost SCOPE=GLOBAL PRIV=SELECT
+GRANTEE=mysql@localhost SCOPE=GLOBAL PRIV=INSERT
+GRANTEE=root@localhost SCOPE=GLOBAL PRIV=DELETE
+GRANTEE=root@localhost SCOPE=GLOBAL PRIV=SELECT
+GRANTEE=root@localhost SCOPE=GLOBAL PRIV=INSERT
+GRANTEE=root@localhost SCOPE=GLOBAL PRIV=UPDATE
+==== D-11 END ====
+
+==== D-12 BEGIN ====
+NOT_APPLICABLE=리스너 비밀번호는 Oracle 대상
+==== D-12 END ====
+
+==== D-13 BEGIN ====
+NOT_APPLICABLE=ODBC/OLE-DB 점검은 Windows 대상
+==== D-13 END ====
+
+==== D-14 BEGIN ====
+$ stat my.cnf 등 설정 파일·데이터 디렉터리
+FILE=/etc/mysql/my.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/debian.cnf OWNER=root GROUP=root MODE=600
+FILE=/etc/mysql/conf.d/mysql.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/conf.d/mysqldump.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/50-client.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/50-mysql-clients.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/50-mysqld_safe.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/50-server.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/60-galera.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/provider_bzip2.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/provider_lz4.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/provider_lzma.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/provider_lzo.cnf OWNER=root GROUP=root MODE=644
+FILE=/etc/mysql/mariadb.conf.d/provider_snappy.cnf OWNER=root GROUP=root MODE=644
+FILE=/var/lib/mysql/ OWNER=mysql GROUP=mysql MODE=755
+==== D-14 END ====
+
+==== D-15 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목(MySQL·MariaDB 점검 대상 아님)
+==== D-15 END ====
+
+==== D-16 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목(MySQL·MariaDB 점검 대상 아님)
+==== D-16 END ====
+
+==== D-17 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목(MySQL·MariaDB 점검 대상 아님)
+==== D-17 END ====
+
+==== D-18 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목(MySQL·MariaDB 점검 대상 아님)
+==== D-18 END ====
+
+==== D-19 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목(MySQL·MariaDB 점검 대상 아님)
+==== D-19 END ====
+
+==== D-20 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목(MySQL·MariaDB 점검 대상 아님)
+==== D-20 END ====
+
+==== D-21 BEGIN ====
+$ mysql.user grant_priv = Y
+GRANT_OPTION=erp_app@%
+GRANT_OPTION=mysql@localhost
+GRANT_OPTION=root@localhost
+==== D-21 END ====
+
+==== D-22 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 대상 항목
+==== D-22 END ====
+
+==== D-23 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 대상 항목
+==== D-23 END ====
+
+==== D-24 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 대상 항목
+==== D-24 END ====
+
+==== D-25 BEGIN ====
+$ SELECT VERSION()
+VERSION=MariaDB 10.11.14-MariaDB-0ubuntu0.24.04.1
+PACKAGE=mariadb-server 1:10.11.14-0ubuntu0.24.04.1
+PACKAGE=mariadb-server-core 1:10.11.14-0ubuntu0.24.04.1
+==== D-25 END ====
+
+==== D-26 BEGIN ====
+NOT_APPLICABLE=감사 기록 점검 대상에 MySQL 은 포함되지 않음(가이드 기준)
+==== D-26 END ====
+
+[END]

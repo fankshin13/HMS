@@ -96,6 +96,13 @@ describe("MaskingSession", () => {
         "TOMCAT_USER=admin ROLES=manager-gui PASSWORD_WEAK=1",
         "JEUS_USER=ops_park GROUPS=Administrators PASSWORD_SCHEME={SHA-256}",
         "JEUS_USER=administrator GROUPS=Administrators PASSWORD_SCHEME={base64}",
+        "ACCOUNT=erp_dev@% PLUGIN=mysql_native_password",
+        "ANY_HOST=erp_dev@%",
+        "GRANT_OPTION=erp_dev@%",
+        "ACCOUNT=mariadb.sys@localhost PLUGIN=mysql_native_password",
+        "ROLE=pg_app CAN_LOGIN=1 SUPER=0",
+        "LOGIN_ROLE=pg_app VALID_UNTIL=NONE",
+        "ROLE=postgres CAN_LOGIN=1 SUPER=1",
         "ACL=D:\\WebRoot\\web.config ID=CORP\\web_admin RIGHTS=FullControl TYPE=Allow",
         "ACL=D:\\WebRoot\\web.config ID=NT_AUTHORITY\\SYSTEM RIGHTS=FullControl TYPE=Allow",
         "ACL=D:\\WebRoot\\web.config ID=Everyone RIGHTS=Read TYPE=Allow",
@@ -105,12 +112,14 @@ describe("MaskingSession", () => {
       ].join("\n"),
     );
     expect(processedText).not.toMatch(
-      /APP_USER|dba_kim|report_user|deploy01|web_admin|ops_park/,
+      /APP_USER|dba_kim|report_user|deploy01|web_admin|ops_park|erp_dev|pg_app/,
     );
     expect(processedText).toContain("ID=CORP\\MASKED_USER_");
     expect(processedText).toContain("ID=NT_AUTHORITY\\SYSTEM RIGHTS");
     expect(processedText).toContain("ID=Everyone RIGHTS");
     expect(processedText).toContain("JEUS_USER=administrator GROUPS");
+    expect(processedText).toContain("ACCOUNT=mariadb.sys@localhost");
+    expect(processedText).toContain("ROLE=postgres CAN_LOGIN=1");
     expect(processedText).toContain("SITE=ERP ID=2 POOL");
     // 빈 USER= 다음 줄의 POOL 을 계정명으로 가리지 않는다
     expect(processedText).toContain(

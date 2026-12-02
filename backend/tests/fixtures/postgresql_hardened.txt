@@ -1,0 +1,148 @@
+[START] OS=PostgreSQL HOSTNAME=postgresql@db-42 DATE=2026-12-05T10:00:00+0900 SCRIPT=kisa_check_postgresql VERSION=1.0.0
+[INFO] PRODUCT_VERSION=PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+[INFO] DATA_DIRECTORY=/var/lib/postgresql/16/main
+[INFO] DISTRO=Ubuntu 24.04.5 LTS
+==== D-01 BEGIN ====
+$ pg_authid(비밀번호 저장 방식만), pg_hba.conf 활성 규칙
+ROLE=erp_app CAN_LOGIN=1 SUPER=0 CREATEROLE=0 CREATEDB=0 REPLICATION=0 BYPASSRLS=0 PASSWORD=SCRAM-SHA-256 VALID_UNTIL=2027-03-01
+ROLE=postgres CAN_LOGIN=1 SUPER=1 CREATEROLE=1 CREATEDB=1 REPLICATION=1 BYPASSRLS=1 PASSWORD=NONE VALID_UNTIL=NONE
+ROLE=batch_role CAN_LOGIN=0 SUPER=0 CREATEROLE=0 CREATEDB=0 REPLICATION=0 BYPASSRLS=1 PASSWORD=NONE VALID_UNTIL=NONE
+HBA=local DB=all USER=postgres ADDR=- METHOD=peer
+HBA=local DB=all USER=all ADDR=- METHOD=peer
+HBA=host DB=all USER=all ADDR=127.0.0.1/32 METHOD=scram-sha-256
+HBA=host DB=all USER=all ADDR=::1/128 METHOD=scram-sha-256
+HBA=local DB=replication USER=all ADDR=- METHOD=peer
+HBA=host DB=replication USER=all ADDR=127.0.0.1/32 METHOD=scram-sha-256
+HBA=host DB=replication USER=all ADDR=::1/128 METHOD=scram-sha-256
+==== D-01 END ====
+
+==== D-02 BEGIN ====
+$ 로그인 가능한 역할
+LOGIN_ROLE=erp_app VALID_UNTIL=NONE
+LOGIN_ROLE=postgres VALID_UNTIL=NONE
+==== D-02 END ====
+
+==== D-03 BEGIN ====
+$ shared_preload_libraries(passwordcheck·credcheck), 역할 유효 기간
+PRELOAD=passwordcheck,pgaudit
+ROLE=erp_app CAN_LOGIN=1 SUPER=0 CREATEROLE=0 CREATEDB=0 REPLICATION=0 BYPASSRLS=0 PASSWORD=SCRAM-SHA-256 VALID_UNTIL=2027-03-01
+ROLE=postgres CAN_LOGIN=1 SUPER=1 CREATEROLE=1 CREATEDB=1 REPLICATION=1 BYPASSRLS=1 PASSWORD=NONE VALID_UNTIL=NONE
+==== D-03 END ====
+
+==== D-04 BEGIN ====
+$ 관리 권한(SUPERUSER·CREATEROLE·REPLICATION·BYPASSRLS) 보유 역할
+ROLE=erp_app CAN_LOGIN=1 SUPER=0 CREATEROLE=0 CREATEDB=0 REPLICATION=0 BYPASSRLS=0 PASSWORD=SCRAM-SHA-256 VALID_UNTIL=2027-03-01
+ROLE=postgres CAN_LOGIN=1 SUPER=1 CREATEROLE=1 CREATEDB=1 REPLICATION=1 BYPASSRLS=1 PASSWORD=NONE VALID_UNTIL=NONE
+ROLE=batch_role CAN_LOGIN=0 SUPER=0 CREATEROLE=0 CREATEDB=0 REPLICATION=0 BYPASSRLS=1 PASSWORD=NONE VALID_UNTIL=NONE
+==== D-04 END ====
+
+==== D-05 BEGIN ====
+NOT_APPLICABLE=비밀번호 재사용 제한은 Oracle·Altibase·Tibero 대상
+==== D-05 END ====
+
+==== D-06 BEGIN ====
+$ 로그인 가능한 역할(공용 계정 여부는 담당자 확인)
+USER=erp_app
+USER=postgres
+==== D-06 END ====
+
+==== D-07 BEGIN ====
+NOT_APPLICABLE=root 권한 구동 점검 대상에 PostgreSQL 은 포함되지 않음(root 로는 기동 불가)
+==== D-07 END ====
+
+==== D-08 BEGIN ====
+$ password_encryption, 역할별 저장 방식
+PASSWORD_ENCRYPTION=scram-sha-256
+ROLE=erp_app CAN_LOGIN=1 SUPER=0 CREATEROLE=0 CREATEDB=0 REPLICATION=0 BYPASSRLS=0 PASSWORD=SCRAM-SHA-256 VALID_UNTIL=2027-03-01
+==== D-08 END ====
+
+==== D-09 BEGIN ====
+NOT_APPLICABLE=로그인 실패 잠금은 Oracle·Altibase·Tibero 대상
+==== D-09 END ====
+
+==== D-10 BEGIN ====
+$ listen_addresses, pg_hba.conf host 규칙
+LISTEN_ADDRESSES=localhost
+HBA=host DB=all USER=all ADDR=127.0.0.1/32 METHOD=scram-sha-256
+HBA=host DB=all USER=all ADDR=::1/128 METHOD=scram-sha-256
+HBA=host DB=replication USER=all ADDR=127.0.0.1/32 METHOD=scram-sha-256
+HBA=host DB=replication USER=all ADDR=::1/128 METHOD=scram-sha-256
+==== D-10 END ====
+
+==== D-11 BEGIN ====
+$ pg_catalog·information_schema 객체에 대한 직접 권한(PUBLIC·기본 역할 제외)
+==== D-11 END ====
+
+==== D-12 BEGIN ====
+NOT_APPLICABLE=Oracle·Windows 대상 항목
+==== D-12 END ====
+
+==== D-13 BEGIN ====
+NOT_APPLICABLE=Oracle·Windows 대상 항목
+==== D-13 END ====
+
+==== D-14 BEGIN ====
+$ stat postgresql.conf·pg_hba.conf·pg_ident.conf·데이터 디렉터리·.psql_history·로그
+FILE=/etc/postgresql/16/main/postgresql.conf OWNER=postgres GROUP=postgres MODE=640
+FILE=/etc/postgresql/16/main/pg_hba.conf OWNER=postgres GROUP=postgres MODE=640
+FILE=/etc/postgresql/16/main/pg_ident.conf OWNER=postgres GROUP=postgres MODE=640
+FILE=/var/lib/postgresql/16/main OWNER=postgres GROUP=postgres MODE=700
+==== D-14 END ====
+
+==== D-15 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목
+==== D-15 END ====
+
+==== D-16 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목
+==== D-16 END ====
+
+==== D-17 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목
+==== D-17 END ====
+
+==== D-18 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목
+==== D-18 END ====
+
+==== D-19 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 등 대상 항목
+==== D-19 END ====
+
+==== D-20 BEGIN ====
+$ 수퍼유저가 아닌 역할이 소유한 객체(시스템 스키마 제외)
+==== D-20 END ====
+
+==== D-21 BEGIN ====
+NOT_APPLICABLE=GRANT OPTION 점검 대상에 PostgreSQL 은 포함되지 않음(가이드 기준)
+==== D-21 END ====
+
+==== D-22 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 대상 항목
+==== D-22 END ====
+
+==== D-23 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 대상 항목
+==== D-23 END ====
+
+==== D-24 BEGIN ====
+NOT_APPLICABLE=Oracle·MSSQL 대상 항목
+==== D-24 END ====
+
+==== D-25 BEGIN ====
+$ SHOW server_version
+VERSION=PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+PACKAGE=postgresql-16 16.15-0ubuntu0.24.04.1
+PACKAGE=postgresql-16-plpgsql-check 2.7.2-1
+==== D-25 END ====
+
+==== D-26 BEGIN ====
+$ logging_collector·log_connections·log_disconnections·log_statement·pgaudit
+SETTING=log_connections VALUE=on
+SETTING=log_disconnections VALUE=off
+SETTING=log_statement VALUE=none
+SETTING=logging_collector VALUE=on
+SETTING=shared_preload_libraries VALUE=
+==== D-26 END ====
+
+[END]

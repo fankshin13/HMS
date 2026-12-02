@@ -41,6 +41,9 @@ const schema = z.object({
         "jeus",
         "webtob",
         "cisco",
+        "mysql",
+        "mariadb",
+        "postgresql",
       ])
       .optional()
       .catch(undefined),

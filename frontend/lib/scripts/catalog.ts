@@ -133,6 +133,33 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "mysql",
+    title: "MySQL·MariaDB 점검 스크립트",
+    supported:
+      "MySQL 8.4 이상·MariaDB 10.11 이상 (Linux), root 소켓 인증 또는 실행 시 비밀번호 1회 입력",
+    fileName: "kisa_check_mysql.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "DB 서버에서 root 권한으로 실행(조회만)",
+        command: `sudo bash ${file}   # 또는: sudo bash ${file} /run/mysqld/mysqld2.sock db2`,
+      },
+    ],
+  },
+  {
+    os: "postgresql",
+    title: "PostgreSQL 점검 스크립트",
+    supported: "PostgreSQL 14 이상 (Linux), postgres OS 계정 peer 인증",
+    fileName: "kisa_check_postgresql.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "DB 서버에서 root 권한으로 실행(조회만)",
+        command: `sudo bash ${file}   # 또는: sudo bash ${file} 5433 pg2`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

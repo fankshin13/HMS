@@ -16,7 +16,19 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 OsType = Literal[
-    "linux", "windows", "oracle", "mssql", "apache", "tomcat", "iis", "jeus", "webtob", "cisco"
+    "linux",
+    "windows",
+    "oracle",
+    "mssql",
+    "apache",
+    "tomcat",
+    "iis",
+    "jeus",
+    "webtob",
+    "cisco",
+    "mysql",
+    "mariadb",
+    "postgresql",
 ]
 OS_TYPES: dict[str, OsType] = {
     "Linux": "linux",
@@ -29,10 +41,13 @@ OS_TYPES: dict[str, OsType] = {
     "JEUS": "jeus",
     "WebtoB": "webtob",
     "Cisco": "cisco",
+    "MySQL": "mysql",
+    "MariaDB": "mariadb",
+    "PostgreSQL": "postgresql",
 }
 
 START = re.compile(
-    r"^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache|Tomcat|IIS|JEUS|WebtoB|Cisco) "
+    rf"^\[START\] OS=({'|'.join(map(re.escape, OS_TYPES))}) "
     r"HOSTNAME=([A-Za-z0-9][A-Za-z0-9._-]{0,254}(?:@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?)(?:\s|$)"
 )
 VERSION = re.compile(r"\sVERSION=(\d+(?:\.\d+){0,3})(?:\s|$)")

@@ -21,7 +21,7 @@ export const USERNAME_MASK_REGEX =
 
 // DBMS 점검 결과의 계정 식별자: 권한 보유자·로그인·sysadmin 구성원·DB 구동 OS 계정 등
 export const DB_ACCOUNT_REGEX =
-  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER|IIS_MANAGER_USER|JEUS_USER)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
+  /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER|IIS_MANAGER_USER|JEUS_USER|GRANT_OPTION|ANY_HOST|LOGIN_ROLE|ROLE)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
 
 // Windows 파일 권한(ACL) 줄의 계정 이름 (ACL=<경로> ID=도메인\이름)
 export const ACL_ACCOUNT_REGEX =
@@ -164,6 +164,14 @@ const SYSTEM_ACCOUNTS = new Set(
     "iusr",
     "local_service",
     "network_service",
+    // MySQL·MariaDB·PostgreSQL 시스템 계정(판정 제외 기준)
+    "mariadb.sys",
+    "mysql.sys",
+    "mysql.session",
+    "mysql.infoschema",
+    "debian-sys-maint",
+    "mysql",
+    "postgres",
     // 네트워크 장비 기본 계정명(N-01 판정 기준)
     "cisco",
     // Tomcat 기본·예제 관리자 계정명(WEB-01 판정 기준)

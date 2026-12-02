@@ -94,6 +94,17 @@ sudo bash kisa_check_webtob.sh    # 또는: sudo bash kisa_check_webtob.sh /home
 - **실제 제품 설정 견본 없이 가이드 예시 구조로 만들었으므로 1대로 먼저 확인**하고, 누락·오판 항목을 알려 준다.
 - 패치(WEB-25)는 공개된 최신 Fix 목록이 없어 버전만 남기고 수동 확인(TmaxSoft 기술지원 확인), 업로드 경로(WEB-24)도 수동 확인.
 
+### MySQL·MariaDB·PostgreSQL (스크립트 1.0.0 이상, DBA 가 DB 서버에서 root 로 실행)
+```
+sha256sum kisa_check_mysql.sh kisa_check_postgresql.sh
+sudo bash kisa_check_mysql.sh         # MySQL·MariaDB 공용. 소켓 인증이 안 되면 관리자 비밀번호를 1회 입력
+sudo bash kisa_check_postgresql.sh    # postgres OS 계정 peer 인증
+```
+- 계정·권한·변수 조회(SELECT·SHOW)만 하고, 설정 파일 권한·구동 계정을 함께 수집한다. 비밀번호 해시는 수집하지 않는다.
+- MySQL 계열 비밀번호 입력 시 임시 접속 설정 파일(권한 600)을 만들고 종료 시 지운다.
+- 인스턴스가 여러 개면 소켓(MySQL)·포트(PostgreSQL)와 이름을 지정한다. 자산 이름은 `mysql@호스트`·`mariadb@호스트`·`postgresql@호스트`.
+- 공용 계정(D-06)·PostgreSQL 객체 소유자(D-20)는 '취약(수동 확인)'으로 나온다. 지원 종료 계열(MySQL 8.0·MariaDB 10.6·PostgreSQL 13 이하)은 D-25 취약.
+
 ### 네트워크 장비 — Cisco IOS (네트워크 담당자, 스크립트 없음)
 - 관리 PC 의 SSH 터미널에서 장비마다 아래 결과를 텍스트 파일(예: `BR-RTR-01.txt`)로 저장한다(터미널 로그 저장 기능 사용).
 ```

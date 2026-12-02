@@ -1,6 +1,8 @@
 /** 점검 스크립트 버전 비교(1.2.0 < 1.2.1 < 1.10.0). 화면·서버 공용 순수 함수. */
 
-export type LatestVersions = Partial<Record<"linux" | "windows", string>>;
+import type { OsType } from "../os";
+
+export type LatestVersions = Partial<Record<OsType, string>>;
 
 export function compareVersions(a: string, b: string): number {
   const pa = a.split(".").map(Number);
@@ -17,7 +19,7 @@ export type VersionState = "current" | "outdated" | "unknown";
 /** 최신 공식 버전과 비교. 버전이 없거나(예전 형식) 최신보다 낮으면 다시 실행을 권한다. */
 export function versionState(
   version: string | null | undefined,
-  os: "linux" | "windows" | null | undefined,
+  os: OsType | null | undefined,
   latest: LatestVersions,
 ): VersionState {
   if (!version) return "unknown";
@@ -28,7 +30,7 @@ export function versionState(
 
 export function versionLabel(
   version: string | null | undefined,
-  os: "linux" | "windows" | null | undefined,
+  os: OsType | null | undefined,
   latest: LatestVersions,
 ): string {
   const state = versionState(version, os, latest);

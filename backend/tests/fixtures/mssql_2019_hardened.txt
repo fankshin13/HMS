@@ -1,0 +1,101 @@
+[START] OS=MSSQL HOSTNAME=ERP@DBWIN-02 DATE=2026-12-02T10:00:00 SCRIPT=kisa_check_mssql.sql VERSION=1.0.0
+[INFO] DB_VERSION=15.0.4405.4
+[INFO] EDITION=Standard_Edition_(64-bit)
+==== D-01 BEGIN ====
+$ sys.sql_logins (sa 계정 상태·비밀번호 정책)
+SA_LOGIN=sa DISABLED=1 POLICY=1 BLANK_PASSWORD=0 NAME_IS_SA=1
+==== D-01 END ====
+==== D-02 BEGIN ====
+$ sys.server_principals (사용 중인 로그인)
+LOGIN=app_user TYPE=S DISABLED=0 CREATED=2024-03-02
+LOGIN=CORP\dba_kim TYPE=U DISABLED=0 CREATED=2023-01-10
+LOGIN=sa TYPE=S DISABLED=1 CREATED=2020-05-01
+==== D-02 END ====
+==== D-03 BEGIN ====
+$ sys.sql_logins (비밀번호 정책·만료 적용)
+LOGIN=app_user POLICY=1 EXPIRATION=1
+==== D-03 END ====
+==== D-04 BEGIN ====
+$ sysadmin 역할 구성원
+SYSADMIN=NT_SERVICE\MSSQLSERVER DISABLED=0
+SYSADMIN=sa DISABLED=1
+==== D-04 END ====
+==== D-05 BEGIN ====
+NOT_APPLICABLE=비밀번호 재사용 제한은 Oracle 등 대상(MSSQL 은 Windows 비밀번호 정책을 따름)
+==== D-05 END ====
+==== D-06 BEGIN ====
+$ 사용 중인 SQL·Windows 로그인(공용 계정 여부는 담당자 확인)
+USER=app_user
+USER=CORP\dba_kim
+==== D-06 END ====
+==== D-07 BEGIN ====
+NOT_APPLICABLE=root 권한 구동 점검은 Unix 계열 DBMS 대상
+==== D-07 END ====
+==== D-08 BEGIN ====
+$ 제품 버전(2012 이상은 SHA-512 해시)
+DB_VERSION=15.0.4405.4
+==== D-08 END ====
+==== D-09 BEGIN ====
+NOT_APPLICABLE=로그인 실패 잠금은 Oracle 등 대상(MSSQL 은 Windows 계정 잠금 정책을 따름)
+==== D-09 END ====
+==== D-10 BEGIN ====
+$ 최근 접속 클라이언트 IP(허용 IP 제한은 Windows 방화벽에서 확인)
+CLIENT_IP=10.10.1.25
+==== D-10 END ====
+==== D-11 BEGIN ====
+$ 서버 수준 민감 권한·master 시스템 객체 권한(sysadmin·기본 계정 제외)
+==== D-11 END ====
+==== D-12 BEGIN ====
+NOT_APPLICABLE=리스너 비밀번호는 Oracle 대상
+==== D-12 END ====
+==== D-13 BEGIN ====
+MANUAL=ODBC/OLE-DB 데이터 소스는 Windows [ODBC 데이터 원본 관리자]에서 확인
+==== D-13 END ====
+==== D-14 BEGIN ====
+NOT_APPLICABLE=주요 파일 권한 점검은 Oracle·PostgreSQL 등 대상
+==== D-14 END ====
+==== D-15 BEGIN ====
+NOT_APPLICABLE=리스너 로그·trace 파일 점검은 Oracle 대상
+==== D-15 END ====
+==== D-16 BEGIN ====
+$ 인증 모드·sa 상태
+INTEGRATED_ONLY=1
+SA_DISABLED=1 SA_POLICY=1
+==== D-16 END ====
+==== D-17 BEGIN ====
+NOT_APPLICABLE=Audit Table 접근 제한은 Oracle 등 대상
+==== D-17 END ====
+==== D-18 BEGIN ====
+NOT_APPLICABLE=Role 의 Public 설정 점검은 Oracle 등 대상
+==== D-18 END ====
+==== D-19 BEGIN ====
+NOT_APPLICABLE=OS_ROLES 등 파라미터는 Oracle 대상
+==== D-19 END ====
+==== D-20 BEGIN ====
+NOT_APPLICABLE=Object Owner 제한은 Oracle 등 대상
+==== D-20 END ====
+==== D-21 BEGIN ====
+NOT_APPLICABLE=GRANT OPTION 점검은 Oracle 등 대상
+==== D-21 END ====
+==== D-22 BEGIN ====
+NOT_APPLICABLE=RESOURCE_LIMIT 은 Oracle 대상
+==== D-22 END ====
+==== D-23 BEGIN ====
+$ xp_cmdshell 설정·public 실행 권한·sysadmin 구성원
+XP_CMDSHELL=0
+SYSADMIN=NT_SERVICE\MSSQLSERVER
+==== D-23 END ====
+==== D-24 BEGIN ====
+$ 레지스트리 확장 저장 프로시저 권한(guest·public)
+==== D-24 END ====
+==== D-25 BEGIN ====
+$ 버전·누적 업데이트(CU)·빌드 날짜
+DB_VERSION=15.0.4405.4 LEVEL=RTM UPDATE=CU29 KB=KB5046365
+BUILD_DATE=2026-09-12
+==== D-25 END ====
+==== D-26 BEGIN ====
+$ 로그인 감사 수준·서버 감사(Audit)
+LOGIN_AUDIT=all
+SERVER_AUDIT=HMS_Login_Audit ENABLED=1
+==== D-26 END ====
+[END]

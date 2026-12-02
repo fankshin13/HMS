@@ -15,10 +15,17 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-OsType = Literal["linux", "windows"]
+OsType = Literal["linux", "windows", "oracle", "mssql"]
+OS_TYPES: dict[str, OsType] = {
+    "Linux": "linux",
+    "Windows": "windows",
+    "Oracle": "oracle",
+    "MSSQL": "mssql",
+}
 
 START = re.compile(
-    r"^\[START\] OS=(Linux|Windows) HOSTNAME=([A-Za-z0-9][A-Za-z0-9._-]{0,254})(?:\s|$)"
+    r"^\[START\] OS=(Linux|Windows|Oracle|MSSQL) "
+    r"HOSTNAME=([A-Za-z0-9][A-Za-z0-9._-]{0,254}(?:@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?)(?:\s|$)"
 )
 VERSION = re.compile(r"\sVERSION=(\d+(?:\.\d+){0,3})(?:\s|$)")
 INFO = re.compile(r"^\[INFO\] ([A-Z_]+)=(.*)$")
@@ -82,7 +89,8 @@ def _error(number: int, reason: str, line: str) -> ErrorLine:
 
 
 def parse_log(text: str) -> ParsedLog:
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    # Windows 도구(sqlcmd -f 65001 등)가 붙이는 UTF-8 BOM 은 [START] 인식 전에 제거한다
+    lines = text.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n").split("\n")
     parsed = ParsedLog(
         os_type=None, hostname=None, info={}, sections={}, error_lines=[], has_end=False
     )
@@ -131,8 +139,11 @@ def parse_log(text: str) -> ParsedLog:
                     _error(number, "시작 표시([START])가 중복되었습니다", line)
                 )
             else:
-                parsed.os_type = "windows" if start.group(1) == "Windows" else "linux"
+                parsed.os_type = OS_TYPES[start.group(1)]
                 parsed.hostname = start.group(2)
+                collected = re.search(r"\sDATE=(\d{4}-\d{2}-\d{2})", line)
+                if collected:
+                    parsed.info.setdefault("DATE", []).append(collected.group(1))
                 version = VERSION.search(line)
                 if version:
                     parsed.script_version = tuple(int(p) for p in version.group(1).split("."))

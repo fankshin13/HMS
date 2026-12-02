@@ -13,7 +13,7 @@ import { listScriptPackages } from "@/lib/scripts/catalog";
 export const metadata: Metadata = { title: "스크립트 센터" };
 
 const DESCRIPTION =
-  "OS별 표준 점검 스크립트를 내려받아 대상 서버에서 실행하고, 결과 파일을 신규 진단 화면에 업로드합니다.";
+  "OS·DBMS별 표준 점검 스크립트를 내려받아 대상 서버에서 실행하고, 결과 파일을 신규 진단 화면에 업로드합니다.";
 
 function CommandLine({ label, command }: { label: string; command: string }) {
   return (

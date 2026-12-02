@@ -27,6 +27,8 @@ class UserStatus(StrEnum):
 class OsFamily(StrEnum):
     LINUX = "linux"
     WINDOWS = "windows"
+    ORACLE = "oracle"
+    MSSQL = "mssql"
 
 
 class AssessmentStatus(StrEnum):
@@ -57,6 +59,8 @@ class ComplianceCategory(StrEnum):
     PATCH_MANAGEMENT = "patch_management"
     LOG_MANAGEMENT = "log_management"
     SECURITY_MANAGEMENT = "security_management"
+    ACCESS_MANAGEMENT = "access_management"
+    OPTION_MANAGEMENT = "option_management"
 
 
 class ItemStatus(StrEnum):

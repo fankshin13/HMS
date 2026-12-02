@@ -19,6 +19,7 @@ import {
 } from "@/lib/assets/filters";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
+import { osLabel } from "@/lib/os";
 import {
   SCHEDULE_STATUS_TONES,
   SOURCE_LABELS,
@@ -28,15 +29,6 @@ import {
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "자산 목록" };
-
-/** 운영체제 표기. 버전 문자열에 이미 제품명이 있으면 반복하지 않는다. */
-function osLabel(osType: string, version: string | null): string {
-  const family = osType === "windows" ? "Windows" : "Linux";
-  if (!version) return family;
-  return version.toLowerCase().includes(family.toLowerCase())
-    ? version
-    : `${family} ${version}`;
-}
 
 export default async function AssetsPage({
   searchParams,

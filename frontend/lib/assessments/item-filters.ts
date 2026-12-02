@@ -9,6 +9,8 @@ export const CATEGORY_VALUES = [
   "patch_management",
   "log_management",
   "security_management",
+  "access_management",
+  "option_management",
 ] as const;
 
 export const itemFiltersSchema = z.object({

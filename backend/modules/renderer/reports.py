@@ -52,6 +52,8 @@ RISK_TONES: dict[RiskCategory, Tone] = {
     "caution": "muted",
 }
 
+OS_LABELS = {"linux": "Linux", "windows": "Windows", "oracle": "Oracle", "mssql": "MSSQL"}
+
 
 CHANGE_LABELS: dict[Change, str] = {
     "regressed": "악화",
@@ -315,11 +317,14 @@ def detailed(data: ReportData) -> Document:
         *_overview(data),
         Heading("2. 진단 대상 자산"),
         Table(
-            ["호스트", "운영체제", "중요도(C·I·A)", "점검", "취약", "격리 오류"],
+            ["호스트", "운영체제·DBMS", "중요도(C·I·A)", "점검", "취약", "격리 오류"],
             [
                 [
                     Cell(a.hostname, bold=True),
-                    Cell(f"{a.os_type}{' ' + a.os_version if a.os_version else ''}"),
+                    Cell(
+                        f"{OS_LABELS.get(a.os_type, a.os_type)}"
+                        f"{' ' + a.os_version if a.os_version else ''}"
+                    ),
                     Cell(f"{a.confidentiality}·{a.integrity}·{a.availability} (={a.importance})"),
                     Cell(str(len(a.items))),
                     Cell(

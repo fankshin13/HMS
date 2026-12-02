@@ -1,3 +1,4 @@
+import { OS_LABELS } from "@/lib/os";
 import {
   ClipboardCheck,
   FileText,
@@ -274,7 +275,7 @@ export default async function AssessmentPage({
             {staleLogs.slice(0, 10).map((log) => (
               <li key={log.id}>
                 {log.assets?.hostname ?? log.file_name}:{" "}
-                {log.assets?.os_type === "windows" ? "Windows" : "Linux"}{" "}
+                {log.assets?.os_type ? OS_LABELS[log.assets.os_type] : ""}{" "}
                 {versionLabel(
                   log.script_version,
                   log.assets?.os_type,

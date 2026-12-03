@@ -1,0 +1,124 @@
+[START] OS=NCP HOSTNAME=ncp-2710 DATE=2026-12-03T14:48:15+0000 SCRIPT=kisa_check_ncp VERSION=1.0.0
+[INFO] DISTRO=NCP account 2710 VPC region KR
+
+==== CA-01 BEGIN ====
+$ GET /api/v1/sub-accounts + 장기 미사용 비활성화 설정 (미사용 기준 90일)
+IDLE_LIMIT=90
+IDLE_DISABLE=false DAYS=90
+USER=admin.kim ACTIVE=true CONSOLE=true API=true IDLE_DAYS=2 LOGIN=recorded
+USER=ops.lee ACTIVE=true CONSOLE=false API=true IDLE_DAYS=10 LOGIN=recorded
+USER=old.park ACTIVE=true CONSOLE=true API=true IDLE_DAYS=200 LOGIN=recorded
+USER=dev.choi ACTIVE=true CONSOLE=true API=true IDLE_DAYS=400 LOGIN=never
+USER=adm3 ACTIVE=true CONSOLE=false API=true IDLE_DAYS=3 LOGIN=recorded
+USER=adm4 ACTIVE=true CONSOLE=false API=true IDLE_DAYS=4 LOGIN=recorded
+==== CA-01 END ====
+
+==== CA-02 BEGIN ====
+$ GET 서브 계정·그룹 정책 (관리자 정책: NCP_ADMINISTRATOR)
+SUB_ACCOUNTS=6
+PERM=NCP_ADMINISTRATOR USER=adm3 VIA=direct API_SOURCE=any
+PERM=NCP_ADMINISTRATOR USER=adm4 VIA=direct API_SOURCE=any
+PERM=NCP_ADMINISTRATOR USER=admin.kim VIA=direct API_SOURCE=any
+PERM=NCP_ADMINISTRATOR USER=old.park VIA=direct API_SOURCE=any
+==== CA-02 END ====
+
+==== CA-03 BEGIN ====
+$ GET /api/v1/sub-accounts/{id}/mfa (콘솔 접근 가능 서브 계정)
+USER=admin.kim MFA_MANDATORY=true MFA_TYPES=OTP
+USER=old.park MFA_MANDATORY=false MFA_TYPES=OTP
+USER=dev.choi MFA_MANDATORY=unknown
+ERROR=mfa.2 CODE=SAM0403
+==== CA-03 END ====
+
+==== CA-04 BEGIN ====
+$ GET /api/v1/tenant-settings/sub-account-password-policy
+PASSWORD_POLICY=set EXPIRATION=false DAYS=0
+==== CA-04 END ====
+
+==== CA-05 BEGIN ====
+$ GET 서브 계정·그룹 정책 (서버 관리 정책, 조회 전용·관리자 정책 제외)
+PERM=NCP_VPC_SERVER_MANAGER GROUP=InfraOps
+PERM=NCP_VPC_SERVER_MANAGER USER=dev.choi
+==== CA-05 END ====
+
+==== CA-06 BEGIN ====
+$ GET 서브 계정·그룹 정책 (네트워크 관리 정책, 조회 전용·관리자 정책 제외)
+PERM=NCP_VPC_MANAGER GROUP=InfraOps
+PERM=NCP_VPC_MANAGER USER=dev.choi
+==== CA-06 END ====
+
+==== CA-07 BEGIN ====
+$ GET vpc getVpcList·getSubnetList + vserver getServerInstanceList (서버가 있는 VPC)
+VPC=vpc-prod SERVERS=2 PRIVATE_SUBNETS=0 PUBLIC_SUBNETS=1
+==== CA-07 END ====
+
+==== CA-08 BEGIN ====
+$ GET vserver getServerInstanceList + vmysql getCloudMysqlInstanceList
+SERVER=web01 PUBLIC_IP=yes
+SERVER=app01 PUBLIC_IP=no
+DB_SERVER=shop-db-001 PUBLIC=yes
+==== CA-08 END ====
+
+==== CA-09 BEGIN ====
+$ GET vserver getAccessControlGroupRuleList (인바운드, 출발지 0.0.0.0/0)
+ACG=acg-web PROTO=TCP PORTS=443
+ACG=acg-web PROTO=TCP PORTS=22
+ACG=acg-web PROTO=TCP PORTS=3000-4000
+ACG=acg-web PROTO=ICMP PORTS=*
+==== CA-09 END ====
+
+==== CA-10 BEGIN ====
+$ Object Storage ListBuckets + GetBucketAcl (kr-standard)
+BUCKET=kc-assets PUBLIC=yes
+BUCKET=kc-logs PUBLIC=no
+==== CA-10 END ====
+
+==== CA-11 BEGIN ====
+$ GET vmysql getCloudMysqlInstanceList (isStorageEncryption)
+DB=shop-db ENGINE=mysql ENCRYPTED=false
+==== CA-11 END ====
+
+==== CA-12 BEGIN ====
+$ GET vloadbalancer getLoadBalancerListenerList
+LB=lb-web NET=PUBLIC PROTO=HTTPS PORT=443 TLS_MIN=TLSV10
+LB=lb-web NET=PUBLIC PROTO=HTTP PORT=80 TLS_MIN=-
+==== CA-12 END ====
+
+==== CA-13 BEGIN ====
+$ GET Cloud Activity Tracer /api/v2/activities (최근 30일)
+ERROR=tracer CODE=CAT403
+==== CA-13 END ====
+
+==== CA-14 BEGIN ====
+$ GET vserver getNetworkInterfaceList + getFlowLogConfigurationList (서버가 있는 VPC)
+VPC=vpc-prod SERVERS=2 NICS=2 FLOW_LOG_NICS=0
+==== CA-14 END ====
+
+==== CA-15 BEGIN ====
+$ (API 로 조회하지 않음) Cloud DB 감사 로그(audit)·DB 서버 로그 설정은 콘솔에서 확인
+DB_COUNT=1
+==== CA-15 END ====
+
+==== CA-16 BEGIN ====
+$ (API 로 조회하지 않음) Object Storage 접근 로그 설정은 콘솔에서 확인
+BUCKET_COUNT=2
+==== CA-16 END ====
+
+==== CA-17 BEGIN ====
+$ (API 로 조회하지 않음) Cloud Activity Tracer·Cloud Log Analytics 보관 기간·Object Storage 보관 설정은 콘솔에서 확인
+ACTIVITY_TRACER=unknown
+==== CA-17 END ====
+
+==== CA-18 BEGIN ====
+$ GET vserver getBlockStorageSnapshotInstanceList + vmysql getCloudMysqlInstanceList
+SERVER=web01 SNAPSHOTS=1
+SERVER=app01 SNAPSHOTS=0
+DB=shop-db BACKUP=false RETENTION=-
+==== CA-18 END ====
+
+==== CA-19 BEGIN ====
+$ (API 로 조회하지 않음) Security Monitoring·Cloud Insight 이벤트 알림 설정은 콘솔에서 확인
+SERVER_COUNT=2
+==== CA-19 END ====
+
+[END]

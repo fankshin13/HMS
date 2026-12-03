@@ -45,6 +45,7 @@ class OsFamily(StrEnum):
     SOLARIS = "solaris"
     AWS = "aws"
     AZURE = "azure"
+    NCP = "ncp"
 
 
 class AssessmentStatus(StrEnum):

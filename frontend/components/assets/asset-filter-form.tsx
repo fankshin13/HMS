@@ -64,6 +64,7 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
           <option value="postgresql">PostgreSQL</option>
           <option value="aws">AWS</option>
           <option value="azure">Azure</option>
+          <option value="ncp">NCP</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">

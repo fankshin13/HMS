@@ -51,6 +51,7 @@ const schema = z.object({
         "solaris",
         "aws",
         "azure",
+        "ncp",
       ])
       .optional()
       .catch(undefined),

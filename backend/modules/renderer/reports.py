@@ -76,6 +76,7 @@ OS_LABELS = {
     "solaris": "Solaris",
     "aws": "AWS",
     "azure": "Azure",
+    "ncp": "NCP",
     "mysql": "MySQL",
     "mariadb": "MariaDB",
     "postgresql": "PostgreSQL",

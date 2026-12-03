@@ -183,7 +183,7 @@ export default async function ScriptsPage() {
 
           <section aria-labelledby="aws-title" className="flex flex-col gap-2">
             <h2 id="aws-title" className="text-h3">
-              클라우드(AWS·Azure)
+              클라우드(AWS·Azure·NCP)
             </h2>
             <p className="text-body text-muted-foreground">
               서버에 설치하지 않습니다. 점검할 AWS 계정의 CloudShell 에 위
@@ -212,6 +212,13 @@ export default async function ScriptsPage() {
                 <code className="font-mono">Security Reader</code> 역할이
                 필요하고, Entra ID 로그인 기록·조건부 액세스는 전역 읽기
                 권한자일 때 더 정확하게 판정됩니다.
+              </li>
+              <li>
+                NCP 는 Python 3.8 이상이 있는 PC·서버에서 &quot;NCP 클라우드
+                점검 스크립트&quot;를 실행하고, 조회 전용 서브 계정의 인증키를
+                입력합니다. 키는 화면에만 입력하고 파일·로그에 남지 않습니다. DB
+                감사 로그·로그 보관 기간·보안 모니터링은 API 로 확인할 수 없어
+                수동 확인으로 표시됩니다.
               </li>
             </ul>
           </section>

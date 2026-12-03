@@ -208,6 +208,24 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "ncp",
+    title: "NCP 클라우드 점검 스크립트",
+    supported:
+      "네이버 클라우드 플랫폼 계정 1개의 VPC 환경(리전 1개), Python 3.8 이상이 있는 PC·서버에서 조회 전용 서브 계정의 인증키로 실행(조회만)",
+    fileName: "kisa_check_ncp.py",
+    steps: (file: string) => [
+      {
+        label: "체크섬 확인 (Windows: certutil -hashfile 파일명 SHA256)",
+        command: `sha256sum ${file}`,
+      },
+      {
+        label:
+          "실행 후 Access Key·Secret Key 입력(화면에 보이지 않고 저장되지 않음)",
+        command: `python3 ${file}   # 또는: python3 ${file} KR <자산 이름>`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

@@ -36,6 +36,7 @@ OsType = Literal[
     "solaris",
     "aws",
     "azure",
+    "ncp",
 ]
 OS_TYPES: dict[str, OsType] = {
     "Linux": "linux",
@@ -44,6 +45,7 @@ OS_TYPES: dict[str, OsType] = {
     "Solaris": "solaris",
     "AWS": "aws",
     "Azure": "azure",
+    "NCP": "ncp",
     "Windows": "windows",
     "Oracle": "oracle",
     "MSSQL": "mssql",

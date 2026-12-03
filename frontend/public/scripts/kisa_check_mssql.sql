@@ -13,7 +13,7 @@
 -- 반드시 sqlcmd 로 실행해 결과 파일을 업로드합니다(DBeaver·SSMS 결과 창 복사는 형식이 달라 판정할 수 없음).
 -- 서버·DB 데이터 정렬(Korean_Wansung 등)이 달라도 동작하도록 문자열 열에 COLLATE DATABASE_DEFAULT 를 붙였고,
 -- 구간마다 GO 로 배치를 나눠 한 구간 오류가 다른 구간 수집을 막지 않습니다.
--- SCRIPT_VERSION=1.0.2
+-- SCRIPT_VERSION=1.0.3
 -- =============================================================================
 SET NOCOUNT ON;
 GO
@@ -21,7 +21,7 @@ GO
 SELECT '[START] OS=MSSQL HOSTNAME='
   + CAST(ISNULL(SERVERPROPERTY('InstanceName'), 'MSSQLSERVER') AS nvarchar(128)) + '@'
   + CAST(SERVERPROPERTY('MachineName') AS nvarchar(128))
-  + ' DATE=' + CONVERT(char(19), GETDATE(), 126) + ' SCRIPT=kisa_check_mssql.sql VERSION=1.0.2';
+  + ' DATE=' + CONVERT(char(19), GETDATE(), 126) + ' SCRIPT=kisa_check_mssql.sql VERSION=1.0.3';
 SELECT '[INFO] DB_VERSION=' + CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64));
 SELECT '[INFO] EDITION=' + REPLACE(CAST(SERVERPROPERTY('Edition') AS nvarchar(128)), ' ', '_');
 
@@ -235,6 +235,9 @@ DROP TABLE #loginconfig;
 SELECT 'SERVER_AUDIT=' + REPLACE(name COLLATE DATABASE_DEFAULT, ' ', '_') + ' ENABLED=' + CAST(is_state_enabled AS varchar(1))
 FROM sys.server_audits;
 PRINT '==== D-26 END ====';
--- 종료 표시는 마지막 구간과 같은 배치에서 출력한다(파일 끝의 GO 없는 배치는 실행되지 않을 수 있음)
-PRINT '[END]';
+-- 종료 표시는 메시지(PRINT)가 아닌 결과(SELECT)로 낸다. 일부 sqlcmd 에서 스크립트 맨 마지막
+-- 메시지가 -o 결과 파일에 기록되지 않는 현상이 있어(1.0.1·1.0.2 실서버 확인), 뒤에 빈 배치를 하나 더 둔다.
+SELECT '[END]';
+GO
+SET NOCOUNT ON;
 GO

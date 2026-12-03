@@ -31,9 +31,15 @@ OsType = Literal[
     "mysql",
     "mariadb",
     "postgresql",
+    "aix",
+    "hpux",
+    "solaris",
 ]
 OS_TYPES: dict[str, OsType] = {
     "Linux": "linux",
+    "AIX": "aix",
+    "HPUX": "hpux",
+    "Solaris": "solaris",
     "Windows": "windows",
     "Oracle": "oracle",
     "MSSQL": "mssql",

@@ -40,6 +40,9 @@ class OsFamily(StrEnum):
     POSTGRESQL = "postgresql"
     FORTIGATE = "fortigate"
     PALOALTO = "paloalto"
+    AIX = "aix"
+    HPUX = "hpux"
+    SOLARIS = "solaris"
 
 
 class AssessmentStatus(StrEnum):

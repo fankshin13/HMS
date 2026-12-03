@@ -1,0 +1,435 @@
+[START] OS=Solaris HOSTNAME=SOL-WEB01 DATE=2026-12-03T10:00:00 SCRIPT=kisa_check_unix VERSION=1.0.0
+[INFO] DISTRO=Oracle Solaris 11.4 SPARC
+[INFO] KERNEL=SunOS 5.11 sun4v
+[INFO] IP=10.10.1.21
+
+==== U-01 BEGIN ====
+$ sshd_config PermitRootLogin
+SSHD_CONFIG=/etc/ssh/sshd_config
+PERMIT_ROOT_LOGIN=no
+$ inetd telnet
+$ telnet root login restriction
+CONSOLE=/dev/console
+TELNET_ROOT_BLOCKED=yes
+==== U-01 END ====
+
+==== U-02 BEGIN ====
+$ grep -v "^#" /etc/default/passwd
+PASSLENGTH=8
+MINUPPER=1
+MINLOWER=1
+MINDIGIT=1
+MINSPECIAL=1
+MINWEEKS=1
+MAXWEEKS=12
+HISTORY=4
+PW_MINLEN=8
+PW_MIN_ALPHA=none
+PW_MIN_OTHER=none
+PW_MIN_UPPER=1
+PW_MIN_LOWER=1
+PW_MIN_DIGIT=1
+PW_MIN_SPECIAL=1
+PW_MIN_DAYS=7
+PW_MAX_DAYS=84
+PW_HISTORY=4
+==== U-02 END ====
+
+==== U-03 BEGIN ====
+$ RETRIES / LOCK_AFTER_RETRIES
+RETRIES=5
+LOCK_AFTER_RETRIES=YES
+LOCKOUT_THRESHOLD=5
+==== U-03 END ====
+
+==== U-04 BEGIN ====
+$ awk -F: '$2 !~ /^x$/ {print "ACCOUNT=" $1}' /etc/passwd
+$ awk -F: '$2 !~ /^x$/' /etc/passwd | wc -l | awk '{print "NON_SHADOW_COUNT=" $1}'
+NON_SHADOW_COUNT=0
+$ shadow password store
+SHADOW_FILE=/etc/shadow
+==== U-04 END ====
+
+==== U-05 BEGIN ====
+$ awk -F: '$3 == 0 {print "UID0=" $1}' /etc/passwd
+UID0=root
+==== U-05 END ====
+
+==== U-06 BEGIN ====
+$ stat /usr/bin/su
+FILE=/usr/bin/su OWNER=root GROUP=wheel MODE=4750
+$ su group restriction
+SU_GROUPS=
+$ awk -F: '$1 == "wheel" {print "WHEEL_MEMBERS=" ($4 == "" ? 0 : split($4, m, ","))}' /etc/group
+WHEEL_MEMBERS=1
+$ awk -F: -v min=100 '$3 >= min && $3 < 60000 && $7 !~ /(nologin|false)$/ {n++} END {print "NORMAL_USERS=" n+0}' /etc/passwd
+NORMAL_USERS=2
+==== U-06 END ====
+
+==== U-07 BEGIN ====
+$ last login per account
+LASTLOG=unavailable
+$ default unnecessary accounts (lp, uucp, nuucp)
+DEFAULT_ACCOUNT=lp SHELL=/bin/false
+DEFAULT_ACCOUNT=uucp SHELL=/bin/false
+==== U-07 END ====
+
+==== U-08 BEGIN ====
+$ members of root group (GID 0)
+USER=root
+==== U-08 END ====
+
+==== U-09 BEGIN ====
+$ groups (GID >= 100) without any member
+==== U-09 END ====
+
+==== U-10 BEGIN ====
+$ duplicate UIDs in /etc/passwd
+==== U-10 END ====
+
+==== U-11 BEGIN ====
+$ system accounts with a login shell
+==== U-11 END ====
+
+==== U-12 BEGIN ====
+$ cat /etc/profile /etc/security/.profile /etc/environment /etc/default/login 2>/dev/null | grep -E '^[[:space:]]*(export[[:space:]]+|readonly[[:space:]]+|typeset[[:space:]]+-r[[:space:]]+)?TMOUT='
+TMOUT=600
+$ cat /etc/csh.cshrc /etc/csh.login /etc/.login 2>/dev/null | grep -E '^[[:space:]]*set[[:space:]]+autologout'
+==== U-12 END ====
+
+==== U-13 BEGIN ====
+$ default password hash algorithm
+CRYPT_DEFAULT=6
+$ password hash algorithms (counts only, no hashes)
+HASH_ALGO=6 COUNT=3
+==== U-13 END ====
+
+==== U-14 BEGIN ====
+$ su - root -c 'echo PATH=$PATH' 2>/dev/null | tail -n 1
+PATH=/usr/bin:/etc:/usr/sbin:/usr/ucb:/sbin
+$ ls -ld ~root 2>/dev/null || ls -ld /
+drwx------   4 root     system   4096 Dec  1 10:00 /root
+==== U-14 END ====
+
+==== U-15 BEGIN ====
+$ find / -xdev \( -nouser -o -nogroup \) -print 2>/dev/null | head -n 50
+==== U-15 END ====
+
+==== U-16 BEGIN ====
+$ stat /etc/passwd
+OWNER=root MODE=644 FILE=/etc/passwd
+==== U-16 END ====
+
+==== U-17 BEGIN ====
+$ find startup scripts (owner not root/bin/sys or writable by others)
+STARTUP_FILES=42
+==== U-17 END ====
+
+==== U-18 BEGIN ====
+$ stat shadow password file
+OWNER=root MODE=400 FILE=/etc/shadow
+==== U-18 END ====
+
+==== U-19 BEGIN ====
+$ stat /etc/hosts
+FILE=/etc/hosts OWNER=root GROUP=sys MODE=644
+==== U-19 END ====
+
+==== U-20 BEGIN ====
+$ stat /etc/inet/inetd.conf
+FILE=/etc/inet/inetd.conf OWNER=root GROUP=sys MODE=600
+==== U-20 END ====
+
+==== U-21 BEGIN ====
+$ stat /etc/syslog.conf
+FILE=/etc/syslog.conf OWNER=root GROUP=sys MODE=640
+==== U-21 END ====
+
+==== U-22 BEGIN ====
+$ stat /etc/services
+FILE=/etc/services OWNER=root GROUP=sys MODE=644
+==== U-22 END ====
+
+==== U-23 BEGIN ====
+$ find / -xdev -user root -type f -perm -4000 -o -perm -2000
+SPECIAL=/usr/bin/passwd
+SPECIAL=/usr/bin/su
+==== U-23 END ====
+
+==== U-24 BEGIN ====
+$ stat <home>/.profile .kshrc ... (root and UID>=100)
+USER=root FILE=/.profile OWNER=root GROUP=system MODE=600
+USER=dbadmin FILE=/home/dbadmin/.profile OWNER=dbadmin GROUP=staff MODE=644
+==== U-24 END ====
+
+==== U-25 BEGIN ====
+$ find / -xdev -type f -perm -0002
+==== U-25 END ====
+
+==== U-26 BEGIN ====
+$ find /dev -type f
+==== U-26 END ====
+
+==== U-27 BEGIN ====
+$ inetd rsh rlogin rexec shell login exec
+$ stat /etc/hosts.equiv <home>/.rhosts
+==== U-27 END ====
+
+==== U-28 BEGIN ====
+$ grep -v "^#" /etc/hosts.deny
+ALL:ALL
+$ grep -v "^#" /etc/hosts.allow
+sshd: 10.10.1.0/255.255.255.0
+$ host firewall rules
+FILTER_RULES=0
+TCP_WRAPPERS=TRUE
+==== U-28 END ====
+
+==== U-29 BEGIN ====
+$ stat /etc/hosts.lpd
+MISSING=/etc/hosts.lpd
+==== U-29 END ====
+
+==== U-30 BEGIN ====
+$ configured umask
+UMASK=022 SOURCE=/etc/profile
+==== U-30 END ====
+
+==== U-31 BEGIN ====
+$ stat home directories (UID >= 100)
+USER=dbadmin FILE=/home/dbadmin OWNER=dbadmin GROUP=staff MODE=750
+==== U-31 END ====
+
+==== U-32 BEGIN ====
+$ accounts with a login shell whose home directory is missing
+==== U-32 END ====
+
+==== U-33 BEGIN ====
+$ find hidden files in /tmp /var/tmp /dev
+==== U-33 END ====
+
+==== U-34 BEGIN ====
+$ inetd finger
+$ netstat -an (listening)
+LISTEN=tcp/*:22
+==== U-34 END ====
+
+==== U-35 BEGIN ====
+$ grep -E '^(ftp|anonymous):' /etc/passwd | cut -d: -f1 | sed 's/^/ACCOUNT=/'
+$ inetd ftp
+$ service state vsftpd proftpd
+SERVICE=vsftpd ACTIVE=inactive ENABLED=disabled
+SERVICE=proftpd ACTIVE=inactive ENABLED=disabled
+NOT_FOUND=/etc/vsftpd.conf
+NOT_FOUND=/etc/ftpd/ftpaccess
+==== U-35 END ====
+
+==== U-36 BEGIN ====
+$ inetd rsh rlogin rexec shell login exec
+$ netstat -an (listening)
+LISTEN=tcp/*:22
+==== U-36 END ====
+
+==== U-37 BEGIN ====
+$ stat crontab/at commands
+KIND=cmd FILE=/usr/bin/crontab OWNER=root GROUP=sys MODE=750
+$ stat cron/at files
+KIND=conf FILE=/etc/cron.d/cron.allow OWNER=root GROUP=sys MODE=640
+==== U-37 END ====
+
+==== U-38 BEGIN ====
+$ inetd echo discard daytime chargen
+$ netstat -an (listening)
+LISTEN=tcp/*:22
+==== U-38 END ====
+
+==== U-39 BEGIN ====
+$ service state nfs-server
+SERVICE=nfs-server ACTIVE=inactive ENABLED=disabled
+$ ps -e nfsd mountd rpc.mountd statd rpc.statd lockd rpc.lockd
+==== U-39 END ====
+
+==== U-40 BEGIN ====
+$ service state nfs-server
+SERVICE=nfs-server ACTIVE=inactive ENABLED=disabled
+$ stat /etc/exports /etc/dfs/dfstab
+MISSING=/etc/dfs/dfstab
+==== U-40 END ====
+
+==== U-41 BEGIN ====
+$ service state autofs
+SERVICE=autofs ACTIVE=inactive ENABLED=disabled
+==== U-41 END ====
+
+==== U-42 BEGIN ====
+$ inetd cmsd rpc.cmsd ttdbserver rstatd rstat
+$ ps -e rpc.cmsd rpc.ttdbserverd sadmind
+==== U-42 END ====
+
+==== U-43 BEGIN ====
+$ service state nis
+SERVICE=ypserv ACTIVE=inactive ENABLED=disabled
+SERVICE=ypbind ACTIVE=inactive ENABLED=disabled
+$ ps -e ypserv ypbind ypxfrd rpc.yppasswdd rpc.ypupdated
+==== U-43 END ====
+
+==== U-44 BEGIN ====
+$ inetd tftp talk ntalk
+$ netstat -an (listening)
+LISTEN=tcp/*:22
+==== U-44 END ====
+
+==== U-45 BEGIN ====
+$ service state sendmail
+SERVICE=sendmail ACTIVE=inactive ENABLED=disabled
+$ echo | sendmail -d0.1 -bv root 2>/dev/null | grep -i '^Version' | head -n 1
+==== U-45 END ====
+
+==== U-46 BEGIN ====
+$ service state sendmail
+SERVICE=sendmail ACTIVE=inactive ENABLED=disabled
+$ grep -E '^O PrivacyOptions' /etc/mail/sendmail.cf /etc/sendmail.cf 2>/dev/null
+==== U-46 END ====
+
+==== U-47 BEGIN ====
+$ service state sendmail
+SERVICE=sendmail ACTIVE=inactive ENABLED=disabled
+$ cat /etc/mail/sendmail.cf /etc/sendmail.cf 2>/dev/null | grep -Ec 'Relaying denied' | sed 's/^/SENDMAIL_RELAY_RULES=/'
+SENDMAIL_RELAY_RULES=0
+$ cat /etc/mail/sendmail.mc /etc/mail/sendmail.cf /etc/sendmail.cf 2>/dev/null | grep -E 'promiscuous_relay'
+==== U-47 END ====
+
+==== U-48 BEGIN ====
+$ service state sendmail
+SERVICE=sendmail ACTIVE=inactive ENABLED=disabled
+$ grep -E '^O PrivacyOptions' /etc/mail/sendmail.cf /etc/sendmail.cf 2>/dev/null
+==== U-48 END ====
+
+==== U-49 BEGIN ====
+$ service state named
+SERVICE=named ACTIVE=inactive ENABLED=disabled
+$ named -v 2>/dev/null | head -n 1
+==== U-49 END ====
+
+==== U-50 BEGIN ====
+$ service state named
+SERVICE=named ACTIVE=inactive ENABLED=disabled
+$ cat /etc/named.conf /etc/namedb/named.conf /etc/named.boot 2>/dev/null | grep -E 'allow-transfer|xfrnets'
+==== U-50 END ====
+
+==== U-51 BEGIN ====
+$ service state named
+SERVICE=named ACTIVE=inactive ENABLED=disabled
+$ cat /etc/named.conf /etc/namedb/named.conf 2>/dev/null | grep -E 'allow-update|update-policy'
+==== U-51 END ====
+
+==== U-52 BEGIN ====
+$ inetd telnet
+$ ps -e in.telnetd telnetd
+$ netstat -an (listening)
+LISTEN=tcp/*:22
+==== U-52 END ====
+
+==== U-53 BEGIN ====
+$ inetd ftp
+$ service state vsftpd proftpd
+SERVICE=vsftpd ACTIVE=inactive ENABLED=disabled
+SERVICE=proftpd ACTIVE=inactive ENABLED=disabled
+$ cat /etc/vsftpd.conf /etc/vsftpd/vsftpd.conf 2>/dev/null | grep -E '^[[:space:]]*ftpd_banner'
+$ cat /etc/ftpd/ftpaccess /etc/ftpaccess 2>/dev/null | grep -Ei '^[[:space:]]*(greeting|suppresshostname|suppressversion|banner)'
+$ AIX ftpd banner (/etc/ftpd.cnf)
+==== U-53 END ====
+
+==== U-54 BEGIN ====
+$ inetd ftp
+$ service state vsftpd proftpd
+SERVICE=vsftpd ACTIVE=inactive ENABLED=disabled
+SERVICE=proftpd ACTIVE=inactive ENABLED=disabled
+$ cat /etc/vsftpd.conf /etc/vsftpd/vsftpd.conf 2>/dev/null | grep -E '^[[:space:]]*(ssl_enable|force_local_logins_ssl|force_local_data_ssl)'
+==== U-54 END ====
+
+==== U-55 BEGIN ====
+$ awk -F: '$1 == "ftp" {print "FTP_ACCOUNT_SHELL=" ($7 == "" ? "/bin/sh" : $7)}' /etc/passwd
+==== U-55 END ====
+
+==== U-56 BEGIN ====
+$ inetd ftp
+$ service state vsftpd proftpd
+SERVICE=vsftpd ACTIVE=inactive ENABLED=disabled
+SERVICE=proftpd ACTIVE=inactive ENABLED=disabled
+$ cat /etc/hosts.allow /etc/hosts.deny 2>/dev/null | grep -Ei '^[[:space:]]*(vsftpd|proftpd|in.ftpd|ftpd|ALL)[[:space:]]*:'
+$ cat /etc/ftpd/ftphosts /etc/ftphosts 2>/dev/null | grep -Ei '^[[:space:]]*(allow|deny)[[:space:]]'
+==== U-56 END ====
+
+==== U-57 BEGIN ====
+$ inetd ftp
+$ service state vsftpd proftpd
+SERVICE=vsftpd ACTIVE=inactive ENABLED=disabled
+SERVICE=proftpd ACTIVE=inactive ENABLED=disabled
+$ cat /etc/ftpusers /etc/ftpd/ftpusers /etc/vsftpd/ftpusers /etc/vsftpd.ftpusers 2>/dev/null | grep -E '^[[:space:]]*root[[:space:]]*$'
+==== U-57 END ====
+
+==== U-58 BEGIN ====
+$ service state snmpd
+SERVICE=snmpd ACTIVE=inactive ENABLED=disabled
+==== U-58 END ====
+
+==== U-59 BEGIN ====
+$ service state snmpd
+SERVICE=snmpd ACTIVE=inactive ENABLED=disabled
+$ snmpd.conf (community/user lines, secrets masked)
+==== U-59 END ====
+
+==== U-60 BEGIN ====
+$ service state snmpd
+SERVICE=snmpd ACTIVE=inactive ENABLED=disabled
+$ snmpd.conf (community/user lines, secrets masked)
+==== U-60 END ====
+
+==== U-61 BEGIN ====
+$ service state snmpd
+SERVICE=snmpd ACTIVE=inactive ENABLED=disabled
+$ snmpd.conf (community/user lines, secrets masked)
+==== U-61 END ====
+
+==== U-62 BEGIN ====
+$ login banner files (first 5 lines)
+BANNER_FILE=/etc/motd
+BANNER_TEXT: 경고: 인가된 사용자만 접속할 수 있습니다. 모든 접속은 감시·기록됩니다.
+$ sshd_config ^banner
+banner /etc/issue
+==== U-62 END ====
+
+==== U-63 BEGIN ====
+$ stat /etc/sudoers
+FILE=/etc/sudoers OWNER=root GROUP=sys MODE=440
+==== U-63 END ====
+
+==== U-64 BEGIN ====
+$ OS patch level
+OS_LEVEL=11.4 11.4.62.151.3
+==== U-64 END ====
+
+==== U-65 BEGIN ====
+$ service state ntp
+SERVICE=ntp ACTIVE=active ENABLED=enabled
+$ cat /etc/ntp.conf /etc/inet/ntp.conf 2>/dev/null | grep -E '^[[:space:]]*(server|peer|pool)[[:space:]]' | awk '{print "TIME_SOURCE=" $1}'
+TIME_SOURCE=server
+==== U-65 END ====
+
+==== U-66 BEGIN ====
+$ service state syslog
+SERVICE=syslog ACTIVE=active ENABLED=enabled
+$ grep -v "^#" /etc/syslog.conf
+*.err;kern.notice;auth.notice	/dev/sysmsg
+*.err;kern.debug;daemon.notice;mail.crit	/var/adm/messages
+auth.info	/var/log/authlog
+*.notice	@loghost
+==== U-66 END ====
+
+==== U-67 BEGIN ====
+$ files in /var/adm /var/log (owner not root or mode > 644)
+LOG_FILES=12
+==== U-67 END ====
+
+[END]

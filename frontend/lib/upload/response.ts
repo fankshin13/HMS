@@ -29,6 +29,9 @@ export const uploadResponseSchema = z.object({
             "mysql",
             "mariadb",
             "postgresql",
+            "aix",
+            "hpux",
+            "solaris",
           ])
           .nullable(),
         detected_ip: z.string().nullable(),

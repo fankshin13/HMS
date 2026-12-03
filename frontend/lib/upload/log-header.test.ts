@@ -126,4 +126,29 @@ describe("스크립트 버전", () => {
     const text = sampleLog().replace(/ VERSION=\S+/, "");
     expect(parseLog(text).scriptVersion).toBeNull();
   });
+
+  it("identifies commercial Unix results from the backend fixtures", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    for (const [file, os, host, version] of [
+      ["aix_default.txt", "aix", "AIX-DB01", "AIX 7200-05-06-2320"],
+      ["hpux_default.txt", "hpux", "HPUX-AP01", "HP-UX B.11.31"],
+      [
+        "solaris_default.txt",
+        "solaris",
+        "SOL-WEB01",
+        "Oracle Solaris 11.4 SPARC",
+      ],
+    ] as const) {
+      expect(
+        parseLog(readFileSync(`${fixtures}/${file}`, "utf-8")),
+      ).toMatchObject({
+        parseStatus: "success",
+        hostname: host,
+        osType: os,
+        osVersion: version,
+        scriptVersion: "1.0.0",
+      });
+    }
+  });
 });

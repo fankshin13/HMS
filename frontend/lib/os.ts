@@ -14,7 +14,10 @@ export type OsType =
   | "paloalto"
   | "mysql"
   | "mariadb"
-  | "postgresql";
+  | "postgresql"
+  | "aix"
+  | "hpux"
+  | "solaris";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
@@ -32,6 +35,9 @@ export const OS_TYPES: readonly OsType[] = [
   "mysql",
   "mariadb",
   "postgresql",
+  "aix",
+  "hpux",
+  "solaris",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -50,6 +56,9 @@ export const OS_LABELS: Record<OsType, string> = {
   mysql: "MySQL",
   mariadb: "MariaDB",
   postgresql: "PostgreSQL",
+  aix: "AIX",
+  hpux: "HP-UX",
+  solaris: "Solaris",
 };
 
 export function isDbms(os: string | null | undefined): boolean {

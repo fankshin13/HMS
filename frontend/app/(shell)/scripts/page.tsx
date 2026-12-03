@@ -183,7 +183,7 @@ export default async function ScriptsPage() {
 
           <section aria-labelledby="aws-title" className="flex flex-col gap-2">
             <h2 id="aws-title" className="text-h3">
-              클라우드(AWS)
+              클라우드(AWS·Azure)
             </h2>
             <p className="text-body text-muted-foreground">
               서버에 설치하지 않습니다. 점검할 AWS 계정의 CloudShell 에 위
@@ -204,6 +204,14 @@ export default async function ScriptsPage() {
               <li>
                 IAM 사용자 이름은 업로드 화면이 가린 뒤 전송합니다. 액세스 키
                 값·비밀번호·IP 주소는 수집하지 않습니다.
+              </li>
+              <li>
+                Azure 는 구독마다 Cloud Shell(Bash)에서 &quot;Azure 클라우드
+                점검 스크립트&quot;를 실행합니다. 구독의{" "}
+                <code className="font-mono">Reader</code>·
+                <code className="font-mono">Security Reader</code> 역할이
+                필요하고, Entra ID 로그인 기록·조건부 액세스는 전역 읽기
+                권한자일 때 더 정확하게 판정됩니다.
               </li>
             </ul>
           </section>

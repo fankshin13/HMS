@@ -75,6 +75,7 @@ OS_LABELS = {
     "hpux": "HP-UX",
     "solaris": "Solaris",
     "aws": "AWS",
+    "azure": "Azure",
     "mysql": "MySQL",
     "mariadb": "MariaDB",
     "postgresql": "PostgreSQL",

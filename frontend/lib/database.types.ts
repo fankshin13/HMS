@@ -1943,7 +1943,8 @@ export type Database = {
         | "aix"
         | "hpux"
         | "solaris"
-        | "aws";
+        | "aws"
+        | "azure";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -2123,6 +2124,7 @@ export const Constants = {
         "hpux",
         "solaris",
         "aws",
+        "azure",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

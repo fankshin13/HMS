@@ -18,7 +18,8 @@ export type OsType =
   | "aix"
   | "hpux"
   | "solaris"
-  | "aws";
+  | "aws"
+  | "azure";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
@@ -40,6 +41,7 @@ export const OS_TYPES: readonly OsType[] = [
   "hpux",
   "solaris",
   "aws",
+  "azure",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -62,6 +64,7 @@ export const OS_LABELS: Record<OsType, string> = {
   hpux: "HP-UX",
   solaris: "Solaris",
   aws: "AWS",
+  azure: "Azure",
 };
 
 export function isDbms(os: string | null | undefined): boolean {

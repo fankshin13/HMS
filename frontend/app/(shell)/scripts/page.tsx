@@ -180,6 +180,33 @@ export default async function ScriptsPage() {
               </li>
             </ul>
           </section>
+
+          <section aria-labelledby="aws-title" className="flex flex-col gap-2">
+            <h2 id="aws-title" className="text-h3">
+              클라우드(AWS)
+            </h2>
+            <p className="text-body text-muted-foreground">
+              서버에 설치하지 않습니다. 점검할 AWS 계정의 CloudShell 에 위
+              &quot;AWS 클라우드 점검 스크립트&quot;를 올려 실행하고, 만들어진
+              결과 파일을 내려받아 업로드하세요. 계정마다 한 번씩 실행합니다.
+            </p>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-muted-foreground">
+              <li>
+                실행하는 IAM 사용자·역할에 AWS 관리형 정책{" "}
+                <code className="font-mono">SecurityAudit</code>(조회 전용)이
+                있어야 합니다. 권한이 모자라 실패한 조회는 해당 항목이 취약(수동
+                확인)으로 표시됩니다.
+              </li>
+              <li>
+                활성화된 모든 리전을 점검하므로 몇 분 걸릴 수 있습니다. 쓰는
+                리전만 점검하려면 리전을 쉼표로 이어 인자로 주세요.
+              </li>
+              <li>
+                IAM 사용자 이름은 업로드 화면이 가린 뒤 전송합니다. 액세스 키
+                값·비밀번호·IP 주소는 수집하지 않습니다.
+              </li>
+            </ul>
+          </section>
         </div>
       )}
     </>

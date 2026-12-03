@@ -1918,7 +1918,10 @@ export type Database = {
         | "security_management"
         | "access_management"
         | "option_management"
-        | "function_management";
+        | "function_management"
+        | "privilege_management"
+        | "virtual_resource_management"
+        | "operation_management";
       compliance_risk_level: "high" | "medium" | "low";
       item_status: "good" | "vulnerable" | "na";
       os_family:
@@ -1939,7 +1942,8 @@ export type Database = {
         | "paloalto"
         | "aix"
         | "hpux"
-        | "solaris";
+        | "solaris"
+        | "aws";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -2093,6 +2097,9 @@ export const Constants = {
         "access_management",
         "option_management",
         "function_management",
+        "privilege_management",
+        "virtual_resource_management",
+        "operation_management",
       ],
       compliance_risk_level: ["high", "medium", "low"],
       item_status: ["good", "vulnerable", "na"],
@@ -2115,6 +2122,7 @@ export const Constants = {
         "aix",
         "hpux",
         "solaris",
+        "aws",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

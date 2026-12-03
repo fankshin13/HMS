@@ -131,7 +131,7 @@ def test_report_data_includes_isms_status_and_findings(conn: psycopg.Connection)
     data = load_report_data(conn, run.run, run.tenant, NOW)
     assert data.isms is not None
     controls = {c.code: c for c in data.isms.controls}
-    assert len(controls) == 20 and data.isms.changed_items == 0
+    assert len(controls) == 23 and data.isms.changed_items == 0
     rpc = {
         r[0]: (r[1], r[2])
         for r in conn.execute(

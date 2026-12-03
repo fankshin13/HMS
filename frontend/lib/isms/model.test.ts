@@ -40,10 +40,19 @@ describe("ISMS-P model", () => {
 
   it("orders item codes by group then number", () => {
     expect(
-      ["S-01", "W-01", "U-10", "N-02", "U-02", "WEB-03", "D-01"].sort(
+      ["CA-02", "S-01", "W-01", "U-10", "N-02", "U-02", "WEB-03", "D-01"].sort(
         compareItemCodes,
       ),
-    ).toEqual(["U-02", "U-10", "W-01", "D-01", "WEB-03", "N-02", "S-01"]);
+    ).toEqual([
+      "U-02",
+      "U-10",
+      "W-01",
+      "D-01",
+      "WEB-03",
+      "N-02",
+      "S-01",
+      "CA-02",
+    ]);
   });
 
   it("validates save requests", () => {

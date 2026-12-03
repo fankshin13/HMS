@@ -278,7 +278,7 @@ def load_comparison(conn: psycopg.Connection, run_id: UUID) -> Comparison | None
 
 def _item_sort_key(code: str) -> tuple[int, int]:
     prefix, _, number = code.partition("-")
-    order = ("U", "W", "D", "WEB", "N", "S")
+    order = ("U", "W", "D", "WEB", "N", "S", "CA")
     return (order.index(prefix) if prefix in order else len(order), int(number or 0))
 
 

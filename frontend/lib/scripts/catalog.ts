@@ -174,6 +174,23 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "aws",
+    title: "AWS 클라우드 점검 스크립트",
+    supported:
+      "AWS 계정 1개 단위, AWS CloudShell(권장) 또는 AWS CLI v2 가 있는 Linux 에서 SecurityAudit 권한으로 실행(조회만)",
+    fileName: "kisa_check_aws.sh",
+    steps: (file: string) => [
+      {
+        label: "체크섬 확인 (CloudShell 에 업로드한 뒤)",
+        command: `sha256sum ${file}`,
+      },
+      {
+        label: "점검할 계정에서 실행(리전을 지정하면 그 리전만 점검)",
+        command: `bash ${file}   # 또는: bash ${file} ap-northeast-2,us-east-1`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

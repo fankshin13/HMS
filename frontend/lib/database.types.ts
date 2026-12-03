@@ -1940,7 +1940,7 @@ export type Database = {
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
       report_format: "docx" | "pdf";
       report_job_status: "queued" | "rendering" | "completed" | "failed";
-      report_type: "detailed" | "summary" | "risk_plan";
+      report_type: "detailed" | "summary" | "risk_plan" | "isms";
       user_role: "owner" | "operator" | "viewer";
       user_status: "active" | "invited" | "suspended";
     };
@@ -2116,7 +2116,7 @@ export const Constants = {
       ],
       report_format: ["docx", "pdf"],
       report_job_status: ["queued", "rendering", "completed", "failed"],
-      report_type: ["detailed", "summary", "risk_plan"],
+      report_type: ["detailed", "summary", "risk_plan", "isms"],
       user_role: ["owner", "operator", "viewer"],
       user_status: ["active", "invited", "suspended"],
     },

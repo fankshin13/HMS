@@ -5,20 +5,21 @@
 """
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
 Status = Literal["good", "vulnerable", "na"]
 RiskLevel = Literal["high", "medium", "low"]
 RiskCategory = Literal["critical", "warning", "caution"]
-ReportType = Literal["detailed", "summary", "risk_plan"]
+ReportType = Literal["detailed", "summary", "risk_plan", "isms"]
 
-REPORT_TYPES: tuple[ReportType, ...] = ("detailed", "summary", "risk_plan")
+REPORT_TYPES: tuple[ReportType, ...] = ("detailed", "summary", "risk_plan", "isms")
 REPORT_TITLES: dict[ReportType, str] = {
     "detailed": "취약점 진단 상세 결과 보고서",
     "summary": "취약점 진단 결과 보고서",
     "risk_plan": "위험평가 결과 및 조치계획서",
+    "isms": "ISMS-P 통제항목 이행 현황 보고서",
 }
 
 
@@ -122,6 +123,48 @@ class Comparison:
     rows: list[ChangeRow]
 
 
+IsmsStatus = Literal["compliant", "partial", "noncompliant", "not_applicable"]
+TaskState = Literal["open", "in_progress", "fixed_pending", "verified", "risk_accepted", "none"]
+
+
+@dataclass(frozen=True)
+class IsmsControl:
+    """진단 차수의 ISMS-P 통제항목 하나(public.isms_control_status 결과)."""
+
+    code: str
+    domain: str
+    name: str
+    description: str
+    item_count: int
+    good_count: int
+    vulnerable_count: int
+    accepted_count: int
+    na_count: int
+    overdue_count: int
+    status: IsmsStatus
+    item_codes: list[str] = field(default_factory=list)  # 이번 차수에서 연결된 진단 항목
+
+
+@dataclass(frozen=True)
+class IsmsFinding:
+    """통제항목에 연결된 취약 판정 1건과 조치 상태."""
+
+    control_code: str
+    hostname: str
+    code: str
+    name: str
+    task: TaskState
+    due: date | None
+    overdue: bool
+
+
+@dataclass(frozen=True)
+class IsmsView:
+    controls: list[IsmsControl]
+    findings: list[IsmsFinding]
+    changed_items: int = 0  # 워크스페이스에서 기본 대응을 바꾼 진단 항목 수
+
+
 @dataclass(frozen=True)
 class ReportData:
     organization: str
@@ -135,6 +178,7 @@ class ReportData:
     comparison: Comparison | None = None
     classification: str = ""  # 바닥글·표지 보안등급 문구(비우면 생략)
     logo_png: bytes | None = None  # 정규화된 표지 로고
+    isms: IsmsView | None = None  # ISMS-P 통제항목 이행 현황(없으면 보고서에 안내만)
 
 
 # --- 중립 문서 블록 ----------------------------------------------------------------------------

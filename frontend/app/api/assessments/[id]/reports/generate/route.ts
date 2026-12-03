@@ -13,7 +13,7 @@ const resultSchema = z.object({
 });
 
 /**
- * 3종 보고서 일괄 조판 요청 (owner·operator). 멱등: 진행 중이면 그 상태, 유효한 산출물이 있으면
+ * 4종 보고서 일괄 조판 요청 (owner·operator). 멱등: 진행 중이면 그 상태, 유효한 산출물이 있으면
  * 완료 상태를 돌려준다. ?force=true 이면 다시 조판한다. 실제 조판은 백엔드 워커가 수행한다.
  */
 export async function POST(

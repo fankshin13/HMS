@@ -8,7 +8,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 /**
  * 보고서 조판 상태와 내려받을 수 있는 산출물. RLS 로 같은 테넌트만 조회된다.
  * 진단 차수가 보이지 않으면 null(다른 테넌트·없음).
- * 조판이 끝났어도 보존 기한(24시간)이 지난 파일은 목록에서 빠지고, 6개가 모두 있어야 '완료'로 본다.
+ * 조판이 끝났어도 보존 기한(24시간)이 지난 파일은 목록에서 빠지고, 유형 수 × 2형식(현재 8개)이 모두 있어야 '완료'로 본다.
  */
 export async function loadReportStatus(
   supabase: Supabase,
@@ -41,7 +41,8 @@ export async function loadReportStatus(
 
   const base = `/api/assessments/${runId}/reports`;
   const valid = files.data ?? [];
-  const complete = job.data?.status === "completed" && valid.length === 6;
+  const complete =
+    job.data?.status === "completed" && valid.length >= REPORT_TYPES.length * 2;
   const status: ReportStatus["status"] = !job.data
     ? "none"
     : job.data.status === "completed" && !complete

@@ -55,8 +55,13 @@ def _request(db: psycopg.Connection, run: uuid.UUID, force: bool = False) -> dic
     return value
 
 
-def _reports(db: psycopg.Connection, ws: Ws, hours: int = 24) -> None:
-    for kind in ("detailed", "summary", "risk_plan"):
+KINDS = ("detailed", "summary", "risk_plan", "isms")
+
+
+def _reports(
+    db: psycopg.Connection, ws: Ws, hours: int = 24, kinds: tuple[str, ...] = KINDS
+) -> None:
+    for kind in kinds:
         for fmt in ("docx", "pdf"):
             db.execute(
                 "insert into generated_reports (tenant_id, assessment_run_id, report_type, format, "
@@ -98,6 +103,20 @@ def test_expired_reports_are_regenerated(db: psycopg.Connection, ws: Ws) -> None
         "update report_jobs set status = 'completed' where assessment_run_id = %s", (ws.run,)
     )
     _reports(db, ws, hours=-1)
+    with as_role(db, "authenticated", ws.owner):
+        assert _request(db, ws.run)["dispatched"] is True
+
+
+def test_runs_with_only_the_old_three_reports_are_regenerated(
+    db: psycopg.Connection, ws: Ws
+) -> None:
+    """ISMS-P 보고서가 추가되기 전에 만든 6개 파일만 있으면 4종을 다시 조판한다."""
+    with as_role(db, "authenticated", ws.owner):
+        _request(db, ws.run)
+    db.execute(
+        "update report_jobs set status = 'completed' where assessment_run_id = %s", (ws.run,)
+    )
+    _reports(db, ws, kinds=KINDS[:3])
     with as_role(db, "authenticated", ws.owner):
         assert _request(db, ws.run)["dispatched"] is True
 

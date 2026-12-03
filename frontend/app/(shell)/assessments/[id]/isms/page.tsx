@@ -111,7 +111,7 @@ export default async function IsmsStatusPage({
       actions={
         <Link href={`${base}/reports`} className={buttonStyles.secondary}>
           <FileText aria-hidden="true" className="size-4" />
-          보고서
+          ISMS-P 보고서(DOCX·PDF)
         </Link>
       }
     />

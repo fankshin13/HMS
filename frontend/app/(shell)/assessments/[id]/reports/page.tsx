@@ -46,7 +46,7 @@ export default async function AssessmentReportsPage({
   const resultsHref = `/assessments/${id}`;
   const header = (
     <PageHeader
-      title={`3종 보고서 · ${run.title}`}
+      title={`4종 보고서 · ${run.title}`}
       description={`자산 ${run.total_assets.toLocaleString("ko-KR")}대 · 취약 항목 ${run.vulnerable_items_count.toLocaleString("ko-KR")}건 · 상세 결과 보고서, 결과 보고서, 위험평가 결과 및 조치계획서를 DOCX·PDF로 한 번에 만듭니다.`}
       actions={
         <Link href={resultsHref} className={buttonStyles.secondary}>
@@ -64,7 +64,7 @@ export default async function AssessmentReportsPage({
         <EmptyState
           icon={FileText}
           title="진단 분석이 완료되지 않아 보고서를 생성할 수 없습니다."
-          description="분석과 위험도 산정이 끝나면 3종 보고서를 생성할 수 있습니다."
+          description="분석과 위험도 산정이 끝나면 4종 보고서를 생성할 수 있습니다."
           action={
             <Link href={resultsHref} className={buttonStyles.primary}>
               진단 대시보드로 이동

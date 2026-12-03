@@ -13,7 +13,7 @@ import {
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { guardApi } from "@/lib/security/guard";
 
-/** 3종 × 2형식 6개 파일을 ZIP 하나로 (owner·operator·viewer). DOCX·PDF 는 이미 압축돼 있어 저장만 한다. */
+/** 4종 × 2형식 8개 파일을 ZIP 하나로 (owner·operator·viewer). DOCX·PDF 는 이미 압축돼 있어 저장만 한다. */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -45,13 +45,13 @@ export async function GET(
   const zip = zipSync(entries, { level: 0 });
   await recordAccess(supabase, request.headers, "report_download", {
     runId: id.data,
-    detail: `3종 일괄 ZIP (${result.files.length}개 파일)`,
+    detail: `4종 일괄 ZIP (${result.files.length}개 파일)`,
   });
   return new Response(Buffer.from(zip), {
     headers: {
       "Content-Type": "application/zip",
       "Content-Disposition": contentDisposition(
-        `진단보고서_3종일괄_${date}.zip`,
+        `진단보고서_4종일괄_${date}.zip`,
       ),
       "Content-Length": String(zip.byteLength),
       "Cache-Control": "no-store",

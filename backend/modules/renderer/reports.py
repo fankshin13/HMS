@@ -1,11 +1,12 @@
-"""3종 보고서 구성: ReportData → 중립 문서(Document).
+"""4종 보고서 구성: ReportData → 중립 문서(Document).
 
 1. 취약점 진단 상세 결과 보고서: 자산별 전수 점검 결과, 취약·변경 항목의 판정 근거·원문·조치 방법
 2. 취약점 진단 결과 보고서: 경영진·관리자용 요약(판정 비율, 분야별 분포, 고위험 자산, 종합 의견)
 3. 위험평가 결과 및 조치계획서: 위험 매트릭스, 자산별 위험도, 조치 일정표, 판정 변경 감사 부록
+4. ISMS-P 통제항목 이행 현황 보고서: 통제항목별 이행 판정, 미흡 사항, 2.11.2 조치 이행, 대응 부록
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from modules.renderer import analysis, charts
@@ -29,6 +30,10 @@ from modules.renderer.model import (
     Document,
     Heading,
     Image,
+    IsmsControl,
+    IsmsFinding,
+    IsmsStatus,
+    IsmsView,
     ItemRow,
     KeyValues,
     PageBreak,
@@ -38,6 +43,7 @@ from modules.renderer.model import (
     RiskCategory,
     Status,
     Table,
+    TaskState,
     Tone,
 )
 
@@ -677,4 +683,298 @@ def _short(text: str, limit: int = 160) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
-BUILDERS = {"detailed": detailed, "summary": summary, "risk_plan": risk_plan}
+# --- 4. ISMS-P 통제항목 이행 현황 보고서 ---------------------------------------------------------
+
+ISMS_LABELS: dict[IsmsStatus, str] = {
+    "compliant": "이행",
+    "partial": "부분이행",
+    "noncompliant": "미이행",
+    "not_applicable": "해당없음",
+}
+ISMS_TONES: dict[IsmsStatus, Tone] = {
+    "compliant": "safe",
+    "partial": "warning",
+    "noncompliant": "danger",
+    "not_applicable": "muted",
+}
+ISMS_HELP: dict[IsmsStatus, str] = {
+    "compliant": "연결된 진단 항목에 남은 취약이 없음(승인된 위험 수용 포함)",
+    "partial": "양호·위험 수용과 취약이 섞여 있음",
+    "noncompliant": "판정된 연결 항목이 모두 취약",
+    "not_applicable": "연결된 판정 항목이 없거나 모두 해당없음",
+}
+ISMS_ORDER: tuple[IsmsStatus, ...] = ("noncompliant", "partial", "compliant", "not_applicable")
+TASK_LABELS: dict[TaskState, str] = {
+    "open": "미조치",
+    "in_progress": "조치 중",
+    "fixed_pending": "조치 완료(재진단 대기)",
+    "verified": "재진단 확인",
+    "risk_accepted": "위험 수용",
+    "none": "조치 과제 없음",
+}
+ISMS_STANDARD = "정보보호 및 개인정보보호 관리체계 인증(ISMS-P) 인증기준 2.5~2.11"
+ISMS_SUMMARY_ROW_LIMIT = 40
+
+
+def _task_cell(f: IsmsFinding) -> Cell:
+    if f.overdue:
+        return Cell(f"{TASK_LABELS[f.task]} · 기한 초과", "danger", True)
+    tone: Tone = "muted" if f.task in ("risk_accepted", "verified", "fixed_pending") else "plain"
+    return Cell(TASK_LABELS[f.task], tone)
+
+
+def _isms_counts(controls: list[IsmsControl]) -> dict[IsmsStatus, int]:
+    counts: dict[IsmsStatus, int] = dict.fromkeys(ISMS_ORDER, 0)
+    for c in controls:
+        counts[c.status] += 1
+    return counts
+
+
+def _isms_rate(counts: dict[IsmsStatus, int]) -> str:
+    judged = counts["compliant"] + counts["partial"] + counts["noncompliant"]
+    return f"{counts['compliant'] * 100 / judged:.1f}%" if judged else "-"
+
+
+def _isms_opinion(view: IsmsView) -> list[str]:
+    counts = _isms_counts(view.controls)
+    lines = [
+        f"판정 대상 통제항목 {len(view.controls) - counts['not_applicable']}개 중 "
+        f"이행 {counts['compliant']}개, 부분이행 {counts['partial']}개, "
+        f"미이행 {counts['noncompliant']}개입니다(이행률 {_isms_rate(counts)})."
+    ]
+    weak = [
+        c for c in view.controls if c.status in ("noncompliant", "partial") and c.code != "2.11.2"
+    ]
+    weak.sort(key=lambda c: (c.status != "noncompliant", -c.vulnerable_count))
+    if weak:
+        names = ", ".join(f"{c.code} {c.name}({c.vulnerable_count}건)" for c in weak[:3])
+        lines.append(
+            f"취약 판정이 많은 통제항목은 {names}입니다. 인증 심사 전 우선 조치를 권고합니다."
+        )
+    tracked = next((c for c in view.controls if c.code == "2.11.2"), None)
+    if tracked and tracked.overdue_count:
+        lines.append(
+            f"조치 기한을 넘긴 미조치 취약 항목이 {tracked.overdue_count}건 있어 "
+            "2.11.2(취약점 점검 및 조치)는 부분이행으로 판단했습니다. "
+            "심사에서 조치 지연 사유와 보완 계획을 요구받을 수 있습니다."
+        )
+    else:
+        lines.append("조치 기한을 넘긴 미조치 취약 항목은 없습니다.")
+    lines.append(
+        "본 보고서는 기술적 취약점 진단으로 확인할 수 있는 통제항목만 다룹니다. "
+        "정책·절차·교육 등 관리적 통제의 이행 여부는 별도 증적으로 확인해야 합니다."
+    )
+    return lines
+
+
+def isms(data: ReportData) -> Document:
+    view = data.isms
+    blocks: list[Block] = [
+        _cover("isms", data, "기술적 취약점 진단 결과의 ISMS-P 인증기준 통제항목 대응"),
+        PageBreak(),
+        Heading("1. 개요"),
+        Paragraph(
+            "이 보고서는 KISA 기술적 취약점 진단 결과를 ISMS-P 인증기준의 기술 통제항목에 "
+            "연결해, 통제항목별 이행 현황과 미흡 사항을 정리한 것입니다. 인증 심사·사후 심사 "
+            "준비 시 결함 예상 항목을 미리 확인하는 용도로 사용합니다."
+        ),
+    ]
+    if view is None or not view.controls:
+        blocks.append(
+            Paragraph(
+                "ISMS-P 통제항목 대응 정보를 불러오지 못해 현황을 만들지 않았습니다.", "muted"
+            )
+        )
+        return _document("isms", data, blocks)
+
+    counts = _isms_counts(view.controls)
+    blocks += [
+        KeyValues(
+            [
+                ("인증기준", ISMS_STANDARD),
+                ("진단 기준", STANDARD),
+                (
+                    "대응표",
+                    "기본 대응표"
+                    + (
+                        f" + 워크스페이스 수정 {view.changed_items}개 항목"
+                        if view.changed_items
+                        else ""
+                    ),
+                ),
+                ("진단 대상 자산", f"{len(data.assets)}대"),
+                (
+                    "통제항목 현황",
+                    f"이행 {counts['compliant']} · 부분이행 {counts['partial']} · "
+                    f"미이행 {counts['noncompliant']} · 해당없음 {counts['not_applicable']}",
+                ),
+                ("이행률", f"{_isms_rate(counts)} (해당없음 제외)"),
+            ]
+        ),
+        Heading("판정 기준", 2),
+        Table(
+            ["구분", "의미"],
+            [[Cell(ISMS_LABELS[s], ISMS_TONES[s], True), Cell(ISMS_HELP[s])] for s in ISMS_ORDER]
+            + [
+                [
+                    Cell("2.11.2", bold=True),
+                    Cell(
+                        "진단 차수 전체 결과로 판단: 조치 기한을 넘긴 미조치 취약이 없으면 이행, "
+                        "있으면 부분이행"
+                    ),
+                ]
+            ],
+            widths=[18, 82],
+        ),
+        Heading("2. 종합 의견"),
+        *(Paragraph(line) for line in _isms_opinion(view)),
+        PageBreak(),
+        Heading("3. 통제항목별 이행 현황"),
+        Paragraph(
+            "연결 항목 수는 이번 차수에서 판정된 진단 결과(서버×항목) 건수입니다. "
+            "위험 수용은 승인된 위험 수용 건으로 이행으로 봅니다.",
+            small=True,
+        ),
+    ]
+    for group in _isms_domains(view.controls):
+        blocks += [
+            Heading(group[0].domain, 2),
+            Table(
+                ["통제항목", "연결", "양호", "취약", "위험 수용", "해당없음", "기한 초과", "판정"],
+                [
+                    [
+                        Cell(f"{c.code} {c.name}", bold=True),
+                        Cell(f"{c.item_count:,}"),
+                        Cell(f"{c.good_count:,}", "safe" if c.good_count else "muted"),
+                        Cell(
+                            f"{c.vulnerable_count:,}",
+                            "danger" if c.vulnerable_count else "muted",
+                            c.vulnerable_count > 0,
+                        ),
+                        Cell(f"{c.accepted_count:,}", "muted"),
+                        Cell(f"{c.na_count:,}", "muted"),
+                        Cell(f"{c.overdue_count:,}", "danger" if c.overdue_count else "muted"),
+                        Cell(ISMS_LABELS[c.status], ISMS_TONES[c.status], True),
+                    ]
+                    for c in group
+                ],
+                widths=[30, 9, 9, 9, 10, 10, 10, 13],
+            ),
+        ]
+
+    blocks += [PageBreak(), Heading("4. 통제항목별 미흡 사항")]
+    weak = [
+        c for c in view.controls if c.status in ("noncompliant", "partial") and c.code != "2.11.2"
+    ]
+    if not weak:
+        blocks.append(Paragraph("부분이행·미이행 통제항목이 없습니다.", "muted"))
+    by_control: dict[str, list[IsmsFinding]] = {}
+    for f in view.findings:
+        by_control.setdefault(f.control_code, []).append(f)
+    for c in weak:
+        rows = sorted(by_control.get(c.code, []), key=lambda f: (not f.overdue, f.hostname, f.code))
+        blocks += [
+            Heading(f"{c.code} {c.name} — {ISMS_LABELS[c.status]}", 2),
+            Paragraph(c.description, small=True),
+            Table(
+                ["호스트", "진단 항목", "조치 상태", "조치 기한"],
+                [
+                    [
+                        Cell(f.hostname),
+                        Cell(f"{f.code} {f.name}"),
+                        _task_cell(f),
+                        Cell(f.due.isoformat() if f.due else "-"),
+                    ]
+                    for f in rows
+                ]
+                or [[Cell("취약 항목 정보가 없습니다", "muted"), Cell(""), Cell(""), Cell("")]],
+                widths=[22, 44, 20, 14],
+            ),
+        ]
+
+    tracked = next((c for c in view.controls if c.code == "2.11.2"), None)
+    if tracked is not None:
+        overdue_rows = _unique_overdue(view.findings)
+        blocks += [
+            Heading(f"5. 2.11.2 취약점 점검 및 조치 — {ISMS_LABELS[tracked.status]}"),
+            KeyValues(
+                [
+                    (
+                        "점검 결과",
+                        f"양호 {tracked.good_count:,} · 취약 {tracked.vulnerable_count:,} · "
+                        f"위험 수용 {tracked.accepted_count:,} · 해당없음 {tracked.na_count:,}",
+                    ),
+                    ("기한 초과 미조치", f"{tracked.overdue_count:,}건"),
+                ]
+            ),
+            Table(
+                ["호스트", "진단 항목", "조치 상태", "조치 기한"],
+                [
+                    [
+                        Cell(f.hostname),
+                        Cell(f"{f.code} {f.name}"),
+                        _task_cell(f),
+                        Cell(f.due.isoformat() if f.due else "-"),
+                    ]
+                    for f in overdue_rows[:ISMS_SUMMARY_ROW_LIMIT]
+                ]
+                or [
+                    [
+                        Cell("기한을 넘긴 미조치 취약 항목이 없습니다", "muted"),
+                        Cell(""),
+                        Cell(""),
+                        Cell(""),
+                    ]
+                ],
+                widths=[22, 44, 20, 14],
+                caption=(
+                    f"기한 초과 {len(overdue_rows)}건 중 {ISMS_SUMMARY_ROW_LIMIT}건만 표시"
+                    if len(overdue_rows) > ISMS_SUMMARY_ROW_LIMIT
+                    else None
+                ),
+            ),
+        ]
+
+    blocks += [
+        PageBreak(),
+        Heading("부록. 적용한 진단 항목과 통제항목 대응"),
+        Paragraph(
+            "이번 차수에서 판정된 진단 항목만 표시합니다. 대응 기준을 바꾼 이력은 "
+            "HMS 설정 > ISMS-P 대응표의 변경 이력에 남아 있습니다.",
+            small=True,
+        ),
+        Table(
+            ["통제항목", "연결된 진단 항목"],
+            [
+                [Cell(f"{c.code} {c.name}", bold=True), Cell(", ".join(c.item_codes) or "-")]
+                for c in view.controls
+                if c.code != "2.11.2"
+            ],
+            widths=[30, 70],
+        ),
+    ]
+    return _document("isms", data, blocks)
+
+
+def _isms_domains(controls: list[IsmsControl]) -> list[list[IsmsControl]]:
+    groups: list[list[IsmsControl]] = []
+    for c in controls:
+        if groups and groups[-1][0].domain == c.domain:
+            groups[-1].append(c)
+        else:
+            groups.append([c])
+    return groups
+
+
+def _unique_overdue(findings: list[IsmsFinding]) -> list[IsmsFinding]:
+    """여러 통제항목에 걸친 같은 취약(호스트·항목)은 한 번만."""
+    seen: set[tuple[str, str]] = set()
+    rows: list[IsmsFinding] = []
+    for f in sorted(findings, key=lambda f: (f.due or date.max, f.hostname, f.code)):
+        if f.overdue and (f.hostname, f.code) not in seen:
+            seen.add((f.hostname, f.code))
+            rows.append(f)
+    return rows
+
+
+BUILDERS = {"detailed": detailed, "summary": summary, "risk_plan": risk_plan, "isms": isms}

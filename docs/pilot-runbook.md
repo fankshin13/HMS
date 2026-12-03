@@ -141,6 +141,17 @@ show running-config
 - S-04(계정 관리)·S-09(패치)·S-12(로그 검토)·S-16(NAT)·S-19·S-20 은 설정만으로 판정할 수 없어 '수동 확인'으로 남는다.
   정책 검토(S-15)는 사용 중지·중복 정책이 없으면 수동 확인, Palo Alto 로그 보관(S-11)은 원격 로그 서버 보관 기간 확인 후 확정.
 
+### 클라우드 — AWS (클라우드 담당자, 계정마다 1회)
+
+- 점검 대상: AWS 계정 1개 단위, KISA 클라우드 CA-01~CA-19 (자산 이름은 계정 별칭, 없으면 `aws-<계정 ID>`)
+- 권한: 실행하는 IAM 사용자·역할에 AWS 관리형 정책 `SecurityAudit` 연결(조회 전용). 권한이 모자라면 그 항목은 `조회 실패 … 수동 확인` 으로 표시된다.
+- 실행: AWS 콘솔 → CloudShell → 파일 업로드(`kisa_check_aws.sh`) → `sha256sum kisa_check_aws.sh` 로 체크섬 확인 → `bash kisa_check_aws.sh`
+  - 쓰는 리전만: `bash kisa_check_aws.sh ap-northeast-2,us-east-1`
+  - 결과 `<별칭>_aws_<일시>.txt` 를 CloudShell 의 파일 다운로드로 받아 업로드
+- 판정 기준(요약): 미사용 90일 초과 계정·키, root 사용·키, MFA, 비밀번호 복잡성(2종류 10자·3종류 8자), EC2·VPC 전체 권한의 사용자 직접 부여, Public 서브넷만 있는 VPC, 공인 IP·공개 RDS, 0.0.0.0/0 관리·DB 포트, S3 공개, RDS 암호화·로그·백업, ELB HTTP·TLS 1.0/1.1, 모든 리전 CloudTrail, VPC Flow Logs, S3 접근 로그, 로그 보관 365일, GuardDuty·알림
+- 담당자 확인이 필요한 점: 퇴사자 계정 대조(CA-01), 고객 관리형 정책(CA-05·06), 보안 그룹 정기 검토 기록(CA-09), 백업 대상 포함 여부(CA-18), IAM Identity Center 잠금 정책(CA-04)
+- 파일럿 때 실제 계정 결과 파일을 받아 판정을 보정한다(지금은 가짜 AWS CLI 응답으로만 검증).
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

@@ -1,0 +1,123 @@
+[START] OS=AWS HOSTNAME=kc-prod DATE=2026-12-03T14:06:34+0000 SCRIPT=kisa_check_aws VERSION=1.0.0
+[INFO] DISTRO=AWS account 111122223333
+[INFO] REGIONS=ap-northeast-2,us-east-1
+
+==== CA-01 BEGIN ====
+$ aws iam get-credential-report (콘솔 로그인·액세스 키 미사용 일수, 기준 90일)
+IDLE_LIMIT=90
+USER=admin.kim CONSOLE=true IDLE_DAYS=3 MFA=true KEY_A=false KEY_A_IDLE_DAYS=N/A KEY_B=false KEY_B_IDLE_DAYS=N/A
+USER=ci-deploy CONSOLE=false IDLE_DAYS=N/A MFA=false KEY_A=true KEY_A_IDLE_DAYS=1 KEY_B=false KEY_B_IDLE_DAYS=N/A
+==== CA-01 END ====
+
+==== CA-02 BEGIN ====
+$ aws iam get-credential-report (root 계정 사용·액세스 키)
+ROOT=1 MFA=true KEY_A=false KEY_B=false LAST_LOGIN_DAYS=200
+$ aws iam list-entities-for-policy AdministratorAccess
+POLICY=AdministratorAccess GROUP=Admins
+POLICY=AdministratorAccess ROLE=OrganizationAccountAccessRole
+==== CA-02 END ====
+
+==== CA-03 BEGIN ====
+$ aws iam get-credential-report (MFA)
+ROOT=1 MFA=true KEY_A=false KEY_B=false LAST_LOGIN_DAYS=200
+USER=admin.kim CONSOLE=true IDLE_DAYS=3 MFA=true KEY_A=false KEY_A_IDLE_DAYS=N/A KEY_B=false KEY_B_IDLE_DAYS=N/A
+USER=ci-deploy CONSOLE=false IDLE_DAYS=N/A MFA=false KEY_A=true KEY_A_IDLE_DAYS=1 KEY_B=false KEY_B_IDLE_DAYS=N/A
+==== CA-03 END ====
+
+==== CA-04 BEGIN ====
+$ aws iam get-account-password-policy
+PASSWORD_POLICY=set MIN_LENGTH=14 UPPER=True LOWER=True NUMBERS=True SYMBOLS=True MAX_AGE=90 REUSE=5
+LOCKOUT=not_supported_by_iam
+==== CA-04 END ====
+
+==== CA-05 BEGIN ====
+$ aws iam list-entities-for-policy AmazonEC2FullAccess PowerUserAccess
+POLICY=AmazonEC2FullAccess GROUP=InfraOps
+==== CA-05 END ====
+
+==== CA-06 BEGIN ====
+$ aws iam list-entities-for-policy AmazonVPCFullAccess NetworkAdministrator PowerUserAccess
+POLICY=AmazonVPCFullAccess GROUP=InfraOps
+==== CA-06 END ====
+
+==== CA-07 BEGIN ====
+$ aws ec2 describe-route-tables/describe-subnets/describe-instances (리전별 VPC 의 Public·Private 서브넷)
+REGION=ap-northeast-2 VPC=vpc-1 PUBLIC_SUBNETS=1 PRIVATE_SUBNETS=1 INSTANCES=1
+REGION=us-east-1 VPC=vpc-def PUBLIC_SUBNETS=1 PRIVATE_SUBNETS=0 INSTANCES=0
+==== CA-07 END ====
+
+==== CA-08 BEGIN ====
+$ aws ec2 describe-instances (공인 IP 보유 인스턴스)
+REGION=ap-northeast-2 INSTANCE=i-0web PUBLIC_IP=no
+$ aws rds describe-db-instances (PubliclyAccessible)
+REGION=ap-northeast-2 DB=orders-db ENGINE=mysql PUBLIC=False ENCRYPTED=True BACKUP_RETENTION=7 LOG_EXPORTS=error,audit,slowquery
+==== CA-08 END ====
+
+==== CA-09 BEGIN ====
+$ aws ec2 describe-security-groups (0.0.0.0/0·::/0 허용 규칙)
+REGION=ap-northeast-2 SG=sg-web PROTO=tcp FROM=443 TO=443 SOURCE=any
+==== CA-09 END ====
+
+==== CA-10 BEGIN ====
+$ aws s3control get-public-access-block (계정)
+ACCOUNT_BLOCK=all
+$ aws s3api get-public-access-block/get-bucket-policy-status/get-bucket-acl (버킷)
+BUCKET=kc-web-assets BLOCK=all POLICY_PUBLIC=False ACL_PUBLIC=0
+BUCKET=kc-logs BLOCK=all POLICY_PUBLIC=False ACL_PUBLIC=0
+==== CA-10 END ====
+
+==== CA-11 BEGIN ====
+$ aws rds describe-db-instances/describe-db-clusters (StorageEncrypted)
+REGION=ap-northeast-2 DB=orders-db ENGINE=mysql PUBLIC=False ENCRYPTED=True BACKUP_RETENTION=7 LOG_EXPORTS=error,audit,slowquery
+==== CA-11 END ====
+
+==== CA-12 BEGIN ====
+$ aws elbv2 describe-listeners / aws elb describe-load-balancers (리스너 프로토콜·TLS 정책)
+REGION=ap-northeast-2 LB=web-alb TYPE=application LISTENER=HTTP PORT=80 POLICY=- ACTION=redirect
+REGION=ap-northeast-2 LB=web-alb TYPE=application LISTENER=HTTPS PORT=443 POLICY=ELBSecurityPolicy-TLS13-1-2-2021-06 ACTION=forward
+==== CA-12 END ====
+
+==== CA-13 BEGIN ====
+$ aws cloudtrail describe-trails / get-trail-status
+TRAIL=org-trail MULTI_REGION=true LOGGING=true CLOUDWATCH=yes
+==== CA-13 END ====
+
+==== CA-14 BEGIN ====
+$ aws ec2 describe-flow-logs (VPC Flow Logs)
+REGION=ap-northeast-2 VPC=vpc-1 FLOW_LOG=yes INSTANCES=1
+REGION=us-east-1 VPC=vpc-def FLOW_LOG=no INSTANCES=0
+==== CA-14 END ====
+
+==== CA-15 BEGIN ====
+$ aws rds describe-db-instances/describe-db-clusters (EnabledCloudwatchLogsExports)
+REGION=ap-northeast-2 DB=orders-db ENGINE=mysql PUBLIC=False ENCRYPTED=True BACKUP_RETENTION=7 LOG_EXPORTS=error,audit,slowquery
+==== CA-15 END ====
+
+==== CA-16 BEGIN ====
+$ aws s3api get-bucket-logging
+BUCKET=kc-web-assets LOGGING=on TARGET=kc-logs
+BUCKET=kc-logs LOGGING=off TARGET=-
+==== CA-16 END ====
+
+==== CA-17 BEGIN ====
+$ aws cloudtrail describe-trails / s3api get-bucket-lifecycle-configuration (CloudTrail 로그 버킷 만료일)
+TRAIL=org-trail LOGGING=true EXPIRATION_DAYS=none
+$ aws logs describe-log-groups (보관 기간이 365일 미만인 로그 그룹, 최대 200개)
+REGION=ap-northeast-2 LOG_GROUPS=2 SHORT_RETENTION=0
+REGION=us-east-1 LOG_GROUPS=0 SHORT_RETENTION=0
+==== CA-17 END ====
+
+==== CA-18 BEGIN ====
+$ aws backup list-backup-plans / dlm get-lifecycle-policies / rds BackupRetentionPeriod
+REGION=ap-northeast-2 BACKUP_PLANS=1 DLM_POLICIES=0 INSTANCES=1
+REGION=ap-northeast-2 DB=orders-db ENGINE=mysql PUBLIC=False ENCRYPTED=True BACKUP_RETENTION=7 LOG_EXPORTS=error,audit,slowquery
+REGION=us-east-1 BACKUP_PLANS=0 DLM_POLICIES=0 INSTANCES=0
+==== CA-18 END ====
+
+==== CA-19 BEGIN ====
+$ aws guardduty get-detector / cloudwatch describe-alarms / events list-rules
+REGION=ap-northeast-2 GUARDDUTY=ENABLED ALARMS_WITH_ACTIONS=2 FINDING_RULES=1 RESOURCES=2
+REGION=us-east-1 GUARDDUTY=ENABLED ALARMS_WITH_ACTIONS=0 FINDING_RULES=0 RESOURCES=0
+==== CA-19 END ====
+
+[END]

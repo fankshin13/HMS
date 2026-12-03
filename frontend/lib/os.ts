@@ -17,7 +17,8 @@ export type OsType =
   | "postgresql"
   | "aix"
   | "hpux"
-  | "solaris";
+  | "solaris"
+  | "aws";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
@@ -38,6 +39,7 @@ export const OS_TYPES: readonly OsType[] = [
   "aix",
   "hpux",
   "solaris",
+  "aws",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -59,6 +61,7 @@ export const OS_LABELS: Record<OsType, string> = {
   aix: "AIX",
   hpux: "HP-UX",
   solaris: "Solaris",
+  aws: "AWS",
 };
 
 export function isDbms(os: string | null | undefined): boolean {

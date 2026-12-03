@@ -32,7 +32,7 @@ def test_every_item_has_a_default_control(db: psycopg.Connection) -> None:
         "(select 1 from isms_default_mappings d where d.item_code = g.item_code)"
     ).fetchall()
     assert unmapped == []
-    assert _one(db, "select count(*) from isms_controls") == 20
+    assert _one(db, "select count(*) from isms_controls") == 23
     assert _one(
         db,
         "select array_agg(control_code order by control_code) from isms_default_mappings "

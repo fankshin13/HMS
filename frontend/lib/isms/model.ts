@@ -121,6 +121,7 @@ export const ITEM_GROUPS = [
   { prefix: "WEB", label: "웹 서비스" },
   { prefix: "N", label: "네트워크 장비" },
   { prefix: "S", label: "보안 장비" },
+  { prefix: "CA", label: "클라우드(AWS)" },
 ] as const;
 
 export function itemPrefix(code: string): string {

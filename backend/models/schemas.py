@@ -43,6 +43,7 @@ class OsFamily(StrEnum):
     AIX = "aix"
     HPUX = "hpux"
     SOLARIS = "solaris"
+    AWS = "aws"
 
 
 class AssessmentStatus(StrEnum):
@@ -76,6 +77,9 @@ class ComplianceCategory(StrEnum):
     ACCESS_MANAGEMENT = "access_management"
     OPTION_MANAGEMENT = "option_management"
     FUNCTION_MANAGEMENT = "function_management"
+    PRIVILEGE_MANAGEMENT = "privilege_management"
+    VIRTUAL_RESOURCE_MANAGEMENT = "virtual_resource_management"
+    OPERATION_MANAGEMENT = "operation_management"
 
 
 class ItemStatus(StrEnum):

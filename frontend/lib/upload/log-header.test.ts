@@ -151,4 +151,18 @@ describe("스크립트 버전", () => {
       });
     }
   });
+
+  it("identifies AWS account results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/aws_hardened.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "kc-prod",
+      osType: "aws",
+      osVersion: "AWS account 111122223333",
+      scriptVersion: "1.0.0",
+    });
+  });
 });

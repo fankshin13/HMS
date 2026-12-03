@@ -5,6 +5,7 @@ import {
   GitCompareArrows,
   ListChecks,
   ServerCrash,
+  ShieldCheck,
   TriangleAlert,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -119,6 +120,12 @@ export default async function AssessmentPage({
             <Link href={`${base}/compare`} className={buttonStyles.secondary}>
               <GitCompareArrows aria-hidden="true" className="size-4" />
               이전 진단과 비교
+            </Link>
+          )}
+          {run.status === "completed" && (
+            <Link href={`${base}/isms`} className={buttonStyles.secondary}>
+              <ShieldCheck aria-hidden="true" className="size-4" />
+              ISMS-P 현황
             </Link>
           )}
           <Link href={`${base}/items`} className={buttonStyles.secondary}>

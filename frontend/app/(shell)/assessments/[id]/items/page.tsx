@@ -136,6 +136,7 @@ export default async function AssessmentItemsPage({
     .eq("assessment_run_id", id);
   if (filters.asset) query = query.eq("asset_id", filters.asset);
   if (filters.status) query = query.eq("final_status", filters.status);
+  if (filters.item) query = query.eq("item_code", filters.item);
   if (filters.category)
     query = query.eq("compliance_guidelines.category", filters.category);
   const from = (filters.page - 1) * ITEM_PAGE_SIZE;

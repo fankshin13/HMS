@@ -654,6 +654,165 @@ export type Database = {
           },
         ];
       };
+      isms_controls: {
+        Row: {
+          code: string;
+          description: string;
+          domain: string;
+          name: string;
+          sort_order: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: string;
+          description: string;
+          domain: string;
+          name: string;
+          sort_order: number;
+        };
+        Update: {
+          code?: string;
+          description?: string;
+          domain?: string;
+          name?: string;
+          sort_order?: number;
+        };
+        Relationships: [];
+      };
+      isms_default_mappings: {
+        Row: {
+          control_code: string;
+          item_code: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          control_code: string;
+          item_code: string;
+        };
+        Update: {
+          control_code?: string;
+          item_code?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "isms_default_mappings_control_code_fkey";
+            columns: ["control_code"];
+            isOneToOne: false;
+            referencedRelation: "isms_controls";
+            referencedColumns: ["code"];
+          },
+          {
+            foreignKeyName: "isms_default_mappings_item_code_fkey";
+            columns: ["item_code"];
+            isOneToOne: false;
+            referencedRelation: "compliance_guidelines";
+            referencedColumns: ["item_code"];
+          },
+        ];
+      };
+      isms_mapping_events: {
+        Row: {
+          after_codes: string[];
+          before_codes: string[];
+          changed_by: string;
+          created_at: string;
+          id: string;
+          is_default: boolean;
+          item_code: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          after_codes: string[];
+          before_codes: string[];
+          changed_by: string;
+          created_at?: string;
+          id?: string;
+          is_default: boolean;
+          item_code: string;
+          tenant_id: string;
+        };
+        Update: {
+          after_codes?: string[];
+          before_codes?: string[];
+          changed_by?: string;
+          created_at?: string;
+          id?: string;
+          is_default?: boolean;
+          item_code?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "isms_mapping_events_item_code_fkey";
+            columns: ["item_code"];
+            isOneToOne: false;
+            referencedRelation: "compliance_guidelines";
+            referencedColumns: ["item_code"];
+          },
+          {
+            foreignKeyName: "isms_mapping_events_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "isms_mapping_events_user_fk";
+            columns: ["changed_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
+      isms_tenant_mappings: {
+        Row: {
+          control_codes: string[];
+          item_code: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          control_codes: string[];
+          item_code: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          control_codes?: string[];
+          item_code?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "isms_tenant_mappings_item_code_fkey";
+            columns: ["item_code"];
+            isOneToOne: false;
+            referencedRelation: "compliance_guidelines";
+            referencedColumns: ["item_code"];
+          },
+          {
+            foreignKeyName: "isms_tenant_mappings_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "isms_tenant_mappings_user_fk";
+            columns: ["updated_by", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
       override_audit_logs: {
         Row: {
           actor_user_id: string;
@@ -1582,6 +1741,31 @@ export type Database = {
           user_name: string;
         }[];
       };
+      isms_control_status: {
+        Args: { p_run_id: string };
+        Returns: {
+          accepted_count: number;
+          control_code: string;
+          description: string;
+          domain: string;
+          good_count: number;
+          item_count: number;
+          na_count: number;
+          name: string;
+          overdue_count: number;
+          sort_order: number;
+          status: string;
+          vulnerable_count: number;
+        }[];
+      };
+      isms_effective_mappings: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          control_code: string;
+          is_default: boolean;
+          item_code: string;
+        }[];
+      };
       purge_raw_diagnostic_data: {
         Args: { p_purge_reports?: boolean; p_run_id: string };
         Returns: Json;
@@ -1675,6 +1859,15 @@ export type Database = {
           p_asset_id: string;
           p_excluded?: boolean;
           p_interval_months?: number;
+        };
+        Returns: undefined;
+      };
+      set_isms_mapping: {
+        Args: {
+          p_control_codes?: string[];
+          p_item_code: string;
+          p_reset?: boolean;
+          p_tenant_id: string;
         };
         Returns: undefined;
       };

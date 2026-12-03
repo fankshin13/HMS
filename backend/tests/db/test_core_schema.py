@@ -36,6 +36,10 @@ CORE_TABLES = {
     "remediation_report_jobs",
     "access_reviews",
     "access_review_items",
+    "isms_controls",
+    "isms_default_mappings",
+    "isms_tenant_mappings",
+    "isms_mapping_events",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

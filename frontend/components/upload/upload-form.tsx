@@ -267,7 +267,8 @@ export function UploadForm({
         <FileUp aria-hidden="true" className="size-8 text-muted-foreground" />
         <p className="text-h3">점검 결과 파일을 이곳에 끌어다 놓으세요</p>
         <p className="text-body text-muted-foreground">
-          50MB 이하의 .zip, .txt, .log 파일
+          50MB 이하의 .zip, .txt, .log 파일 또는 방화벽·네트워크 장비 설정
+          파일(.conf, .cfg, .xml)
         </p>
         <input
           ref={fileInput}

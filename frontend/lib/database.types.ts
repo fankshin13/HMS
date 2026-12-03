@@ -1934,7 +1934,9 @@ export type Database = {
         | "cisco"
         | "mysql"
         | "mariadb"
-        | "postgresql";
+        | "postgresql"
+        | "fortigate"
+        | "paloalto";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -2105,6 +2107,8 @@ export const Constants = {
         "mysql",
         "mariadb",
         "postgresql",
+        "fortigate",
+        "paloalto",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

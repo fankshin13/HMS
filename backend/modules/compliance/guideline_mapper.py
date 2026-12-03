@@ -11,6 +11,7 @@ from modules.compliance.kisa_dbms_open import MARIADB_RULES, MYSQL_RULES, POSTGR
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_network_cisco import CISCO_RULES
+from modules.compliance.kisa_security_firewall import FORTIGATE_RULES, PALOALTO_RULES
 from modules.compliance.kisa_web_apache import APACHE_RULES
 from modules.compliance.kisa_web_iis import IIS_RULES
 from modules.compliance.kisa_web_tmax import JEUS_RULES, WEBTOB_RULES
@@ -29,6 +30,8 @@ RULES: dict[str, list[Rule]] = {
     "jeus": JEUS_RULES,
     "webtob": WEBTOB_RULES,
     "cisco": CISCO_RULES,
+    "fortigate": FORTIGATE_RULES,
+    "paloalto": PALOALTO_RULES,
     "mysql": MYSQL_RULES,
     "mariadb": MARIADB_RULES,
     "postgresql": POSTGRES_RULES,

@@ -38,6 +38,8 @@ class OsFamily(StrEnum):
     MYSQL = "mysql"
     MARIADB = "mariadb"
     POSTGRESQL = "postgresql"
+    FORTIGATE = "fortigate"
+    PALOALTO = "paloalto"
 
 
 class AssessmentStatus(StrEnum):

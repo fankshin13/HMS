@@ -31,6 +31,20 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "aix",
+    title: "상용 Unix 점검 스크립트",
+    supported:
+      "AIX 6.1 이상 · HP-UX 11i v2·v3 · Solaris 10·11 (하나의 스크립트가 OS 를 자동으로 구분, ksh 로 실행)",
+    fileName: "kisa_check_unix.sh",
+    steps: (file: string) => [
+      {
+        label: "체크섬 확인 (AIX · Solaris · HP-UX)",
+        command: `csum -h SHA256 ${file}   # Solaris: digest -a sha256 ${file} / HP-UX: openssl dgst -sha256 ${file}`,
+      },
+      { label: "root 로 로그인한 뒤 ksh 로 실행", command: `ksh ${file}` },
+    ],
+  },
+  {
     os: "windows",
     title: "Windows 점검 스크립트",
     supported: "Windows Server 2016 이상",
@@ -223,9 +237,15 @@ export async function latestScriptVersions(): Promise<
   Partial<Record<OsType, string>>
 > {
   const packages = await listScriptPackages();
-  return Object.fromEntries(
+  const latest: Partial<Record<OsType, string>> = Object.fromEntries(
     packages
       .filter((p) => /^\d+(\.\d+)*$/.test(p.version))
       .map((p) => [p.os, p.version]),
   );
+  // 상용 Unix 스크립트 하나가 AIX·HP-UX·Solaris 를 모두 점검한다
+  if (latest.aix) {
+    latest.hpux = latest.aix;
+    latest.solaris = latest.aix;
+  }
+  return latest;
 }

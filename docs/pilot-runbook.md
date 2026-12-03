@@ -23,6 +23,20 @@ sudo bash kisa_check_linux.sh
 - 자동으로 최저 우선순위(`nice 19`, `ionice best-effort 7`)로 실행된다. 업무 부하가 높으면 시간이 더 걸릴 수 있다.
 - 실행 시간을 서버 목록에 기록한다(1단계 결과로 이후 일정 산정).
 
+### AIX · HP-UX · Solaris (상용 Unix 스크립트 1.0.0 이상, root 로 실행)
+- 지원: AIX 6.1 이상, HP-UX 11i v2·v3, Solaris 10·11. 스크립트 하나(`kisa_check_unix.sh`)가 OS 를 자동으로 구분한다.
+- root 로 로그인한 뒤 **ksh 로** 실행한다(Solaris 10 의 /bin/sh 는 구형 Bourne 셸이라 동작하지 않음).
+```
+ksh kisa_check_unix.sh
+```
+- 체크섬: AIX `csum -h SHA256`, Solaris `digest -a sha256`, HP-UX `openssl dgst -sha256`.
+- 읽기 전용이며 비밀번호 해시는 알고리즘 종류·개수만, SNMP Community 는 기본값 여부·복잡도만 남긴다.
+  전체 파일시스템 검색(U-15·U-23·U-25)이 있어 대형 서버는 수 분~수십 분 걸릴 수 있다(최저 우선순위로 실행).
+- 자동 판정이 어려워 담당자가 확정하는 항목: U-64(패치 — AIX TL·SP, HP-UX QPK, Solaris SRU 최신 여부),
+  HP-UX·Solaris 의 U-07(장기 미사용 계정 — `last` 로 확인). AIX 는 `lsuser time_last_login` 으로 자동 판정.
+- 시작 스크립트(U-17)는 AIX·HP-UX 관례대로 소유자 root·bin·sys 를 허용한다.
+- Solaris 는 hosts.deny 만으로는 적용되지 않으므로 `inetadm -M tcp_wrappers=TRUE` 여부까지 U-28 에서 본다.
+
 ### Windows (스크립트 1.2.1 이상)
 - 관리자 권한 명령 프롬프트에서:
 ```

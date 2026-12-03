@@ -46,6 +46,9 @@ const schema = z.object({
         "mysql",
         "mariadb",
         "postgresql",
+        "aix",
+        "hpux",
+        "solaris",
       ])
       .optional()
       .catch(undefined),

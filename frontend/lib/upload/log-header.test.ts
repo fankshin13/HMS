@@ -179,4 +179,18 @@ describe("스크립트 버전", () => {
       scriptVersion: "1.0.0",
     });
   });
+
+  it("identifies NCP account results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/ncp_default.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "ncp-2710",
+      osType: "ncp",
+      osVersion: "NCP account 2710 VPC region KR",
+      scriptVersion: "1.0.0",
+    });
+  });
 });

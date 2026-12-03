@@ -163,6 +163,21 @@ show running-config
 - 담당자 확인이 필요한 점: 그룹 구성원(CA-05·06), Entra ID 로그인 로그 내보내기(CA-13), 스토리지 보관 수명 주기(CA-17), 백업 주기·보존 기간(CA-18)
 - 파일럿 때 실제 구독 결과 파일을 받아 판정을 보정한다(지금은 가짜 Azure CLI 응답으로만 검증).
 
+### 클라우드 — NCP (클라우드 담당자, 계정·리전마다 1회)
+
+- 점검 대상: 네이버 클라우드 플랫폼 계정 1개의 VPC 환경, 리전 1개(기본 KR), KISA 클라우드 CA-01~CA-19 (자산 이름은 `ncp-<계정 번호>` 또는 실행 인자로 지정)
+- 권한: 조회 전용 서브 계정을 만들고 API 접근을 허용한 뒤 인증키(Access Key·Secret Key)를 발급한다.
+  - 정책: 서버·VPC·Load Balancer·Cloud DB for MySQL 조회(VIEWER) 정책, Sub Account 조회, Cloud Activity Tracer 조회, Object Storage 조회
+  - API 접근 소스를 점검 PC 의 IP 로 제한하고, 점검이 끝나면 키를 비활성화하거나 삭제한다.
+- 실행: Python 3.8 이상이 있는 PC·서버 → `sha256sum kisa_check_ncp.py` → `python3 kisa_check_ncp.py` (또는 `python3 kisa_check_ncp.py KR <자산 이름>`) → 화면에서 키 입력
+  - 키는 입력 화면에 보이지 않고 파일·로그에 남지 않는다. 결과 `<자산 이름>_ncp_<일시>.txt` 를 업로드
+  - 접속 대상: `ncloud.apigw.ntruss.com`, `subaccount.apigw.ntruss.com`, `cloudactivitytracer.apigw.ntruss.com`, `kr.object.ncloudstorage.com`
+- 판정 기준(요약): 90일 미로그인 서브 계정, 관리자 정책(NCP_ADMINISTRATOR) 4개 이상, 콘솔 서브 계정 2차 인증 필수, 비밀번호 만료 90일 이하, 서버·네트워크 관리 정책의 서브 계정 직접 할당, Private 서브넷 없는 VPC, 공인 IP 서버·Public 도메인 Cloud DB, ACG 의 0.0.0.0/0 관리·DB 포트, 공개 버킷, Cloud DB 스토리지 암호화, 공개 LB 의 HTTP·TLS 1.0/1.1, Cloud Activity Tracer, Flow Log, 서버 스냅숏·Cloud DB 자동 백업
+- 담당자 확인이 필요한 점: 메인 계정 2차 인증·공유 여부(CA-02·03), 비밀번호 복잡도·잠금(CA-04), 사용자 정의 정책·그룹 구성원(CA-05·06), Cloud DB 감사 로그(CA-15), 버킷 접근 로그(CA-16), 로그 보관 기간(CA-17), NCP Backup 상품 사용 여부(CA-18), Security Monitoring·이벤트 알림(CA-19)
+  - 관리 정책 분류(이름에 SERVER·VPC_MANAGER·LOADBALANCER 등)는 이름 기준이라 파일럿 때 실제 정책 목록으로 보정한다.
+- MySQL 외 Cloud DB(PostgreSQL·MSSQL·MongoDB)는 아직 수집하지 않는다(CA-08·11·18 은 담당자 확인).
+- 파일럿 때 실제 계정 결과 파일을 받아 판정을 보정한다(지금은 가짜 NCP API 응답으로만 검증).
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

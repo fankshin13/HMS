@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Server,
+  ShieldCheck,
   SlidersHorizontal,
   UserCheck,
   Users,
@@ -88,6 +89,12 @@ export const NAVIGATION: NavigationGroup[] = [
         roles: ["owner"],
       },
       {
+        title: "ISMS-P 대응표",
+        href: "/settings/isms",
+        icon: ShieldCheck,
+        roles: ["owner"],
+      },
+      {
         title: "권한 검토",
         href: "/settings/access-review",
         icon: UserCheck,
@@ -140,6 +147,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   team: "팀원 관리",
   "access-review": "권한 검토",
   audit: "접속·작업 기록",
+  isms: "ISMS-P",
 };
 
 // 하위 페이지가 없는 경로 구간은 링크하지 않는다.

@@ -18,6 +18,12 @@ export const itemFiltersSchema = z.object({
   asset: z.string().uuid().optional().catch(undefined),
   status: z.enum(["good", "vulnerable", "na"]).optional().catch(undefined),
   category: z.enum(CATEGORY_VALUES).optional().catch(undefined),
+  // 진단 항목 코드(ISMS-P 현황 등에서 특정 항목으로 바로 이동)
+  item: z
+    .string()
+    .regex(/^[A-Z]{1,3}-\d{2}$/)
+    .optional()
+    .catch(undefined),
   page: z.coerce.number().int().min(1).catch(1),
 });
 
@@ -39,6 +45,7 @@ export function parseItemFilters(
     asset: firstParam(raw.asset),
     status: firstParam(raw.status),
     category: firstParam(raw.category),
+    item: firstParam(raw.item),
     page: firstParam(raw.page),
   });
 }
@@ -53,6 +60,7 @@ export function itemsHref(
   if (filters.asset) params.set("asset", filters.asset);
   if (filters.status) params.set("status", filters.status);
   if (filters.category) params.set("category", filters.category);
+  if (filters.item) params.set("item", filters.item);
   if (filters.page > 1 && !("page" in extra))
     params.set("page", String(filters.page));
   const query = params.toString();

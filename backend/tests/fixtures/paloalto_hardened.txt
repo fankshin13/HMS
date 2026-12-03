@@ -1,0 +1,53 @@
+[START] OS=PaloAlto HOSTNAME=PA-CORE-02 DATE=2026-12-03 SCRIPT=paloalto_config VERSION=1.0.0
+[INFO] PRODUCT_VERSION=PAN-OS 11.1.4
+==== CONFIG BEGIN ====
+mgt-config users secadm phash (가림)
+mgt-config users secadm permissions role-based superuser yes
+mgt-config users auditor phash (가림)
+mgt-config users auditor permissions role-based superreader yes
+mgt-config password-complexity enabled yes
+mgt-config password-complexity minimum-length 10
+mgt-config password-complexity minimum-uppercase-letters 1
+mgt-config password-complexity minimum-lowercase-letters 1
+mgt-config password-complexity minimum-numeric-letters 1
+mgt-config password-complexity minimum-special-characters 1
+mgt-config password-complexity password-change-period-block 90
+shared log-settings syslog siem server siem-01 server 10.20.0.60
+shared log-settings syslog siem server siem-01 transport UDP
+shared log-settings syslog siem server siem-01 port 514
+shared log-settings system match-list all-system send-syslog siem
+shared log-settings system match-list all-system filter "All Logs"
+deviceconfig system hostname PA-CORE-02
+deviceconfig system permitted-ip 10.20.0.0/24
+deviceconfig system ntp-servers primary-ntp-server ntp-server-address 10.20.0.123
+deviceconfig system service disable-telnet yes
+deviceconfig system service disable-http yes
+deviceconfig system snmp-setting access-setting version v3 users nms authpwd (가림)
+deviceconfig system snmp-setting access-setting version v3 users nms privpwd (가림)
+deviceconfig setting management idle-timeout 10
+deviceconfig setting management admin-lockout failed-attempts 5
+deviceconfig setting management admin-lockout lockout-time 30
+network profiles interface-management-profile ping-only ping yes
+network profiles zone-protection-profile zp-untrust flood tcp-syn enable yes
+zone trust network layer3 ethernet1/2
+zone dmz network layer3 ethernet1/3
+zone untrust network layer3 ethernet1/1
+zone untrust network zone-protection-profile zp-untrust
+rulebase security rules web-in from untrust
+rulebase security rules web-in to dmz
+rulebase security rules web-in source any
+rulebase security rules web-in destination web-srv
+rulebase security rules web-in application ssl
+rulebase security rules web-in service application-default
+rulebase security rules web-in action allow
+rulebase security rules web-in profile-setting group strict
+rulebase security rules web-in log-setting default
+rulebase security rules deny-all from any
+rulebase security rules deny-all to any
+rulebase security rules deny-all source any
+rulebase security rules deny-all destination any
+rulebase security rules deny-all application any
+rulebase security rules deny-all service any
+rulebase security rules deny-all action deny
+==== CONFIG END ====
+[END]

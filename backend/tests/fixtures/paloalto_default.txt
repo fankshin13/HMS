@@ -1,0 +1,57 @@
+[START] OS=PaloAlto HOSTNAME=PA-EDGE-01 DATE=2026-12-03 SCRIPT=paloalto_config VERSION=1.0.0
+[INFO] PRODUCT_VERSION=PAN-OS 10.2.4
+==== CONFIG BEGIN ====
+mgt-config users admin phash (가림)
+mgt-config users admin permissions role-based superuser yes
+mgt-config users ops phash (가림)
+mgt-config users ops permissions role-based superuser yes
+shared log-settings
+deviceconfig system hostname PA-EDGE-01
+deviceconfig system ip-address 192.168.1.1
+deviceconfig system service disable-telnet no
+deviceconfig system service disable-http no
+deviceconfig system snmp-setting access-setting version v2c snmp-community-string (가림:len=6,classes=1,default=1)
+deviceconfig setting management idle-timeout 60
+network profiles interface-management-profile allow-all http yes
+network profiles interface-management-profile allow-all telnet yes
+network profiles interface-management-profile allow-all https yes
+network profiles interface-management-profile allow-all ping yes
+network interface ethernet ethernet1/1 layer3 interface-management-profile allow-all
+network ike crypto-profiles
+network ike gateway branch authentication pre-shared-key key (가림)
+zone trust network layer3 ethernet1/2
+zone untrust network layer3 ethernet1/1
+rulebase security rules allow-any from any
+rulebase security rules allow-any to any
+rulebase security rules allow-any source any
+rulebase security rules allow-any destination any
+rulebase security rules allow-any application any
+rulebase security rules allow-any service any
+rulebase security rules allow-any action allow
+rulebase security rules allow-any log-end no
+rulebase security rules web from trust
+rulebase security rules web to untrust
+rulebase security rules web source any
+rulebase security rules web destination any
+rulebase security rules web application web-browsing
+rulebase security rules web application ssl
+rulebase security rules web service application-default
+rulebase security rules web action allow
+rulebase security rules web-copy from trust
+rulebase security rules web-copy to untrust
+rulebase security rules web-copy source any
+rulebase security rules web-copy destination any
+rulebase security rules web-copy application web-browsing
+rulebase security rules web-copy application ssl
+rulebase security rules web-copy service application-default
+rulebase security rules web-copy action allow
+rulebase security rules legacy from untrust
+rulebase security rules legacy to trust
+rulebase security rules legacy source any
+rulebase security rules legacy destination 10.0.0.5
+rulebase security rules legacy application ms-ds-smb
+rulebase security rules legacy service application-default
+rulebase security rules legacy action allow
+rulebase security rules legacy disabled yes
+==== CONFIG END ====
+[END]

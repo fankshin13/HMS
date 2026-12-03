@@ -146,6 +146,40 @@ export default async function ScriptsPage() {
               </li>
             </ul>
           </section>
+
+          <section
+            aria-labelledby="firewall-title"
+            className="flex flex-col gap-2"
+          >
+            <h2 id="firewall-title" className="text-h3">
+              보안 장비(FortiGate·Palo Alto 방화벽)
+            </h2>
+            <p className="text-body text-muted-foreground">
+              장비에는 스크립트를 설치하지 않습니다. 관리 화면에서 설정 파일을
+              내려받아 그대로 올리세요(여러 대는 .zip 으로 묶어 한 번에).
+            </p>
+            <ul className="flex list-disc flex-col gap-1 pl-5 text-body text-muted-foreground">
+              <li>
+                FortiGate: 관리자 메뉴 → 설정 → 백업(.conf), 또는 CLI{" "}
+                <code className="font-mono">show full-configuration</code> 결과
+                저장
+              </li>
+              <li>
+                Palo Alto: Device → Setup → Operations → &quot;Export named
+                configuration snapshot&quot;(running-config.xml)
+              </li>
+              <li>
+                업로드 화면이 비밀번호·키·인증서 개인키·SNMP Community 값을
+                브라우저에서 항상 가린 뒤 전송합니다. FortiGate 설정 백업은
+                암호화하지 않은 상태로 내려받아야 합니다.
+              </li>
+              <li>
+                미사용 계정·패치·정책 백업·이상징후 모니터링 등 설정만으로 알 수
+                없는 항목은 &quot;수동 확인&quot;으로 표시되며, 담당자 확인 후
+                판정을 변경해 확정합니다.
+              </li>
+            </ul>
+          </section>
         </div>
       )}
     </>

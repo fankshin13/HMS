@@ -1,0 +1,122 @@
+<?xml version="1.0"?>
+<config version="11.1.0" urldb="paloaltonetworks" detail-version="11.1.4">
+  <mgt-config>
+    <users>
+      <entry name="secadm">
+        <phash>$5$qrstuvwx$CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC</phash>
+        <permissions><role-based><superuser>yes</superuser></role-based></permissions>
+      </entry>
+      <entry name="auditor">
+        <phash>$5$yzabcdef$DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD</phash>
+        <permissions><role-based><superreader>yes</superreader></role-based></permissions>
+      </entry>
+    </users>
+    <password-complexity>
+      <enabled>yes</enabled>
+      <minimum-length>10</minimum-length>
+      <minimum-uppercase-letters>1</minimum-uppercase-letters>
+      <minimum-lowercase-letters>1</minimum-lowercase-letters>
+      <minimum-numeric-letters>1</minimum-numeric-letters>
+      <minimum-special-characters>1</minimum-special-characters>
+      <password-change-period-block>90</password-change-period-block>
+    </password-complexity>
+  </mgt-config>
+  <shared>
+    <log-settings>
+      <syslog>
+        <entry name="siem">
+          <server>
+            <entry name="siem-01"><server>10.20.0.60</server><transport>UDP</transport><port>514</port></entry>
+          </server>
+        </entry>
+      </syslog>
+      <system>
+        <match-list>
+          <entry name="all-system"><send-syslog><member>siem</member></send-syslog><filter>All Logs</filter></entry>
+        </match-list>
+      </system>
+    </log-settings>
+  </shared>
+  <devices>
+    <entry name="localhost.localdomain">
+      <deviceconfig>
+        <system>
+          <hostname>PA-CORE-02</hostname>
+          <permitted-ip>
+            <entry name="10.20.0.0/24"/>
+          </permitted-ip>
+          <ntp-servers>
+            <primary-ntp-server><ntp-server-address>10.20.0.123</ntp-server-address></primary-ntp-server>
+          </ntp-servers>
+          <service>
+            <disable-telnet>yes</disable-telnet>
+            <disable-http>yes</disable-http>
+          </service>
+          <snmp-setting>
+            <access-setting>
+              <version>
+                <v3>
+                  <users><entry name="nms"><authpwd>-AQ==zzz</authpwd><privpwd>-AQ==yyy</privpwd></entry></users>
+                </v3>
+              </version>
+            </access-setting>
+          </snmp-setting>
+        </system>
+        <setting>
+          <management>
+            <idle-timeout>10</idle-timeout>
+            <admin-lockout>
+              <failed-attempts>5</failed-attempts>
+              <lockout-time>30</lockout-time>
+            </admin-lockout>
+          </management>
+        </setting>
+      </deviceconfig>
+      <network>
+        <profiles>
+          <interface-management-profile>
+            <entry name="ping-only"><ping>yes</ping></entry>
+          </interface-management-profile>
+          <zone-protection-profile>
+            <entry name="zp-untrust"><flood><tcp-syn><enable>yes</enable></tcp-syn></flood></entry>
+          </zone-protection-profile>
+        </profiles>
+      </network>
+      <vsys>
+        <entry name="vsys1">
+          <zone>
+            <entry name="trust"><network><layer3><member>ethernet1/2</member></layer3></network></entry>
+            <entry name="dmz"><network><layer3><member>ethernet1/3</member></layer3></network></entry>
+            <entry name="untrust"><network><layer3><member>ethernet1/1</member></layer3><zone-protection-profile>zp-untrust</zone-protection-profile></network></entry>
+          </zone>
+          <rulebase>
+            <security>
+              <rules>
+                <entry name="web-in">
+                  <from><member>untrust</member></from>
+                  <to><member>dmz</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>web-srv</member></destination>
+                  <application><member>ssl</member></application>
+                  <service><member>application-default</member></service>
+                  <action>allow</action>
+                  <profile-setting><group><member>strict</member></group></profile-setting>
+                  <log-setting>default</log-setting>
+                </entry>
+                <entry name="deny-all">
+                  <from><member>any</member></from>
+                  <to><member>any</member></to>
+                  <source><member>any</member></source>
+                  <destination><member>any</member></destination>
+                  <application><member>any</member></application>
+                  <service><member>any</member></service>
+                  <action>deny</action>
+                </entry>
+              </rules>
+            </security>
+          </rulebase>
+        </entry>
+      </vsys>
+    </entry>
+  </devices>
+</config>

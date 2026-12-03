@@ -30,6 +30,10 @@ export const ACL_ACCOUNT_REGEX =
 // Cisco 설정의 로컬 계정 이름 (username <이름> ...)
 export const CISCO_USERNAME_REGEX = /^(\s*username\s+)(\S+)/gm;
 
+// 방화벽 관리자 계정 이름 (FortiGate: system admin "<이름>" …, Palo Alto: mgt-config users <이름> …)
+export const FIREWALL_ADMIN_REGEX =
+  /^((?:system admin|mgt-config users) "?)([A-Za-z0-9_.@$#-]+)/gm;
+
 // DBMS 객체 이름 앞의 스키마(=계정) 이름 (OBJECT=APP.ORDERS 의 APP)
 export const DB_SCHEMA_REGEX = /\b(OBJECT=)([A-Za-z0-9_$#]+)(?=\.)/g;
 
@@ -238,6 +242,7 @@ export class MaskingSession {
         .replace(DB_ACCOUNT_REGEX, maskPrefixed)
         .replace(ACL_ACCOUNT_REGEX, maskPrefixed)
         .replace(CISCO_USERNAME_REGEX, maskPrefixed)
+        .replace(FIREWALL_ADMIN_REGEX, maskPrefixed)
         .replace(DB_SCHEMA_REGEX, maskPrefixed);
       // 같은 이름은 어디에 나오든 같은 가명이 되어야 소유자 비교 같은 판정이 유지된다
       processedText = processedText

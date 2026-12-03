@@ -86,3 +86,32 @@ describe("prepareUpload", () => {
     expect(elapsed).toBeLessThan(5000);
   }, 20_000);
 });
+
+describe("prepareUpload with firewall configs", () => {
+  it("wraps .conf/.xml backups, hides secrets and sends them as .txt", async () => {
+    const { readFileSync } = await import("node:fs");
+    const raw = `${__dirname}/../../../backend/tests/fixtures/raw`;
+    const zip = zipSync({
+      "FGT-EDGE-01.conf": readFileSync(`${raw}/fortigate_default.conf`),
+      "running-config.xml": readFileSync(`${raw}/paloalto_default.xml`),
+    });
+    const prepared = await prepareUpload("firewalls.zip", zip, {
+      maskIp: false,
+      maskUsernames: false,
+    });
+    const sent = extractLogFiles(prepared.payloadName, prepared.payload);
+    expect(sent.map((f) => f.name).sort()).toEqual([
+      "FGT-EDGE-01.conf.txt",
+      "running-config.xml.txt",
+    ]);
+    const text = sent.map((f) => f.text).join("\n");
+    expect(text).not.toContain("SH2nlSm9");
+    expect(text).not.toContain("$5$abcdefgh");
+    expect(
+      prepared.logs.map((l) => [l.hostname, l.osType, l.parseStatus]).sort(),
+    ).toEqual([
+      ["FGT-EDGE-01", "fortigate", "success"],
+      ["PA-EDGE-01", "paloalto", "success"],
+    ]);
+  });
+});

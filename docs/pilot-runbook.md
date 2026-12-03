@@ -117,6 +117,16 @@ show running-config
 - 설정 끝 `end` 줄이 없으면 잘린 파일로 격리된다.
 - 경계 라우터 전용 항목(N-22 스푸핑 방지·N-23 DDoS)은 내부 스위치면 '해당없음'으로 판정 변경, 패치(N-12)는 Cisco PSIRT 확인 후 확정.
 
+### 보안 장비 — FortiGate · Palo Alto 방화벽 (보안 담당자, 스크립트 없음)
+- FortiGate: System → Configuration → Backup 으로 `.conf` 를 받는다(**암호화 해제** 상태로). CLI 라면 `show full-configuration` 결과를 텍스트로 저장.
+  기본값이 생략된 `show` 결과도 되지만, 잠금 횟수·유휴 시간·NTP 는 FortiOS 기본값으로 판단한다.
+- Palo Alto: Device → Setup → Operations → Export named configuration snapshot 으로 `.xml` 을 받는다(Panorama 관리 장비는 장비 자체 running-config).
+- `.conf`·`.cfg`·`.xml` 을 그대로(또는 zip 으로 묶어) 신규 진단 화면에 올린다. 업로드 화면이 표준 형식(`.txt`)으로 바꾸면서
+  **비밀번호 해시·키·PSK·SNMP Community 를 항상 가리고**, 관리자 계정명은 '사용자명 가림' 선택 시 가린다(`admin` 은 기본 계정 판정용으로 유지).
+- 파일 끝(FortiGate 마지막 `end`, Palo Alto `</config>`)이 없으면 잘린 파일로 격리된다.
+- S-04(계정 관리)·S-09(패치)·S-12(로그 검토)·S-16(NAT)·S-19·S-20 은 설정만으로 판정할 수 없어 '수동 확인'으로 남는다.
+  정책 검토(S-15)는 사용 중지·중복 정책이 없으면 수동 확인, Palo Alto 로그 보관(S-11)은 원격 로그 서버 보관 기간 확인 후 확정.
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

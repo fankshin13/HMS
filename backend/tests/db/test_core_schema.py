@@ -153,6 +153,11 @@ def test_compliance_seed_matches_kisa_2026_server_items(db: psycopg.Connection) 
         "N:patch_management": 1,
         "N:log_management": 4,
         "N:function_management": 22,
+        "S:account_management": 5,
+        "S:access_management": 3,
+        "S:patch_management": 1,
+        "S:log_management": 5,
+        "S:function_management": 9,
     }
     assert _one(db, "select name from compliance_guidelines where item_code = 'U-01'") == (
         "root 계정 원격 접속 제한"

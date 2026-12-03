@@ -24,6 +24,8 @@ export const uploadResponseSchema = z.object({
             "jeus",
             "webtob",
             "cisco",
+            "fortigate",
+            "paloalto",
             "mysql",
             "mariadb",
             "postgresql",

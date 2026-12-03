@@ -1,0 +1,86 @@
+[START] OS=FortiGate HOSTNAME=FGT-EDGE-01 DATE=2026-12-03 SCRIPT=fortigate_config VERSION=1.0.0
+[INFO] PRODUCT_VERSION=FortiOS 7.2.5 build1517 (FG100F)
+==== CONFIG BEGIN ====
+system global admintimeout 30
+system global admin-lockout-threshold 10
+system global hostname "FGT-EDGE-01"
+system global timezone 80
+system global admin-https-redirect disable
+system interface wan1
+system interface wan1 ip 203.0.113.10 255.255.255.0
+system interface wan1 allowaccess ping https ssh http telnet
+system interface wan1 type physical
+system interface wan1 role wan
+system interface internal
+system interface internal ip 192.168.1.99 255.255.255.0
+system interface internal allowaccess ping https ssh http
+system interface internal type hard-switch
+system interface internal role lan
+system admin admin
+system admin admin accprofile "super_admin"
+system admin admin vdom "root"
+system admin admin password (가림)
+system admin netops
+system admin netops accprofile "super_admin"
+system admin netops vdom "root"
+system admin netops password (가림)
+system password-policy status disable
+system snmp sysinfo status enable
+system snmp community 1
+system snmp community 1 name (가림:len=6,classes=1,default=1)
+system snmp community 1 hosts 1
+system snmp community 1 hosts 1 ip 0.0.0.0 0.0.0.0
+system ntp ntpsync disable
+log memory setting status enable
+log syslogd setting status disable
+vpn ipsec phase1-interface to-branch
+vpn ipsec phase1-interface to-branch interface "wan1"
+vpn ipsec phase1-interface to-branch remote-gw 198.51.100.7
+vpn ipsec phase1-interface to-branch psksecret (가림)
+vpn certificate local web-cert
+vpn certificate local web-cert password (가림)
+vpn certificate local web-cert private-key (가림)
+vpn certificate local web-cert certificate (여러 줄·긴 값 생략)
+firewall policy 1
+firewall policy 1 name "any-any"
+firewall policy 1 srcintf "internal"
+firewall policy 1 dstintf "wan1"
+firewall policy 1 action accept
+firewall policy 1 srcaddr "all"
+firewall policy 1 dstaddr "all"
+firewall policy 1 schedule "always"
+firewall policy 1 service "ALL"
+firewall policy 1 logtraffic disable
+firewall policy 1 nat enable
+firewall policy 2
+firewall policy 2 name "web-out"
+firewall policy 2 srcintf "internal"
+firewall policy 2 dstintf "wan1"
+firewall policy 2 action accept
+firewall policy 2 srcaddr "LAN"
+firewall policy 2 dstaddr "all"
+firewall policy 2 schedule "always"
+firewall policy 2 service "HTTP" "HTTPS"
+firewall policy 2 nat enable
+firewall policy 3
+firewall policy 3 name "web-out-dup"
+firewall policy 3 srcintf "internal"
+firewall policy 3 dstintf "wan1"
+firewall policy 3 action accept
+firewall policy 3 srcaddr "LAN"
+firewall policy 3 dstaddr "all"
+firewall policy 3 schedule "always"
+firewall policy 3 service "HTTP" "HTTPS"
+firewall policy 3 nat enable
+firewall policy 4
+firewall policy 4 name "old-rule"
+firewall policy 4 status disable
+firewall policy 4 srcintf "wan1"
+firewall policy 4 dstintf "internal"
+firewall policy 4 action accept
+firewall policy 4 srcaddr "all"
+firewall policy 4 dstaddr "FILE-SRV"
+firewall policy 4 schedule "always"
+firewall policy 4 service "SMB"
+==== CONFIG END ====
+[END]

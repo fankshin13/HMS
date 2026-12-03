@@ -69,6 +69,8 @@ OS_LABELS = {
     "jeus": "JEUS",
     "webtob": "WebtoB",
     "cisco": "Cisco",
+    "fortigate": "FortiGate",
+    "paloalto": "Palo Alto",
     "mysql": "MySQL",
     "mariadb": "MariaDB",
     "postgresql": "PostgreSQL",

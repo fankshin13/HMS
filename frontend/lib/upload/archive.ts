@@ -8,7 +8,8 @@ export interface LogFile {
   sizeBytes: number;
 }
 
-const LOG_EXTENSIONS = new Set([".txt", ".log"]);
+// 결과 파일(.txt·.log)과 장비 설정 원문(.conf·.cfg·.xml, 업로드 전에 표준 형식 .txt 로 바뀜)
+const LOG_EXTENSIONS = new Set([".txt", ".log", ".conf", ".cfg", ".xml"]);
 const decoder = new TextDecoder("utf-8");
 const FIXED_MTIME = new Date("1980-01-01T00:00:00Z");
 
@@ -16,7 +17,7 @@ function baseName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 }
 
-/** 업로드 파일(.txt/.log 또는 .zip)에서 로그 텍스트 파일 목록을 꺼낸다. 압축 폭탄·과다 항목을 막는다. */
+/** 업로드 파일(.txt/.log/.conf/.cfg/.xml 또는 .zip)에서 로그 텍스트 파일 목록을 꺼낸다. 압축 폭탄·과다 항목을 막는다. */
 export function extractLogFiles(
   fileName: string,
   bytes: Uint8Array,

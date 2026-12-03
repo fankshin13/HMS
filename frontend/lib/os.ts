@@ -10,6 +10,8 @@ export type OsType =
   | "jeus"
   | "webtob"
   | "cisco"
+  | "fortigate"
+  | "paloalto"
   | "mysql"
   | "mariadb"
   | "postgresql";
@@ -25,6 +27,8 @@ export const OS_TYPES: readonly OsType[] = [
   "jeus",
   "webtob",
   "cisco",
+  "fortigate",
+  "paloalto",
   "mysql",
   "mariadb",
   "postgresql",
@@ -41,6 +45,8 @@ export const OS_LABELS: Record<OsType, string> = {
   jeus: "JEUS",
   webtob: "WebtoB",
   cisco: "Cisco",
+  fortigate: "FortiGate",
+  paloalto: "Palo Alto",
   mysql: "MySQL",
   mariadb: "MariaDB",
   postgresql: "PostgreSQL",

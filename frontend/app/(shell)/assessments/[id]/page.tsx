@@ -134,7 +134,7 @@ export default async function AssessmentPage({
           </Link>
           <Link href={`${base}/reports`} className={buttonStyles.primary}>
             <FileText aria-hidden="true" className="size-4" />
-            3종 보고서 생성·다운로드
+            4종 보고서 생성·다운로드
           </Link>
         </>
       }

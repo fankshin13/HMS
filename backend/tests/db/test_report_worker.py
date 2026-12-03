@@ -1,4 +1,4 @@
-"""보고서 조판 워커: 6개 산출물 원자적 저장·실패 처리·보존 기한 관리(실제 로컬 DB)."""
+"""보고서 조판 워커: 8개 산출물 원자적 저장·실패 처리·보존 기한 관리(실제 로컬 DB)."""
 
 import io
 import time
@@ -93,10 +93,12 @@ def test_job_produces_six_files_atomically(conn: psycopg.Connection) -> None:
     assert claimed == (run.run, run.tenant)
     summary = generate_reports(conn, run.run, run.tenant, store, now=NOW, parallel=False)
 
-    assert (summary.status, summary.files) == ("completed", 6)
+    assert (summary.status, summary.files) == ("completed", 8)
     assert sorted(p.rsplit("/", 1)[1] for p in store.objects) == [
         "detailed.docx",
         "detailed.pdf",
+        "isms.docx",
+        "isms.pdf",
         "risk_plan.docx",
         "risk_plan.pdf",
         "summary.docx",
@@ -109,7 +111,7 @@ def test_job_produces_six_files_atomically(conn: psycopg.Connection) -> None:
         "from generated_reports where assessment_run_id = %s order by 1, 2",
         (run.run,),
     ).fetchall()
-    assert len(rows) == 6 and all(r[2] > 0 and r[3] for r in rows)
+    assert len(rows) == 8 and all(r[2] > 0 and r[3] for r in rows)
     job = conn.execute(
         "select status::text, progress_percentage, current_step from report_jobs "
         "where assessment_run_id = %s",
@@ -122,6 +124,31 @@ def test_job_produces_six_files_atomically(conn: psycopg.Connection) -> None:
         xml = archive.read("word/document.xml").decode()
     assert "방화벽 대체 통제로 예외 승인" in xml and "김보안" in xml
     assert store.objects[f"{run.tenant}/{run.run}/summary.pdf"][1] == "application/pdf"
+
+
+def test_report_data_includes_isms_status_and_findings(conn: psycopg.Connection) -> None:
+    run = analyzed(conn, hosts=2)
+    data = load_report_data(conn, run.run, run.tenant, NOW)
+    assert data.isms is not None
+    controls = {c.code: c for c in data.isms.controls}
+    assert len(controls) == 20 and data.isms.changed_items == 0
+    rpc = {
+        r[0]: (r[1], r[2])
+        for r in conn.execute(
+            "select control_code, item_count, status from isms_control_status(%s)", (run.run,)
+        ).fetchall()
+    }
+    assert {k: (c.item_count, c.status) for k, c in controls.items()} == rpc
+    vulnerable = conn.execute(
+        "select count(*) from inspection_item_results r join isms_default_mappings m "
+        "on m.item_code = r.item_code where r.assessment_run_id = %s "
+        "and r.final_status = 'vulnerable'",
+        (run.run,),
+    ).fetchone()
+    mapped = [f for f in data.isms.findings if f.control_code != "2.11.2"]
+    assert vulnerable is not None and len(mapped) == vulnerable[0] > 0
+    assert "U-01" in controls["2.5.5"].item_codes
+    assert controls["2.11.2"].item_codes == []
 
 
 def test_report_data_reflects_final_results(conn: psycopg.Connection) -> None:
@@ -172,7 +199,7 @@ def test_report_includes_comparison_with_previous_run(conn: psycopg.Connection) 
 
     queue(conn, run)
     store = MemoryStore()
-    assert generate_reports(conn, run.run, run.tenant, store, now=NOW, parallel=False).files == 6
+    assert generate_reports(conn, run.run, run.tenant, store, now=NOW, parallel=False).files == 8
     for kind in ("detailed", "summary"):
         with zipfile.ZipFile(
             io.BytesIO(store.objects[f"{run.tenant}/{run.run}/{kind}.docx"][0])
@@ -245,7 +272,7 @@ def test_fifty_hosts_render_within_180_seconds(conn: psycopg.Connection) -> None
     started = time.perf_counter()
     summary = generate_reports(conn, run.run, run.tenant, MemoryStore(), now=NOW)
     elapsed = time.perf_counter() - started
-    assert (summary.status, summary.files) == ("completed", 6)
+    assert (summary.status, summary.files) == ("completed", 8)
     assert elapsed < 180, f"{elapsed:.1f}s"
 
 
@@ -271,7 +298,7 @@ def test_housekeeping_expires_reports_and_purges_raw_logs(conn: psycopg.Connecti
         (run.run,),
     )
     kept = purge_expired(conn, store, raw)
-    assert (kept.expired_reports, kept.purged_runs) == (6, 1)  # 제로 리텐션(기본값) 원본도 파기
+    assert (kept.expired_reports, kept.purged_runs) == (8, 1)  # 제로 리텐션(기본값) 원본도 파기
     assert store.objects == {}
     assert conn.execute(
         "select count(*) from report_jobs where assessment_run_id = %s", (run.run,)

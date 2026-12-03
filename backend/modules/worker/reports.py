@@ -1,7 +1,7 @@
-"""3종 보고서 조판 태스크와 보존 기한 관리.
+"""4종 보고서 조판 태스크와 보존 기한 관리.
 
 상태 전이(report_jobs): queued → rendering → completed (예외 시 failed, 원본 데이터는 보존).
-3종 × 2형식 = 6개 파일을 모두 만든 뒤에만 저장소에 올리고 generated_reports 를 한 트랜잭션으로
+4종 × 2형식 = 8개 파일을 모두 만든 뒤에만 저장소에 올리고 generated_reports 를 한 트랜잭션으로
 바꾼다(일부만 생성되는 일이 없음). 15분 넘게 rendering 인 작업은 중단된 것으로 보고 다시 선점한다.
 """
 
@@ -25,6 +25,10 @@ from modules.renderer.model import (
     Change,
     ChangeRow,
     Comparison,
+    IsmsControl,
+    IsmsFinding,
+    IsmsStatus,
+    IsmsView,
     ItemRow,
     OverrideRow,
     QuarantinedLog,
@@ -33,6 +37,7 @@ from modules.renderer.model import (
     RiskLevel,
     RiskPolicyView,
     Status,
+    TaskState,
 )
 from modules.renderer.pdf_builder import build_pdf
 from modules.renderer.reports import BUILDERS
@@ -50,6 +55,7 @@ STEPS: dict[ReportType, tuple[str, int]] = {
     "detailed": ("detailed", 15),
     "summary": ("summary", 55),
     "risk_plan": ("risk_plan", 70),
+    "isms": ("isms", 80),
 }
 
 CLAIM_JOB = """
@@ -163,6 +169,62 @@ select change, hostname, ip_address, item_code, item_name, risk_level::text,
 from public.compare_assessment_runs(%s, %s)
 """
 
+ISMS_CONTROLS = """
+select control_code, domain, name, description, item_count, good_count, vulnerable_count,
+  accepted_count, na_count, overdue_count, status
+from public.isms_control_status(%s)
+"""
+
+ISMS_ITEMS = """
+select m.control_code, array_agg(distinct m.item_code::text)
+from public.isms_effective_mappings(%s) m
+where exists (
+  select 1 from public.inspection_item_results r
+  where r.assessment_run_id = %s and r.item_code = m.item_code
+)
+group by m.control_code
+"""
+
+ISMS_FINDINGS = """
+select m.control_code, a.hostname, r.item_code, g.name, t.status::text, t.due_date,
+  coalesce(t.status in ('open', 'in_progress')
+    and t.due_date < (now() at time zone 'Asia/Seoul')::date, false)
+from public.inspection_item_results r
+join public.assets a on a.id = r.asset_id
+join public.compliance_guidelines g on g.item_code = r.item_code
+join public.isms_effective_mappings(%s) m on m.item_code = r.item_code
+left join public.remediation_tasks t
+  on t.tenant_id = r.tenant_id and t.asset_id = r.asset_id and t.item_code = r.item_code
+where r.assessment_run_id = %s and r.final_status = 'vulnerable'
+order by m.control_code, a.hostname, r.item_code
+"""
+
+ISMS_OVERDUE = """
+select a.hostname, r.item_code, g.name, t.status::text, t.due_date
+from public.inspection_item_results r
+join public.assets a on a.id = r.asset_id
+join public.compliance_guidelines g on g.item_code = r.item_code
+join public.remediation_tasks t
+  on t.tenant_id = r.tenant_id and t.asset_id = r.asset_id and t.item_code = r.item_code
+where r.assessment_run_id = %s and r.final_status = 'vulnerable'
+  and t.status in ('open', 'in_progress') and t.due_date < (now() at time zone 'Asia/Seoul')::date
+order by t.due_date, a.hostname, r.item_code
+"""
+
+ISMS_STATES: dict[str, IsmsStatus] = {
+    "compliant": "compliant",
+    "partial": "partial",
+    "noncompliant": "noncompliant",
+    "not_applicable": "not_applicable",
+}
+TASK_STATES: dict[str, TaskState] = {
+    "open": "open",
+    "in_progress": "in_progress",
+    "fixed_pending": "fixed_pending",
+    "verified": "verified",
+    "risk_accepted": "risk_accepted",
+}
+
 CHANGE_KINDS: dict[str, Change] = {c: c for c in CHANGES}
 STATUSES: dict[str, Status] = {"good": "good", "vulnerable": "vulnerable", "na": "na"}
 LEVELS: dict[str, RiskLevel] = {"high": "high", "medium": "medium", "low": "low"}
@@ -212,6 +274,50 @@ def load_comparison(conn: psycopg.Connection, run_id: UUID) -> Comparison | None
         for r in conn.execute(COMPARE, (base[0], run_id)).fetchall()
     ]
     return Comparison(base_title=base[1], base_created_at=base[2], rows=rows)
+
+
+def _item_sort_key(code: str) -> tuple[int, int]:
+    prefix, _, number = code.partition("-")
+    order = ("U", "W", "D", "WEB", "N")
+    return (order.index(prefix) if prefix in order else len(order), int(number or 0))
+
+
+def load_isms(conn: psycopg.Connection, run_id: UUID, tenant_id: UUID) -> IsmsView:
+    """ISMS-P 통제항목 이행 현황(화면과 같은 RPC)과 통제항목별 취약 판정·조치 상태."""
+    items = {
+        r[0]: sorted(r[1], key=_item_sort_key)
+        for r in conn.execute(ISMS_ITEMS, (tenant_id, run_id)).fetchall()
+    }
+    controls = [
+        IsmsControl(
+            code=r[0],
+            domain=r[1],
+            name=r[2],
+            description=r[3],
+            item_count=r[4],
+            good_count=r[5],
+            vulnerable_count=r[6],
+            accepted_count=r[7],
+            na_count=r[8],
+            overdue_count=r[9],
+            status=ISMS_STATES[r[10]],
+            item_codes=items.get(r[0], []),
+        )
+        for r in conn.execute(ISMS_CONTROLS, (run_id,)).fetchall()
+    ]
+    findings = [
+        IsmsFinding(r[0], r[1], r[2], r[3], TASK_STATES.get(r[4] or "", "none"), r[5], r[6])
+        for r in conn.execute(ISMS_FINDINGS, (tenant_id, run_id)).fetchall()
+    ]
+    # 2.11.2 는 항목 대응이 아니라 차수 전체: 기한 초과 미조치 과제를 그대로 싣는다
+    findings += [
+        IsmsFinding("2.11.2", r[0], r[1], r[2], TASK_STATES[r[3]], r[4], True)
+        for r in conn.execute(ISMS_OVERDUE, (run_id,)).fetchall()
+    ]
+    changed = conn.execute(
+        "select count(*) from public.isms_tenant_mappings where tenant_id = %s", (tenant_id,)
+    ).fetchone()
+    return IsmsView(controls, findings, int(changed[0]) if changed else 0)
 
 
 def load_report_data(
@@ -302,6 +408,7 @@ def load_report_data(
         comparison=load_comparison(conn, run_id),
         classification=run[8],
         logo_png=normalize_logo(run[9]),
+        isms=load_isms(conn, run_id, tenant_id),
     )
 
 
@@ -317,7 +424,7 @@ def render_one(kind: ReportType, data: ReportData) -> tuple[ReportType, bytes, b
 def render_all(
     data: ReportData, progress: Callable[[str, int], None], *, parallel: bool = True
 ) -> dict[tuple[ReportType, str], bytes]:
-    """3종을 모두 만든다. parallel 이면 보고서마다 프로세스를 나눠 동시에 조판한다."""
+    """4종을 모두 만든다. parallel 이면 보고서마다 프로세스를 나눠 동시에 조판한다."""
     files: dict[tuple[ReportType, str], bytes] = {}
     if parallel:
         context = multiprocessing.get_context("spawn")
@@ -327,7 +434,7 @@ def render_all(
             for done, future in enumerate(futures, start=1):
                 kind, docx, pdf = future.result()
                 files[(kind, "docx")], files[(kind, "pdf")] = docx, pdf
-                progress(STEPS[kind][0], 15 + done * 23)
+                progress(STEPS[kind][0], 15 + done * 17)
     else:
         for kind in REPORT_TYPES:
             step, percent = STEPS[kind]

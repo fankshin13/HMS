@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     template: "%s · 시스템 취약점 진단",
   },
   description:
-    "진단 스크립트 결과 업로드 한 번으로 상세·요약·위험평가 3종 보고서를 만듭니다.",
+    "진단 스크립트 결과 업로드 한 번으로 상세·요약·위험평가·ISMS-P 4종 보고서를 만듭니다.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

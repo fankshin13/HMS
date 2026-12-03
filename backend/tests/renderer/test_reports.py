@@ -1,4 +1,4 @@
-"""3종 보고서 조판: 표 분할 방지 불변식, 감사 부록, 집계, PDF 생성."""
+"""4종 보고서 조판: 표 분할 방지 불변식, 감사 부록, 집계, PDF 생성."""
 
 import io
 import zipfile
@@ -24,7 +24,14 @@ from modules.renderer.model import (
     Table,
 )
 from modules.renderer.pdf_builder import build_pdf, css_string, to_html
-from modules.renderer.reports import BUILDERS, SNIPPET_LINES, detailed, risk_plan, summary
+from modules.renderer.reports import (
+    BUILDERS,
+    SNIPPET_LINES,
+    detailed,
+    isms,
+    risk_plan,
+    summary,
+)
 from tests.renderer.sample import GENERATED, sample
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -75,6 +82,7 @@ def test_report_titles_and_korean_font(docx_files: dict[str, bytes]) -> None:
     assert "취약점 진단 상세 결과 보고서" in _text(docx_files["detailed"])
     assert "취약점 진단 결과 보고서" in _text(docx_files["summary"])
     assert "위험평가 결과 및 조치계획서" in _text(docx_files["risk_plan"])
+    assert "ISMS-P 통제항목 이행 현황 보고서" in _text(docx_files["isms"])
     fonts = _xml(docx_files["summary"]).iter(f"{W}rFonts")
     assert any(f.get(f"{W}eastAsia") == "맑은 고딕" for f in fonts)
 
@@ -303,3 +311,33 @@ def test_normalize_logo_rejects_bad_images_and_shrinks_big_ones() -> None:
 def test_pdf_with_logo_is_generated() -> None:
     data = replace(sample(2), organization="교촌에프앤비", logo_png=normalize_logo(_logo_png()))
     assert build_pdf(summary(data)).startswith(b"%PDF")
+
+
+def test_isms_report_lists_status_findings_and_mapping(docx_files: dict[str, bytes]) -> None:
+    text = _text(docx_files["isms"])
+    # 요약: 판정 대상 4개(해당없음 제외) 중 이행 1 → 25.0%, 대응표 수정 반영
+    assert "이행 1 · 부분이행 2 · 미이행 1 · 해당없음 1" in text
+    assert "25.0%" in text
+    assert "워크스페이스 수정 2개 항목" in text
+    # 미흡 사항: 부분이행·미이행 통제항목만, 조치 상태와 기한 초과 표시
+    assert "2.5.4 비밀번호 관리 — 부분이행" in text
+    assert "2.10.8 패치관리 — 미이행" in text
+    assert "2.10.9 악성코드 통제 — " not in text
+    assert "미조치 · 기한 초과" in text
+    assert "위험 수용" in text and "조치 과제 없음" in text
+    # 2.11.2 와 부록 대응표
+    assert "5. 2.11.2 취약점 점검 및 조치 — 부분이행" in text
+    assert "U-02, U-04, W-05" in text
+    assert "보안 패치 <최신>" in text  # 원문 그대로(DOCX 는 XML 이스케이프)
+
+
+def test_isms_report_without_data_explains() -> None:
+    doc = isms(replace(sample(1), isms=None))
+    texts = [getattr(b, "text", "") for b in doc.blocks]
+    assert any("대응 정보를 불러오지 못해" in t for t in texts)
+    assert build_pdf(doc)[:4] == b"%PDF"
+
+
+def test_isms_pdf_escapes_text(docs: dict[str, Document]) -> None:
+    html = to_html(docs["isms"])
+    assert "보안 패치 &lt;최신&gt;" in html

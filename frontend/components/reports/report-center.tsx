@@ -30,7 +30,7 @@ async function errorMessage(response: Response, fallback: string) {
   return body.success ? body.data.error.message : fallback;
 }
 
-/** 3종 보고서 생성·진행률·다운로드. 조판 중에는 2초마다 상태를 확인한다. */
+/** 4종 보고서 생성·진행률·다운로드. 조판 중에는 2초마다 상태를 확인한다. */
 export function ReportCenter({
   runId,
   initial,
@@ -67,7 +67,7 @@ export function ReportCenter({
         setStatus(next);
         if (next.status === "completed") {
           setNotice(
-            "3종 보고서 조판이 완료되었습니다. 지금 내려받을 수 있습니다.",
+            "4종 보고서 조판이 완료되었습니다. 지금 내려받을 수 있습니다.",
           );
         }
       } catch {
@@ -141,7 +141,7 @@ export function ReportCenter({
               aria-hidden="true"
               className="size-4 motion-safe:animate-spin"
             />
-            3종 보고서 조판 중… {status.progress_percentage}%
+            4종 보고서 조판 중… {status.progress_percentage}%
           </h2>
           <progress
             max={100}
@@ -196,7 +196,7 @@ export function ReportCenter({
                   className="size-4 motion-safe:animate-spin"
                 />
               )}
-              {busy ? "조판 진행 중…" : "3종 보고서 일괄 생성 시작"}
+              {busy ? "조판 진행 중…" : "4종 보고서 일괄 생성 시작"}
             </button>
           )
         )}
@@ -233,7 +233,7 @@ export function ReportCenter({
         {notice}
       </p>
 
-      <ul className="grid gap-3 md:grid-cols-3">
+      <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         {status.reports.map((report) => (
           <li
             key={report.report_type}
@@ -306,7 +306,7 @@ function RetentionBadge({ status }: { status: ReportStatus }) {
         className="mt-0.5 size-4 shrink-0 text-primary"
       />
       {status.zero_retention_active
-        ? "제로 리텐션 사용 중: 3종 일괄 다운로드가 끝나면 원본 진단 로그를 영구 삭제합니다. 내려받지 않아도 보고서 생성 24시간 뒤 자동 삭제됩니다."
+        ? "제로 리텐션 사용 중: 4종 일괄 다운로드가 끝나면 원본 진단 로그를 영구 삭제합니다. 내려받지 않아도 보고서 생성 24시간 뒤 자동 삭제됩니다."
         : "제로 리텐션 사용 안 함: 원본 진단 로그를 보관합니다."}
     </p>
   );
@@ -334,7 +334,7 @@ function BundleDownload({
     return (
       <a href={url} className={buttonStyles.primary}>
         <Download aria-hidden="true" className="size-4" />
-        3종 보고서 일괄 다운로드 (ZIP)
+        4종 보고서 일괄 다운로드 (ZIP)
       </a>
     );
   }
@@ -392,7 +392,7 @@ function BundleDownload({
         onClick={() => dialogRef.current?.showModal()}
       >
         <Download aria-hidden="true" className="size-4" />
-        3종 보고서 일괄 다운로드 (ZIP)
+        4종 보고서 일괄 다운로드 (ZIP)
       </button>
       <dialog
         ref={dialogRef}

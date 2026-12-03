@@ -191,6 +191,23 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "azure",
+    title: "Azure 클라우드 점검 스크립트",
+    supported:
+      "Azure 구독 1개 단위, Azure Cloud Shell(Bash, 권장)에서 구독 Reader·Security Reader 권한으로 실행(조회만)",
+    fileName: "kisa_check_azure.sh",
+    steps: (file: string) => [
+      {
+        label: "체크섬 확인 (Cloud Shell 에 업로드한 뒤)",
+        command: `sha256sum ${file}`,
+      },
+      {
+        label: "점검할 구독을 지정해 실행(생략하면 현재 선택된 구독)",
+        command: `bash ${file} "<구독 ID 또는 이름>"`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

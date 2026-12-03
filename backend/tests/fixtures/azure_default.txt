@@ -1,0 +1,141 @@
+[START] OS=Azure HOSTNAME=KC-Prod DATE=2026-12-03T14:26:16+0000 SCRIPT=kisa_check_azure VERSION=1.0.0
+[INFO] DISTRO=Azure subscription 0000aaaa-1111-2222-3333-444455556666
+
+==== CA-01 BEGIN ====
+$ az role assignment list + Microsoft Graph users signInActivity (역할이 있는 사용자, 미사용 기준 90일)
+IDLE_LIMIT=90
+USER=admin.kim ENABLED=true TYPE=Member IDLE_DAYS=2 SIGNIN=recorded ROLES=Owner
+USER=partner_x.com#EXT# IDLE_DAYS=N/A ROLES=Owner
+UNAVAILABLE=user.2 CODE=Authorization_RequestDenied
+USER=net.choi ENABLED=true TYPE=Member IDLE_DAYS=10 SIGNIN=recorded ROLES=Network_Contributor
+USER=dev.park ENABLED=true TYPE=Member IDLE_DAYS=5 SIGNIN=recorded ROLES=Contributor,Owner
+USER=old.lee ENABLED=true TYPE=Member IDLE_DAYS=200 SIGNIN=recorded ROLES=Owner
+$ az security assessment list (게스트·차단 계정 관련 권고)
+ASSESSMENT=Guest_accounts_with_owner_permissions_on_Azure_resources_should_be_removed STATUS=Unhealthy
+==== CA-01 END ====
+
+==== CA-02 BEGIN ====
+$ az role assignment list (소유자·사용자 액세스 관리자)
+RBAC_ROLE=Owner USER=admin.kim SCOPE=subscription
+RBAC_ROLE=Owner USER=dev.park SCOPE=subscription
+RBAC_ROLE=Owner USER=old.lee SCOPE=subscription
+RBAC_ROLE=Owner USER=partner_x.com#EXT# SCOPE=subscription
+$ az role definition list --custom-role-only (모든 작업 '*' 허용 사용자 지정 역할)
+CUSTOM_ROLE_ALL_ACTIONS=Super_Operator
+==== CA-02 END ====
+
+==== CA-03 BEGIN ====
+$ az security assessment list (MFA 권고)
+ASSESSMENT=Accounts_with_owner_permissions_on_Azure_resources_should_be_MFA_enabled STATUS=Unhealthy
+$ Microsoft Graph 보안 기본값·조건부 액세스(MFA 요구 정책 수)
+SECURITY_DEFAULTS=unknown
+CA_MFA_POLICIES=0
+UNAVAILABLE=secdefaults CODE=Authorization_RequestDenied
+==== CA-03 END ====
+
+==== CA-04 BEGIN ====
+$ Entra ID 비밀번호 정책(플랫폼 고정)·스마트 잠금(groupSettings LockoutThreshold)
+PASSWORD_POLICY=entra_fixed MIN_LENGTH=8 CLASSES_REQUIRED=3_of_4
+LOCKOUT_THRESHOLD=default_10
+==== CA-04 END ====
+
+==== CA-05 BEGIN ====
+$ az role assignment list (가상 머신 관리 역할)
+RBAC_ROLE=Contributor PRINCIPAL=ci-deploy SCOPE=resourceGroup
+RBAC_ROLE=Contributor USER=dev.park SCOPE=subscription
+RBAC_ROLE=Virtual_Machine_Contributor GROUP=InfraOps SCOPE=subscription
+==== CA-05 END ====
+
+==== CA-06 BEGIN ====
+$ az role assignment list (네트워크 관리 역할)
+RBAC_ROLE=Contributor PRINCIPAL=ci-deploy SCOPE=resourceGroup
+RBAC_ROLE=Contributor USER=dev.park SCOPE=subscription
+RBAC_ROLE=Network_Contributor GROUP=InfraOps SCOPE=subscription
+RBAC_ROLE=Network_Contributor USER=net.choi SCOPE=subscription
+==== CA-06 END ====
+
+==== CA-07 BEGIN ====
+$ az network vnet list / nic list (VNet 별 공인 IP 서브넷·내부 서브넷·VM 수)
+VNET=vnet-prod PUBLIC_SUBNETS=1 PRIVATE_SUBNETS=0 VMS=1
+==== CA-07 END ====
+
+==== CA-08 BEGIN ====
+$ az vm list / network nic list (공인 IP 보유 VM)
+VM=vm-web01 LOCATION=koreacentral PUBLIC_IP=yes
+$ az sql/mysql/postgres (공용 네트워크 액세스·방화벽 허용 규칙)
+DB_SERVER=sql-orders KIND=sql PUBLIC_ACCESS=Enabled FIREWALL_RULES=2 AUDIT=Disabled MIN_TLS=1.0
+DB_SERVER=my-shop KIND=mysql PUBLIC_ACCESS=Enabled FIREWALL_RULES=1 AUDIT=OFF DIAG_LOGS=0
+==== CA-08 END ====
+
+==== CA-09 BEGIN ====
+$ az network nsg show (인터넷 전체 허용 인바운드 규칙)
+NSG=nsg-app PROTO=tcp PORTS=22 SOURCE=any
+NSG=nsg-app PROTO=* PORTS=* SOURCE=any
+NSG=nsg-app PROTO=tcp PORTS=80,443 SOURCE=any
+NSG=nsg-app PROTO=tcp PORTS=3000-4000 SOURCE=any
+==== CA-09 END ====
+
+==== CA-10 BEGIN ====
+$ az storage account list (allowBlobPublicAccess·공용 네트워크 액세스)
+STORAGE=kcweb BLOB_PUBLIC=true PUBLIC_NETWORK=Enabled DEFAULT_ACTION=Allow
+STORAGE=kclogs BLOB_PUBLIC=null PUBLIC_NETWORK=Enabled DEFAULT_ACTION=Allow
+==== CA-10 END ====
+
+==== CA-11 BEGIN ====
+$ az sql db tde show / flexible-server (저장 데이터 암호화)
+DB=orders SERVER=sql-orders KIND=sql ENCRYPTED=false BACKUP=automatic
+DB=my-shop SERVER=my-shop KIND=mysql ENCRYPTED=platform BACKUP_RETENTION=7
+==== CA-11 END ====
+
+==== CA-12 BEGIN ====
+$ az storage account / webapp / sql server / application-gateway (HTTPS 전용·최소 TLS)
+RESOURCE=kcweb TYPE=storage HTTPS_ONLY=false MIN_TLS=TLS1_0
+RESOURCE=kclogs TYPE=storage HTTPS_ONLY=true MIN_TLS=TLS1_2
+RESOURCE=kc-api TYPE=webapp HTTPS_ONLY=false MIN_TLS=1.0
+RESOURCE=sql-orders TYPE=sql HTTPS_ONLY=true MIN_TLS=1.0
+RESOURCE=agw-web TYPE=appgw HTTP_LISTENERS=1 REDIRECTS=0 MIN_TLS=AppGwSslPolicy20150501
+==== CA-12 END ====
+
+==== CA-13 BEGIN ====
+$ az monitor diagnostic-settings subscription list (활동 로그 내보내기)
+==== CA-13 END ====
+
+==== CA-14 BEGIN ====
+$ az network watcher flow-log list (VNet·서브넷·NSG 흐름 로그)
+VNET=vnet-prod FLOW_LOG=no VMS=1
+==== CA-14 END ====
+
+==== CA-15 BEGIN ====
+$ az sql server audit-policy / flexible-server 진단 설정·audit_log_enabled
+DB_SERVER=sql-orders KIND=sql PUBLIC_ACCESS=Enabled FIREWALL_RULES=2 AUDIT=Disabled MIN_TLS=1.0
+DB_SERVER=my-shop KIND=mysql PUBLIC_ACCESS=Enabled FIREWALL_RULES=1 AUDIT=OFF DIAG_LOGS=0
+==== CA-15 END ====
+
+==== CA-16 BEGIN ====
+$ az monitor diagnostic-settings list (Blob 서비스 로그)
+STORAGE=kcweb BLOB_LOGS=off TARGET=-
+STORAGE=kclogs BLOB_LOGS=off TARGET=-
+==== CA-16 END ====
+
+==== CA-17 BEGIN ====
+$ az monitor log-analytics workspace list (보관 기간) / 활동 로그 내보내기
+WORKSPACE=law-sec RETENTION_DAYS=30 ACTIVITY_LOG=no
+==== CA-17 END ====
+
+==== CA-18 BEGIN ====
+$ az backup item list (Recovery Services 자격 증명 모음에 보호된 VM)
+VM=vm-web01 BACKUP=no
+DB=orders SERVER=sql-orders KIND=sql ENCRYPTED=false BACKUP=automatic
+DB=my-shop SERVER=my-shop KIND=mysql ENCRYPTED=platform BACKUP_RETENTION=7
+==== CA-18 END ====
+
+==== CA-19 BEGIN ====
+$ az security pricing list (Microsoft Defender for Cloud 플랜) / security contact / 경고 규칙
+DEFENDER=VirtualMachines TIER=Free
+DEFENDER=SqlServers TIER=Free
+DEFENDER=StorageAccounts TIER=Free
+RESOURCES=1 VMS=1 SQL=1 OSSDB=1 STORAGE=2
+SECURITY_CONTACTS=0 ACTIVITY_ALERTS=0 METRIC_ALERTS=0
+==== CA-19 END ====
+
+[END]

@@ -44,6 +44,7 @@ class OsFamily(StrEnum):
     HPUX = "hpux"
     SOLARIS = "solaris"
     AWS = "aws"
+    AZURE = "azure"
 
 
 class AssessmentStatus(StrEnum):

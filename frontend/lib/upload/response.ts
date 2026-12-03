@@ -33,6 +33,7 @@ export const uploadResponseSchema = z.object({
             "hpux",
             "solaris",
             "aws",
+            "azure",
           ])
           .nullable(),
         detected_ip: z.string().nullable(),

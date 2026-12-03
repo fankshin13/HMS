@@ -50,6 +50,7 @@ const schema = z.object({
         "hpux",
         "solaris",
         "aws",
+        "azure",
       ])
       .optional()
       .catch(undefined),

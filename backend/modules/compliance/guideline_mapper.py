@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from modules.compliance.judgement import Rule, Status, explicit_result
 from modules.compliance.kisa_cloud_aws import AWS_RULES
+from modules.compliance.kisa_cloud_azure import AZURE_RULES
 from modules.compliance.kisa_dbms_mssql import MSSQL_RULES
 from modules.compliance.kisa_dbms_open import MARIADB_RULES, MYSQL_RULES, POSTGRES_RULES
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
@@ -41,6 +42,7 @@ RULES: dict[str, list[Rule]] = {
     "hpux": UNIX_RULES,
     "solaris": UNIX_RULES,
     "aws": AWS_RULES,
+    "azure": AZURE_RULES,
 }
 
 

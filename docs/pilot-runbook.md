@@ -152,6 +152,17 @@ show running-config
 - 담당자 확인이 필요한 점: 퇴사자 계정 대조(CA-01), 고객 관리형 정책(CA-05·06), 보안 그룹 정기 검토 기록(CA-09), 백업 대상 포함 여부(CA-18), IAM Identity Center 잠금 정책(CA-04)
 - 파일럿 때 실제 계정 결과 파일을 받아 판정을 보정한다(지금은 가짜 AWS CLI 응답으로만 검증).
 
+### 클라우드 — Azure (클라우드 담당자, 구독마다 1회)
+
+- 점검 대상: Azure 구독 1개 단위, KISA 클라우드 CA-01~CA-19 (자산 이름은 구독 이름, 영문이 아니면 `azure-<구독 ID>`)
+- 권한: 구독의 `Reader`(읽기 권한자) + `Security Reader`(보안 읽기 권한자). Entra ID 로그인 기록·보안 기본값·조건부 액세스는 `Global Reader`(전역 읽기 권한자)가 있어야 조회된다.
+  - 이 조회가 안 되면 `UNAVAILABLE=` 로 남고, MFA(CA-03)는 Defender for Cloud 권고로 판정, 미사용 계정(CA-01)은 수동 확인으로 표시된다.
+- 실행: Azure 포털 → Cloud Shell(Bash) → 파일 업로드(`kisa_check_azure.sh`) → `sha256sum kisa_check_azure.sh` → `bash kisa_check_azure.sh "<구독 ID 또는 이름>"`
+  - 결과 `<구독 이름>_azure_<일시>.txt` 를 Cloud Shell 의 파일 다운로드로 받아 업로드
+- 판정 기준(요약): 90일 미로그인 역할 보유 계정·게스트 소유자, 소유자 4명 이상·전체 허용 사용자 지정 역할, MFA(Defender 권고·보안 기본값·조건부 액세스), 스마트 잠금 10회 이하, VM·네트워크 역할의 사용자 직접 할당, 내부 서브넷 없는 VNet, 공인 IP VM·인터넷 허용 DB, NSG 의 인터넷 전체 관리·DB 포트, Blob 익명 액세스, TDE, HTTPS 전용·TLS 1.2, 활동 로그 내보내기, 흐름 로그, DB 감사 로그, Blob 로그, 로그 보관 365일, VM 백업, Defender 플랜·알림
+- 담당자 확인이 필요한 점: 그룹 구성원(CA-05·06), Entra ID 로그인 로그 내보내기(CA-13), 스토리지 보관 수명 주기(CA-17), 백업 주기·보존 기간(CA-18)
+- 파일럿 때 실제 구독 결과 파일을 받아 판정을 보정한다(지금은 가짜 Azure CLI 응답으로만 검증).
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

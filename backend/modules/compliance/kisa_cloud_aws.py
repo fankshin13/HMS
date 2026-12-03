@@ -9,95 +9,19 @@ kisa_check_aws.sh 가 AWS CLI 조회 결과를 항목별 'KEY=값' 줄로 정리
 
 from collections.abc import Callable
 
-from modules.compliance.judgement import Judgement, Rule, good, kv, na, vulnerable
-from modules.compliance.kisa_dbms_common import MANUAL
+from modules.compliance.judgement import Judgement, Rule, good, na, vulnerable
+from modules.compliance.kisa_cloud_common import SENSITIVE_PORTS, Judge, Rows, checked
+from modules.compliance.kisa_cloud_common import int_value as _int
+from modules.compliance.kisa_cloud_common import is_true as _true
+from modules.compliance.kisa_cloud_common import names as _names
+from modules.compliance.kisa_cloud_common import rows as _rows
 from modules.parser.log_parser import ParsedLog, Section
 
 IDLE_LIMIT_DAYS = 90
 ROOT_RECENT_LOGIN_DAYS = 30
 MIN_LOG_RETENTION_DAYS = 365
-# 인터넷 전체에 열려 있으면 안 되는 원격 관리·파일 공유·DB·캐시 포트
-SENSITIVE_PORTS = {
-    20: "FTP-data",
-    21: "FTP",
-    22: "SSH",
-    23: "Telnet",
-    69: "TFTP",
-    135: "RPC",
-    137: "NetBIOS",
-    138: "NetBIOS",
-    139: "NetBIOS",
-    161: "SNMP",
-    389: "LDAP",
-    445: "SMB",
-    1433: "MSSQL",
-    1521: "Oracle",
-    2049: "NFS",
-    3306: "MySQL",
-    3389: "RDP",
-    5432: "PostgreSQL",
-    5900: "VNC",
-    5985: "WinRM",
-    5986: "WinRM",
-    6379: "Redis",
-    9200: "Elasticsearch",
-    11211: "Memcached",
-    27017: "MongoDB",
-}
 # TLS 1.2 이상만 허용하는 ELB 보안 정책 이름에 들어가는 표시
 MODERN_TLS_MARKERS = ("TLS13", "TLS-1-2", "FS-1-2")
-Rows = list[dict[str, str]]
-
-
-def _rows(section: Section, first_key: str) -> Rows:
-    return [kv(line) for line in section.lines if line.startswith(f"{first_key}=")]
-
-
-def _int(value: str | None) -> int | None:
-    try:
-        return int(value or "")
-    except ValueError:
-        return None
-
-
-def _true(value: str | None) -> bool:
-    return (value or "").lower() == "true"
-
-
-def _names(items: list[str], limit: int = 5) -> str:
-    shown = ", ".join(items[:limit])
-    return shown if len(items) <= limit else f"{shown} 외 {len(items) - limit}개"
-
-
-def _errors(section: Section) -> list[str]:
-    found: list[str] = []
-    for line in section.lines:
-        if line.startswith("ERROR="):
-            fields = kv(line)
-            found.append(f"{fields.get('OP', '?')}({fields.get('CODE', '?')})")
-    return found
-
-
-def _checked(
-    judge: Callable[[Section, ParsedLog], Judgement],
-) -> Callable[[Section, ParsedLog], Judgement]:
-    """조회 오류가 있으면 근거가 모자라므로 양호·해당없음으로 확정하지 않는다."""
-
-    def wrapped(section: Section, log: ParsedLog) -> Judgement:
-        result = judge(section, log)
-        errors = _errors(section)
-        if not errors:
-            return result
-        note = (
-            f"일부 조회 실패: {_names(sorted(set(errors)))} — SecurityAudit 권한 확인 후 다시 점검"
-        )
-        if result.status == "vulnerable":
-            return vulnerable(f"{result.reason} ({note})")
-        return vulnerable(f"{note}. 수집된 범위의 결과: {result.reason} {MANUAL}")
-
-    return wrapped
-
-
 # --- 1. 계정 관리 -------------------------------------------------------------------------
 
 
@@ -471,7 +395,7 @@ def _ca19(section: Section, _log: ParsedLog) -> Judgement:
     return good(f"GuardDuty 사용 리전 {_names(enabled)}, 알림 경보·규칙 {notices}개")
 
 
-_JUDGES: dict[str, Callable[[Section, ParsedLog], Judgement]] = {
+_JUDGES: dict[str, Judge] = {
     "CA-01": _ca01,
     "CA-02": _ca02,
     "CA-03": _ca03,
@@ -493,4 +417,6 @@ _JUDGES: dict[str, Callable[[Section, ParsedLog], Judgement]] = {
     "CA-19": _ca19,
 }
 
-AWS_RULES: list[Rule] = [Rule(code, code, _checked(judge)) for code, judge in _JUDGES.items()]
+AWS_RULES: list[Rule] = [
+    Rule(code, code, checked(judge, "SecurityAudit")) for code, judge in _JUDGES.items()
+]

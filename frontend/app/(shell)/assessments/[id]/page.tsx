@@ -443,6 +443,7 @@ async function ItemsTab({
                   </summary>
                   <div className="border-t border-border bg-card px-3 py-3">
                     <ItemEvidence
+                      id={item.id}
                       snippet={item.stdout_snippet}
                       startLine={item.raw_log_start_line}
                       endLine={item.raw_log_end_line}

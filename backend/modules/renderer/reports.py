@@ -9,6 +9,7 @@
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+from modules.parser.log_parser import fit_evidence
 from modules.renderer import analysis, charts
 from modules.renderer.analysis import (
     ACTION_LABELS,
@@ -49,7 +50,7 @@ from modules.renderer.model import (
 
 SEOUL = ZoneInfo("Asia/Seoul")
 STANDARD = "KISA 「2026 주요정보통신기반시설 기술적 취약점 분석·평가 방법 상세가이드」"
-SNIPPET_LINES = 25
+SNIPPET_LINES = 30
 
 STATUS_TONES: dict[Status, Tone] = {"good": "safe", "vulnerable": "danger", "na": "muted"}
 RISK_TONES: dict[RiskCategory, Tone] = {
@@ -150,11 +151,8 @@ def _document(kind: ReportType, data: ReportData, blocks: list[Block]) -> Docume
     )
 
 
-def _snippet(evidence: str) -> str:
-    lines = evidence.splitlines()
-    if len(lines) <= SNIPPET_LINES:
-        return evidence
-    return "\n".join([*lines[:SNIPPET_LINES], f"… (이하 {len(lines) - SNIPPET_LINES}줄 생략)"])
+def _snippet(evidence: str, reason: str = "") -> str:
+    return fit_evidence(evidence.splitlines(), reason, max_lines=SNIPPET_LINES)
 
 
 def _overview(data: ReportData) -> list[Block]:
@@ -421,7 +419,9 @@ def detailed(data: ReportData) -> Document:
                 )
             )
             if item.evidence.strip():
-                blocks.append(Code(_snippet(item.evidence), f"스크립트 원문 ({lines})"))
+                blocks.append(
+                    Code(_snippet(item.evidence, item.reason or ""), f"스크립트 원문 ({lines})")
+                )
     if data.quarantined:
         blocks += [
             PageBreak(),

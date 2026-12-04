@@ -72,7 +72,94 @@ VERSION = re.compile(r"\sVERSION=(\d+(?:\.\d+){0,3})(?:\s|$)")
 INFO = re.compile(r"^\[INFO\] ([A-Z_]+)=(.*)$")
 SECTION = re.compile(r"^==== (\S+) (BEGIN|END) ====$")
 COMMAND_PREFIX = "$ "
-MAX_SNIPPET_CHARS = 2000
+# 판정 근거로 저장하는 스크립트 원문 상한(원본 로그는 보관하지 않으므로 이것이 유일한 근거)
+MAX_SNIPPET_CHARS = 8000
+# 잘라도 항상 남기는 줄: 조회 실패·확인 불가 기록
+KEEP_PREFIXES = ("ERROR=", "UNAVAILABLE=", "NOT_FOUND=")
+KEY_VALUE = re.compile(r"[A-Z_]+=([^\s]+)")
+
+
+def _mentioned(line: str, reason: str) -> bool:
+    """줄의 값(KEY=값의 값) 중 하나라도 판정 근거 문장에 나오면 True."""
+    return any(len(v) >= 3 and v in reason for v in KEY_VALUE.findall(line))
+
+
+def _blocks(lines: list[str]) -> list[list[str]]:
+    """'$ 명령' 줄을 기준으로 명령별 묶음으로 나눈다(첫 명령 앞 줄은 첫 묶음)."""
+    blocks: list[list[str]] = [[]]
+    for line in lines:
+        if line.startswith(COMMAND_PREFIX) and blocks[-1]:
+            blocks.append([])
+        blocks[-1].append(line)
+    return blocks
+
+
+def _trim_block(block: list[str], budget: int, reason: str, by_lines: bool) -> list[str]:
+    """명령 줄·조회 실패 줄·판정 근거에 나온 줄을 먼저, 나머지는 원래 순서대로 예산까지 남긴다.
+
+    생략 안내 한 줄의 몫을 예산에서 미리 뺀다.
+    """
+
+    def cost(line: str) -> int:
+        return 1 if by_lines else len(line) + 1
+
+    note_cost = 1 if by_lines else 40
+    budget = max(0, budget - note_cost)
+    keep = [
+        i
+        for i, line in enumerate(block)
+        if line.startswith(COMMAND_PREFIX) or line.startswith(KEEP_PREFIXES)
+    ]
+    used = sum(cost(block[i]) for i in keep)
+    chosen = set(keep)
+    ranked = [i for i, line in enumerate(block) if i not in chosen and _mentioned(line, reason)]
+    ranked += [i for i in range(len(block)) if i not in chosen and i not in ranked]
+    for i in ranked:
+        if used + cost(block[i]) > budget:
+            continue
+        chosen.add(i)
+        used += cost(block[i])
+    out = [block[i] for i in sorted(chosen)]
+    dropped = len(block) - len(chosen)
+    if dropped:
+        out.append(f"…(이 명령 출력 {dropped}줄 생략)")
+    return out
+
+
+def fit_evidence(
+    lines: list[str], reason: str = "", max_chars: int = MAX_SNIPPET_CHARS, max_lines: int = 0
+) -> str:
+    """스크립트 원문을 상한에 맞춰 줄인다.
+
+    한 명령의 긴 출력이 다른 명령의 출력을 밀어내지 않도록 명령별로 공간을 나누고,
+    조회 실패 줄과 판정 근거에 나온 줄은 먼저 남긴다.
+    max_lines 를 주면 글자 수 대신 줄 수(생략 안내 포함)로 나눈다.
+    """
+    by_lines = max_lines > 0
+    text = "\n".join(lines)
+    if (len(lines) <= max_lines) if by_lines else (len(text) <= max_chars):
+        return text
+    blocks = _blocks(lines)
+    sizes = [len(b) if by_lines else sum(len(line) + 1 for line in b) for b in blocks]
+    budgets = [0] * len(blocks)
+    remaining = max_lines if by_lines else max_chars
+    pending = list(range(len(blocks)))
+    # 작은 묶음은 통째로 주고, 남은 공간을 큰 묶음끼리 똑같이 나눈다
+    while pending:
+        share = remaining // len(pending)
+        small = [i for i in pending if sizes[i] <= share]
+        if not small:
+            for i in pending:
+                budgets[i] = share
+            break
+        for i in small:
+            budgets[i] = sizes[i]
+            remaining -= sizes[i]
+            pending.remove(i)
+    out: list[str] = []
+    for block, budget, size in zip(blocks, budgets, sizes, strict=True):
+        out += block if size <= budget else _trim_block(block, budget, reason, by_lines)
+    return "\n".join(out)
 
 
 @dataclass(frozen=True)
@@ -92,9 +179,8 @@ class Section:
     def text(self) -> str:
         return "\n".join(self.lines)
 
-    def snippet(self) -> str:
-        text = self.text()
-        return text if len(text) <= MAX_SNIPPET_CHARS else text[:MAX_SNIPPET_CHARS] + "\n…(생략)"
+    def snippet(self, reason: str = "") -> str:
+        return fit_evidence(self.lines, reason)
 
     def command_output(self, command_fragment: str) -> list[str] | None:
         """'$ <명령>' 줄 중 command_fragment 를 포함하는 첫 명령의 출력 줄들. 명령이 없으면 None."""

@@ -101,7 +101,11 @@ def map_log(log: ParsedLog) -> MappedLog:
                 status=judgement.status,
                 reason=judgement.reason,
                 stdout_snippet=f"[판정 근거] {judgement.reason}\n"
-                + (judgement.evidence if judgement.evidence is not None else section.snippet()),
+                + (
+                    judgement.evidence
+                    if judgement.evidence is not None
+                    else section.snippet(judgement.reason)
+                ),
                 start_line=section.start_line,
                 end_line=section.end_line,
             )

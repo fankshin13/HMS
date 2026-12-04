@@ -48,7 +48,9 @@ def test_default_account_is_vulnerable_everywhere() -> None:
     assert "sg-web" not in s["CA-09"][1]
     assert "kc-web-assets" in s["CA-10"][1]
     assert "ELBSecurityPolicy-2016-08" in s["CA-12"][1]
-    assert "30일 후 삭제" in s["CA-17"][1] and "/aws/lambda/api(14일)" in s["CA-17"][1]
+    # Aurora 클러스터 구성 인스턴스의 외부 공개도 본다(실계정 보정)
+    assert "shop-aurora-1(RDS 외부 공개)" in s["CA-08"][1]
+    assert "30일 후 삭제" in s["CA-17"][1] and "운영 로그 그룹 1개" in s["CA-17"][1]
 
 
 def test_hardened_account_is_good_everywhere() -> None:
@@ -104,9 +106,51 @@ def test_security_group_port_ranges_cover_admin_ports() -> None:
     assert "sg-wide tcp 0-65535" in reason and "SSH" in reason and "sg-ping" not in reason
 
 
+def test_log_retention_only_judges_security_log_groups() -> None:
+    """실계정 보정: 성능 지표·배포 로그는 빼고 흐름·DB 감사·위협 탐지 로그만 1년 기준으로 본다."""
+
+    def judge(*groups: str) -> tuple[str, str]:
+        lines = [f"REGION=ap-northeast-2 LOG_GROUP={g}" for g in groups]
+        body = (
+            "$ aws cloudtrail describe-trails\n"
+            "TRAIL=main LOGGING=true EXPIRATION_DAYS=none\n"
+            "$ aws logs describe-log-groups\n" + "\n".join(lines)
+        )
+        return _statuses(_replace_section(_fixture("hardened"), "CA-17", body))["CA-17"]
+
+    ops = (
+        "/aws/ecs/containerinsights/prd/performance RETENTION_DAYS=1",
+        "/aws/lambda/deploy RETENTION_DAYS=30",
+        "RDSOSMetrics RETENTION_DAYS=30",
+        "/aws/rds/instance/pos-db/agent RETENTION_DAYS=180",
+    )
+    status, reason = judge(*ops)
+    assert status == "good" and "운영 로그 그룹 4개" in reason
+    status, reason = judge(
+        *ops,
+        "/aws/vpc/prd-vpc-flow-log RETENTION_DAYS=180",
+        "/aws/rds/instance/pos-db/error RETENTION_DAYS=180",
+        "/aws/guardduty/malware-scan-events RETENTION_DAYS=90",
+    )
+    assert status == "vulnerable"
+    assert "/aws/vpc/prd-vpc-flow-log(180일)" in reason and "pos-db/error(180일)" in reason
+    assert "guardduty" in reason and "agent" not in reason.split("(보관")[0]
+
+
+def test_wide_open_port_ranges_are_vulnerable() -> None:
+    body = (
+        "$ aws ec2 describe-security-groups\n"
+        "REGION=ap-northeast-2 SG=sg-game PROTO=tcp FROM=45022 TO=55021 SOURCE=any\n"
+        "REGION=ap-northeast-2 SG=sg-web PROTO=tcp FROM=8080 TO=8090 SOURCE=any"
+    )
+    status, reason = _statuses(_replace_section(_fixture("hardened"), "CA-09", body))["CA-09"]
+    assert status == "vulnerable" and "sg-game tcp 45022-55021(넓은 범위 10000개 포트)" in reason
+    assert "sg-web" not in reason
+
+
 def test_script_is_read_only_and_keeps_no_secrets() -> None:
     script = SCRIPT.read_text(encoding="utf-8")
-    assert 'SCRIPT_VERSION="1.0.0"' in script
+    assert 'SCRIPT_VERSION="1.0.1"' in script
     # 조회 외 AWS 명령(생성·삭제·변경)이 없어야 한다. 자격 증명 보고서 생성만 예외.
     for verb in ("create-", "delete-", "put-", "update-", "modify-", "attach-", "detach-"):
         assert f" {verb}" not in script, verb

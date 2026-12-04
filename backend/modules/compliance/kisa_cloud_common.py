@@ -42,7 +42,18 @@ SENSITIVE_PORTS = {
     27017: "MongoDB",
 }
 
+# 인터넷 전체에 이보다 많은 포트를 한 규칙으로 열면 불필요한 포트 개방으로 본다
+WIDE_PORT_RANGE = 100
+
 Rows = list[dict[str, str]]
+
+
+def exposed_ports(low: int, high: int) -> list[str]:
+    """인터넷 전체에 열린 포트 구간에서 문제가 되는 것: 관리·DB 포트 이름과 넓은 범위."""
+    found = sorted({name for port, name in SENSITIVE_PORTS.items() if low <= port <= high})
+    if high - low + 1 > WIDE_PORT_RANGE:
+        found.append(f"넓은 범위 {high - low + 1}개 포트")
+    return found
 
 
 def rows(section: Section, first_key: str) -> Rows:

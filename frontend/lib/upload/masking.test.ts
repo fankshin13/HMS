@@ -181,6 +181,24 @@ describe("MaskingSession", () => {
     ]);
   });
 
+  it("masks whole IAM user names that contain an e-mail domain", () => {
+    const { processedText } = new MaskingSession(both).mask(
+      [
+        "USER=kim.partner@vendor-example.com CONSOLE=true",
+        "USER=lee+ops@Vendor-Example.com CONSOLE=true",
+        "USER=erp_dev@% HOST=any",
+        "USER=app@localhost",
+      ].join("\n"),
+    );
+    expect(processedText).not.toMatch(/vendor-example|kim|lee|ops@/i);
+    expect(processedText).toContain(
+      "USER=MASKED_USER_001@MASKED_DOMAIN_001 CONSOLE=true\nUSER=MASKED_USER_002@MASKED_DOMAIN_001",
+    );
+    // MySQL 의 계정@호스트 형식은 호스트를 그대로 둔다
+    expect(processedText).toContain("@% HOST=any");
+    expect(processedText).toContain("@localhost");
+  });
+
   it("leaves text untouched when masking is off", () => {
     const text = sampleLog();
     expect(

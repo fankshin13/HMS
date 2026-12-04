@@ -9,7 +9,7 @@ kisa_check_ncp.py 가 NCP API(VPC 환경, 리전 1개) 조회 결과를 항목�
 """
 
 from modules.compliance.judgement import Judgement, Rule, good, na, vulnerable
-from modules.compliance.kisa_cloud_common import SENSITIVE_PORTS, Judge, checked
+from modules.compliance.kisa_cloud_common import Judge, checked, exposed_ports
 from modules.compliance.kisa_cloud_common import int_value as _int
 from modules.compliance.kisa_cloud_common import names as _names
 from modules.compliance.kisa_cloud_common import rows as _rows
@@ -191,11 +191,11 @@ def _ca09(section: Section, _log: ParsedLog) -> Judgement:
         if ranges is None:
             risky.append(f"{label}(전체 포트)")
             continue
-        hit = sorted({n for p, n in SENSITIVE_PORTS.items() if any(a <= p <= b for a, b in ranges)})
+        hit = sorted({name for a, b in ranges for name in exposed_ports(a, b)})
         if hit:
             risky.append(f"{label}({'·'.join(hit)})")
     if risky:
-        return vulnerable(f"인터넷 전체에 열린 관리·DB 포트: {_names(risky)}")
+        return vulnerable(f"인터넷 전체에 열린 관리·DB 포트·넓은 포트 범위: {_names(risky)}")
     opened = [f"{r['ACG']} {r['PROTO'].lower()} {r.get('PORTS')}" for r in rules]
     return good(
         f"인터넷 전체에 열린 규칙은 서비스 포트만({_names(opened)})"

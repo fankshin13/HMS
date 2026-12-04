@@ -19,6 +19,11 @@ export const PRIVATE_IP_REGEX =
 export const USERNAME_MASK_REGEX =
   /\b(user|account|owner|group|사용자|계정)([ \t]*[:=][ \t]*(?:[A-Za-z0-9_.-]+\\)?)([A-Za-z0-9_.$#-]+)/gi;
 
+// 가린 계정 이름 뒤에 남은 이메일 도메인(IAM 사용자 kim@vendor.com 등)과 +태그.
+// MySQL 의 "계정@호스트" 형식은 유지해야 하므로 '%'·localhost 처럼 점이 없는 호스트는 그대로 둔다.
+export const MASKED_EMAIL_DOMAIN_REGEX =
+  /(MASKED_USER_\d+)(?:\+[A-Za-z0-9_.-]+)?@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b/g;
+
 // DBMS 점검 결과의 계정 식별자: 권한 보유자·로그인·sysadmin 구성원·DB 구동 OS 계정 등
 export const DB_ACCOUNT_REGEX =
   /\b((?:GRANTEE|LOGIN|SA_LOGIN|SYSADMIN|DEFPWD_USER|PWFILE_USER|PROCESS_USER|TOMCAT_USER|IIS_MANAGER_USER|JEUS_USER|GRANT_OPTION|ANY_HOST|LOGIN_ROLE|ROLE)=(?:[^\s\\=]+\\)?)([A-Za-z0-9_.$#-]+)/g;
@@ -210,6 +215,7 @@ const SYSTEM_ACCOUNTS = new Set(
 export class MaskingSession {
   private readonly ips = new Map<string, string>();
   private readonly users = new Map<string, string>();
+  private readonly domains = new Map<string, string>();
 
   constructor(private readonly config: MaskingConfig) {}
 
@@ -232,6 +238,11 @@ export class MaskingSession {
           maskedUserCount += 1;
           return `${label}${sep}${this.alias(this.users, name, "MASKED_USER")}`;
         },
+      );
+      processedText = processedText.replace(
+        MASKED_EMAIL_DOMAIN_REGEX,
+        (_match, user: string, domain: string) =>
+          `${user}@${this.alias(this.domains, domain.toLowerCase(), "MASKED_DOMAIN")}`,
       );
       const maskPrefixed = (match: string, prefix: string, name: string) => {
         if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;

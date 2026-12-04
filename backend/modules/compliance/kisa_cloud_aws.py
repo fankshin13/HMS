@@ -7,10 +7,11 @@ kisa_check_aws.sh 가 AWS CLI 조회 결과를 항목별 'KEY=값' 줄로 정리
 - 퇴사자 계정·접근 정책 주기적 검토처럼 설정만으로 알 수 없는 부분은 사유에 확인할 점을 함께 적는다.
 """
 
+import re
 from collections.abc import Callable
 
 from modules.compliance.judgement import Judgement, Rule, good, na, vulnerable
-from modules.compliance.kisa_cloud_common import SENSITIVE_PORTS, Judge, Rows, checked
+from modules.compliance.kisa_cloud_common import Judge, Rows, checked, exposed_ports
 from modules.compliance.kisa_cloud_common import int_value as _int
 from modules.compliance.kisa_cloud_common import is_true as _true
 from modules.compliance.kisa_cloud_common import names as _names
@@ -20,6 +21,13 @@ from modules.parser.log_parser import ParsedLog, Section
 IDLE_LIMIT_DAYS = 90
 ROOT_RECENT_LOGIN_DAYS = 30
 MIN_LOG_RETENTION_DAYS = 365
+# 1년 보관 대상인 보안 로그 그룹(감사 추적·네트워크 흐름·DB 감사·오류·위협 탐지·WAF).
+# 성능 지표·배포·애플리케이션 운영 로그는 판정에서 뺀다.
+SECURITY_LOG_GROUP = re.compile(
+    r"cloudtrail|flow-?log|/aws/vpc/|/aws/guardduty/|^aws-waf-logs-|/aws/network-firewall/"
+    r"|/aws/eks/[^/]+/cluster|/aws/rds/.+/(audit|error|general|postgresql|alert|listener)$",
+    re.IGNORECASE,
+)
 # TLS 1.2 이상만 허용하는 ELB 보안 정책 이름에 들어가는 표시
 MODERN_TLS_MARKERS = ("TLS13", "TLS-1-2", "FS-1-2")
 # --- 1. 계정 관리 -------------------------------------------------------------------------
@@ -193,7 +201,7 @@ def _sensitive(rule: dict[str, str]) -> list[str]:
     low, high = _int(rule.get("FROM")), _int(rule.get("TO"))
     if low is None or high is None:
         return []
-    return sorted({name for port, name in SENSITIVE_PORTS.items() if low <= port <= high})
+    return exposed_ports(low, high)
 
 
 def _ca09(section: Section, _log: ParsedLog) -> Judgement:
@@ -206,7 +214,7 @@ def _ca09(section: Section, _log: ParsedLog) -> Judgement:
         if _sensitive(r)
     ]
     if risky:
-        return vulnerable(f"인터넷 전체에 열린 관리·DB 포트: {_names(risky)}")
+        return vulnerable(f"인터넷 전체에 열린 관리·DB 포트·넓은 포트 범위: {_names(risky)}")
     opened = [f"{r['SG']} {_rule_label(r)}" for r in rules]
     return good(
         f"인터넷 전체에 열린 규칙은 서비스 포트만({_names(opened)})"
@@ -332,18 +340,27 @@ def _ca17(section: Section, _log: ParsedLog) -> Judgement:
         days = _int(t.get("EXPIRATION_DAYS"))
         if days is not None and days < MIN_LOG_RETENTION_DAYS:
             problems.append(f"추적 {t['TRAIL']} 로그 버킷 {days}일 후 삭제")
+    groups = [g for g in _rows(section, "REGION") if "LOG_GROUP" in g]
     short = [
         f"{g['LOG_GROUP']}({g.get('RETENTION_DAYS', '?')}일)"
-        for g in _rows(section, "REGION")
-        if "LOG_GROUP" in g
+        for g in groups
+        if SECURITY_LOG_GROUP.search(g["LOG_GROUP"])
     ]
+    skipped = len(groups) - len(short)
+    note = (
+        f"(보관 기간이 짧은 운영 로그 그룹 {skipped}개는 성능·배포 로그라 판정 제외)"
+        if skipped
+        else ""
+    )
     if short:
-        problems.append(f"보관 기간 {MIN_LOG_RETENTION_DAYS}일 미만 로그 그룹: {_names(short)}")
+        problems.append(
+            f"보관 기간 {MIN_LOG_RETENTION_DAYS}일 미만 보안 로그 그룹: {_names(short)}"
+        )
     if problems:
-        return vulnerable("; ".join(problems))
+        return vulnerable("; ".join(problems) + note)
     return good(
-        "CloudTrail 로그 버킷과 CloudWatch 로그 그룹 모두 "
-        f"{MIN_LOG_RETENTION_DAYS}일 이상 또는 무기한 보관"
+        "CloudTrail 로그 버킷과 보안 로그 그룹(흐름·DB 감사·위협 탐지) 모두 "
+        f"{MIN_LOG_RETENTION_DAYS}일 이상 또는 무기한 보관{note}"
     )
 
 

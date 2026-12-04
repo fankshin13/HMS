@@ -19,7 +19,7 @@ set -u
 export LC_ALL=C
 export AWS_PAGER=""
 
-SCRIPT_VERSION="1.0.0"
+SCRIPT_VERSION="1.0.1"
 STAMP="$(date +%Y%m%d%H%M%S)"
 NOW="$(date +%s)"
 # 미사용 계정·키 판단 기준(일)
@@ -406,8 +406,10 @@ collect() {
     awk -F'\t' -v r="$r" '$1 != "" { printf "REGION=%s INSTANCE=%s PUBLIC_IP=%s\n", r, $1, ($4=="-"||$4==""?"no":"yes") }' "$TMP/$r.instances.out"
   done
   errors_of .instances
-  hdr "aws rds describe-db-instances (PubliclyAccessible)"
-  for r in $REGIONS; do db_rows "$r" | grep -v 'PUBLIC=cluster'; done
+  hdr "aws rds describe-db-instances (PubliclyAccessible, Aurora 클러스터 구성 인스턴스 포함)"
+  for r in $REGIONS; do
+    awk -F'\t' -v r="$r" '$1 != "" { printf "REGION=%s DB=%s ENGINE=%s PUBLIC=%s\n", r, $1, $2, $3 }' "$TMP/$r.rds.out"
+  done
   errors_of .rds
   end "CA-08"
 

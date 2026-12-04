@@ -150,7 +150,12 @@ show running-config
   - 결과 `<별칭>_aws_<일시>.txt` 를 CloudShell 의 파일 다운로드로 받아 업로드
 - 판정 기준(요약): 미사용 90일 초과 계정·키, root 사용·키, MFA, 비밀번호 복잡성(2종류 10자·3종류 8자), EC2·VPC 전체 권한의 사용자 직접 부여, Public 서브넷만 있는 VPC, 공인 IP·공개 RDS, 0.0.0.0/0 관리·DB 포트, S3 공개, RDS 암호화·로그·백업, ELB HTTP·TLS 1.0/1.1, 모든 리전 CloudTrail, VPC Flow Logs, S3 접근 로그, 로그 보관 365일, GuardDuty·알림
 - 담당자 확인이 필요한 점: 퇴사자 계정 대조(CA-01), 고객 관리형 정책(CA-05·06), 보안 그룹 정기 검토 기록(CA-09), 백업 대상 포함 여부(CA-18), IAM Identity Center 잠금 정책(CA-04)
-- 파일럿 때 실제 계정 결과 파일을 받아 판정을 보정한다(지금은 가짜 AWS CLI 응답으로만 검증).
+- 실계정 보정(2026-12-04, 스크립트 1.0.1):
+  - CA-08: Aurora 클러스터를 구성하는 인스턴스의 외부 공개(PubliclyAccessible)도 판정한다(1.0.0 은 누락).
+  - CA-09: 인터넷 전체에 100개 넘는 포트 범위를 연 규칙은 불필요한 포트 개방으로 취약(Azure·NCP 도 같음).
+  - CA-17: 보안 로그 그룹(CloudTrail·VPC 흐름·RDS 감사/오류·GuardDuty·WAF·EKS 감사·Network Firewall)만 1년 기준으로 보고, 성능 지표·배포·애플리케이션 로그는 제외한다.
+  - CA-12(내부 LB 의 HTTP)·CA-16(AWS 자동 생성 버킷)은 기존대로 취약 판정한다(담당자 결정).
+  - 업로드 마스킹: IAM 사용자 이름의 이메일 도메인도 `MASKED_DOMAIN_n` 으로 가린다.
 
 ### 클라우드 — Azure (클라우드 담당자, 구독마다 1회)
 

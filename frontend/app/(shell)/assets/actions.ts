@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { parseTags } from "@/lib/assets/filters";
 import { assetScheduleSchema } from "@/lib/schedule/model";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
@@ -123,6 +124,77 @@ export async function updateAssetIp(
       ? "IP 를 저장했습니다."
       : "IP 를 지웠습니다.",
   };
+}
+
+export type LabelState = {
+  status: "idle" | "saved" | "error";
+  message: string;
+};
+
+const labelSchema = z.object({
+  assetId: z.string().uuid(),
+  label: z.string().trim().max(100, "라벨은 100자 이하로 입력해 주세요."),
+  tags: z
+    .string()
+    .max(1200, "태그가 너무 깁니다.")
+    .transform(parseTags)
+    .pipe(
+      z
+        .array(z.string().max(50, "태그는 각 50자 이하로 입력해 주세요."))
+        .max(20, "태그는 20개까지 붙일 수 있습니다."),
+    ),
+});
+
+/** 자산 라벨(사람이 읽는 이름 1개)·태그(쉼표 구분 여러 개). 빈 값이면 지운다. */
+export async function updateAssetLabel(
+  _prev: LabelState,
+  formData: FormData,
+): Promise<LabelState> {
+  const parsed = labelSchema.safeParse({
+    assetId: formData.get("assetId"),
+    label: formData.get("label") ?? "",
+    tags: formData.get("tags") ?? "",
+  });
+  if (!parsed.success)
+    return {
+      status: "error",
+      message: parsed.error.issues[0]?.message ?? "입력값을 확인해 주세요.",
+    };
+
+  const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
+  const membership = userId ? await getMembership(supabase, userId) : null;
+  if (!membership || membership.role === "viewer")
+    return {
+      status: "error",
+      message: "라벨·태그는 소유자 또는 작업자만 바꿀 수 있습니다.",
+    };
+
+  const { error } = await supabase.rpc("update_asset_label", {
+    p_asset_id: parsed.data.assetId,
+    p_label: parsed.data.label,
+    p_tags: parsed.data.tags,
+  });
+  if (error) {
+    if (error.code === "22023")
+      return {
+        status: "error",
+        message: "라벨은 100자, 태그는 20개·각 50자 이하로 입력해 주세요.",
+      };
+    if (error.code === "42501")
+      return {
+        status: "error",
+        message: "자산을 찾을 수 없거나 권한이 없습니다.",
+      };
+    console.error("자산 라벨 변경 실패", error.code);
+    return {
+      status: "error",
+      message: "라벨·태그를 저장하지 못했습니다. 다시 시도해 주세요.",
+    };
+  }
+  revalidatePath("/assets");
+  revalidatePath("/dashboard");
+  return { status: "saved", message: "라벨·태그를 저장했습니다." };
 }
 
 export type ScheduleState = {

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  assetDisplayName,
   assetsHref,
+  collectTags,
   filterAssets,
   paginate,
   parseAssetFilters,
+  parseTags,
 } from "./filters";
 
 const thresholds = { critical: 15, warning: 8 };
@@ -92,5 +95,67 @@ describe("페이지", () => {
     const filters = parseAssetFilters({ q: "web", os: "linux" });
     expect(assetsHref(filters, 2)).toBe("/assets?q=web&os=linux&page=2");
     expect(assetsHref(parseAssetFilters({}), 1)).toBe("/assets");
+  });
+});
+
+describe("asset labels and tags", () => {
+  const tagged = [
+    {
+      hostname: "aws-111122223333",
+      ip_address: null,
+      os_type: "aws",
+      vulnerable: 3,
+      max_risk_score: "9.00",
+      label: "운영 AWS 계정",
+      tags: ["CSP:AWS", "운영"],
+    },
+    {
+      hostname: "web-01",
+      ip_address: "10.0.1.7",
+      os_type: "linux",
+      vulnerable: 0,
+      max_risk_score: "0",
+      label: null,
+      tags: ["운영"],
+    },
+  ];
+
+  it("shows the label with the hostname, or the hostname alone", () => {
+    expect(
+      assetDisplayName({
+        hostname: "aws-111122223333",
+        label: "운영 AWS 계정",
+      }),
+    ).toBe("운영 AWS 계정 (aws-111122223333)");
+    expect(assetDisplayName({ hostname: "web-01", label: null })).toBe(
+      "web-01",
+    );
+  });
+
+  it("parses comma-separated tags, trimming and dropping duplicates", () => {
+    expect(parseTags(" CSP:AWS , 운영,,csp:aws,  dev  team ")).toEqual([
+      "CSP:AWS",
+      "운영",
+      "dev team",
+    ]);
+    expect(parseTags("")).toEqual([]);
+  });
+
+  it("collects distinct tags across assets", () => {
+    expect(collectTags(tagged)).toEqual(["운영", "CSP:AWS"]);
+  });
+
+  it("searches labels and tags and filters by tag ignoring case", () => {
+    const filters = parseAssetFilters({ q: "aws 계정" });
+    expect(
+      filterAssets(tagged, filters, thresholds).map((a) => a.hostname),
+    ).toEqual(["aws-111122223333"]);
+    const byTag = parseAssetFilters({ tag: "csp:aws" });
+    expect(
+      filterAssets(tagged, byTag, thresholds).map((a) => a.hostname),
+    ).toEqual(["aws-111122223333"]);
+    const shared = parseAssetFilters({ tag: "운영" });
+    expect(filterAssets(tagged, shared, thresholds)).toHaveLength(2);
+    expect(assetsHref({ ...byTag, page: 1 }, 1)).toContain("tag=csp%3Aaws");
   });
 });

@@ -28,6 +28,7 @@ import { formatSeoulDateTime } from "@/lib/format";
 import { seoulToday } from "@/lib/remediation/model";
 import { summarizeRemediation } from "@/lib/remediation/summary";
 import { createClient } from "@/lib/supabase/server";
+import { assetDisplayName } from "@/lib/assets/filters";
 
 export const metadata: Metadata = { title: "대시보드" };
 
@@ -67,7 +68,7 @@ export default async function DashboardPage() {
     throw new Error("대시보드 데이터 형식이 올바르지 않습니다");
   const summary = parsed.data;
 
-  const [tasksRes, usersRes, scheduleRes] = await Promise.all([
+  const [tasksRes, usersRes, scheduleRes, labelsRes] = await Promise.all([
     supabase
       .from("remediation_tasks")
       .select("status, due_date, assignee_user_id, risk_category")
@@ -79,14 +80,28 @@ export default async function DashboardPage() {
     supabase.rpc("get_assessment_schedule", {
       p_tenant_id: membership.tenantId,
     }),
+    supabase
+      .from("assets")
+      .select("id, label")
+      .eq("tenant_id", membership.tenantId)
+      .not("label", "is", null),
   ]);
-  if (tasksRes.error || usersRes.error || scheduleRes.error) {
+  if (
+    tasksRes.error ||
+    usersRes.error ||
+    scheduleRes.error ||
+    labelsRes.error
+  ) {
     console.error(
       "조치 이행 현황 조회 실패",
-      tasksRes.error?.code ?? usersRes.error?.code ?? scheduleRes.error?.code,
+      tasksRes.error?.code ??
+        usersRes.error?.code ??
+        scheduleRes.error?.code ??
+        labelsRes.error?.code,
     );
     throw new Error("대시보드를 불러오지 못했습니다");
   }
+  const labels = new Map(labelsRes.data.map((a) => [a.id, a.label]));
   const scheduleRows = scheduleRes.data;
   const schedule: ScheduleOverview = {
     overdue: scheduleRows.filter((s) => s.schedule_status === "overdue").length,
@@ -324,7 +339,10 @@ export default async function DashboardPage() {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
-                      {asset.hostname}
+                      {assetDisplayName({
+                        hostname: asset.hostname,
+                        label: labels.get(asset.asset_id) ?? null,
+                      })}
                     </span>
                     <span className="block text-caption text-muted-foreground">
                       취약 {asset.vulnerable}건 · 긴급 {asset.critical}건

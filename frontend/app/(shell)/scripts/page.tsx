@@ -183,7 +183,7 @@ export default async function ScriptsPage() {
 
           <section aria-labelledby="aws-title" className="flex flex-col gap-2">
             <h2 id="aws-title" className="text-h3">
-              클라우드(AWS·Azure·NCP)
+              클라우드(AWS·Azure·NCP·OCI)
             </h2>
             <p className="text-body text-muted-foreground">
               서버에 설치하지 않습니다. 점검할 AWS 계정의 CloudShell 에 위
@@ -219,6 +219,13 @@ export default async function ScriptsPage() {
                 입력합니다. 키는 화면에만 입력하고 파일·로그에 남지 않습니다. DB
                 감사 로그·로그 보관 기간·보안 모니터링은 API 로 확인할 수 없어
                 수동 확인으로 표시됩니다.
+              </li>
+              <li>
+                OCI 는 OCI Cloud Shell 에 &quot;OCI 클라우드 점검
+                스크립트&quot;를 올려 실행합니다. 로그인한 사용자 권한으로
+                테넌시 전체와 구독한 모든 리전을 조회하므로, 테넌시에
+                inspect·read all-resources 권한이 있는 점검용 그룹 사용자로
+                실행합니다.
               </li>
             </ul>
           </section>

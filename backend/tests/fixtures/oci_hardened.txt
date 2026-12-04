@@ -1,0 +1,131 @@
+[START] OS=OCI HOSTNAME=kc-oci-prod DATE=2026-12-04T02:59:08+0000 SCRIPT=kisa_check_oci VERSION=1.0.0
+[INFO] DISTRO=OCI tenancy kyochon home ap-seoul-1 regions 2 compartments 3
+
+==== CA-01 BEGIN ====
+$ oci identity-domains users list / oci iam user list (미사용 기준 90일)
+IDLE_LIMIT=90
+USER=admin.kim DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=1 LOGIN=recorded
+USER=ops.lee DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=9 LOGIN=recorded
+==== CA-01 END ====
+
+==== CA-02 BEGIN ====
+$ oci iam user-group-membership list (Administrators 그룹) / oci iam policy list (테넌시 전체 관리 권한)
+ADMIN_GROUP=Administrators MEMBERS=2
+ADMIN_MEMBER=Administrators USER=admin.kim
+ADMIN_MEMBER=Administrators USER=ops.lee
+POLICY=root-policy SUBJECT_TYPE=group SUBJECT=Administrators VERB=manage RESOURCE=all-resources SCOPE=tenancy CONDITION=no
+==== CA-02 END ====
+
+==== CA-03 BEGIN ====
+$ oci identity-domains users list (MFA 등록 상태) / oci iam user list (isMfaActivated)
+USER=admin.kim DOMAIN=Default FEDERATED=false MFA=enrolled
+USER=ops.lee DOMAIN=Default FEDERATED=false MFA=enrolled
+==== CA-03 END ====
+
+==== CA-04 BEGIN ====
+$ oci identity-domains password-policies list / oci iam authentication-policy get
+PASSWORD_POLICY=Default/defaultPasswordPolicy MIN_LENGTH=12 UPPER=1 LOWER=1 NUMERIC=1 SPECIAL=1 EXPIRES_DAYS=90 LOCKOUT=5 PRIORITY=1
+==== CA-04 END ====
+
+==== CA-05 BEGIN ====
+$ oci iam policy list (인스턴스 관리 권한: instance-family·instances·all-resources)
+POLICY=root-policy SUBJECT_TYPE=group SUBJECT=Administrators VERB=manage RESOURCE=all-resources SCOPE=tenancy CONDITION=no
+POLICY=root-policy SUBJECT_TYPE=group SUBJECT=ComputeAdmins VERB=manage RESOURCE=instance-family SCOPE=compartment CONDITION=no
+GROUP_MEMBERS=Administrators COUNT=2
+GROUP_MEMBERS=NetworkAdmins COUNT=1
+==== CA-05 END ====
+
+==== CA-06 BEGIN ====
+$ oci iam policy list (네트워크 관리 권한: virtual-network-family 등)
+POLICY=root-policy SUBJECT_TYPE=group SUBJECT=Administrators VERB=manage RESOURCE=all-resources SCOPE=tenancy CONDITION=no
+POLICY=root-policy SUBJECT_TYPE=group SUBJECT=NetworkAdmins VERB=manage RESOURCE=virtual-network-family SCOPE=tenancy CONDITION=no
+GROUP_MEMBERS=Administrators COUNT=2
+GROUP_MEMBERS=NetworkAdmins COUNT=1
+==== CA-06 END ====
+
+==== CA-07 BEGIN ====
+$ oci network vcn/subnet list + compute instance list-vnics (VCN 별 공개·비공개 서브넷, 인스턴스 수)
+VCN=vcn-prod REGION=ap-seoul-1 PUBLIC_SUBNETS=1 PRIVATE_SUBNETS=1 INSTANCES=2
+==== CA-07 END ====
+
+==== CA-08 BEGIN ====
+$ oci compute instance list-vnics (공인 IP 보유) / db autonomous-database list (공개 엔드포인트·ACL)
+INSTANCE=app01 REGION=ap-seoul-1 PUBLIC_IP=no
+INSTANCE=web01 REGION=ap-seoul-1 PUBLIC_IP=no
+ADB=kcadb REGION=ap-seoul-1 PUBLIC_ENDPOINT=no ACL_ENTRIES=0
+==== CA-08 END ====
+
+==== CA-09 BEGIN ====
+$ oci network security-list list / nsg rules list (0.0.0.0/0·::/0 허용 인바운드 규칙)
+RULE=Default_Security_List KIND=seclist ATTACHED=yes PROTO=tcp PORTS=443 SOURCE=any
+RULE=Default_Security_List KIND=seclist ATTACHED=yes PROTO=icmp PORTS=* SOURCE=any
+RULE=old-list KIND=seclist ATTACHED=no PROTO=all PORTS=* SOURCE=any
+RULE=nsg-web KIND=nsg ATTACHED=yes PROTO=tcp PORTS=80 SOURCE=any
+==== CA-09 END ====
+
+==== CA-10 BEGIN ====
+$ oci os bucket get (publicAccessType)
+BUCKET=kc-backup REGION=ap-seoul-1 PUBLIC=NoPublicAccess
+BUCKET=kc-public-img REGION=ap-seoul-1 PUBLIC=NoPublicAccess
+==== CA-10 END ====
+
+==== CA-11 BEGIN ====
+$ oci db autonomous-database / mysql db-system / db system (저장 데이터 암호화·키 관리)
+DB=kcadb KIND=adb REGION=ap-seoul-1 ENCRYPTED=platform KEY=oracle
+DB=kc-mysql KIND=mysql REGION=ap-seoul-1 ENCRYPTED=platform KEY=oracle
+==== CA-11 END ====
+
+==== CA-12 BEGIN ====
+$ oci lb load-balancer list (리스너 프로토콜·SSL·TLS 버전)
+LISTENER=lb-web/http REGION=ap-seoul-1 PUBLIC=yes PROTOCOL=HTTP PORT=80 TLS=no TLS_PROTOCOLS=- RULE_SETS=1
+LISTENER=lb-web/https REGION=ap-seoul-1 PUBLIC=yes PROTOCOL=HTTP PORT=443 TLS=yes TLS_PROTOCOLS=TLSv1.2 RULE_SETS=0
+==== CA-12 END ====
+
+==== CA-13 BEGIN ====
+$ oci audit config get (감사 로그는 항상 기록, 보관 기간)
+AUDIT=enabled RETENTION_DAYS=365
+ARCHIVE=audit-archive REGION=ap-seoul-1 SOURCE=audit TARGET=objectstorage
+==== CA-13 END ====
+
+==== CA-14 BEGIN ====
+$ oci logging log list (VCN·서브넷 흐름 로그)
+VCN=vcn-prod REGION=ap-seoul-1 FLOW_LOG=yes INSTANCES=2
+==== CA-14 END ====
+
+==== CA-15 BEGIN ====
+$ oci db autonomous-database list (Data Safe 등록·기본 감사) / mysql·db system
+DB=kcadb KIND=adb REGION=ap-seoul-1 AUDIT=datasafe
+DB=kc-mysql KIND=mysql REGION=ap-seoul-1 AUDIT=-
+==== CA-15 END ====
+
+==== CA-16 BEGIN ====
+$ oci logging log list (Object Storage 읽기·쓰기 서비스 로그)
+BUCKET=kc-backup REGION=ap-seoul-1 LOGS=write
+BUCKET=kc-public-img REGION=ap-seoul-1 LOGS=write
+==== CA-16 END ====
+
+==== CA-17 BEGIN ====
+$ oci audit config get / logging log list (보관 기간) / sch service-connector (Object Storage 보관)
+AUDIT_RETENTION_DAYS=365
+ARCHIVE=audit-archive REGION=ap-seoul-1 SOURCE=audit TARGET=objectstorage
+LOG=vcn-flow REGION=ap-seoul-1 SERVICE=flowlogs RETENTION_DAYS=30 ARCHIVED=yes
+LOG=fl-pri REGION=ap-seoul-1 SERVICE=flowlogs RETENTION_DAYS=30 ARCHIVED=yes
+LOG=os-kc-backup REGION=ap-seoul-1 SERVICE=objectstorage RETENTION_DAYS=30 ARCHIVED=yes
+LOG=os-kc-public-img REGION=ap-seoul-1 SERVICE=objectstorage RETENTION_DAYS=30 ARCHIVED=yes
+==== CA-17 END ====
+
+==== CA-18 BEGIN ====
+$ oci bv volume-backup-policy-assignment (부트 볼륨 백업 정책) / DB 자동 백업
+INSTANCE=app01 REGION=ap-seoul-1 BACKUP_POLICY=yes
+INSTANCE=web01 REGION=ap-seoul-1 BACKUP_POLICY=yes
+DB=kcadb KIND=adb REGION=ap-seoul-1 BACKUP=automatic RETENTION_DAYS=60
+DB=kc-mysql KIND=mysql REGION=ap-seoul-1 BACKUP=enabled RETENTION_DAYS=7
+==== CA-18 END ====
+
+==== CA-19 BEGIN ====
+$ oci cloud-guard configuration get / events rule list / monitoring alarm list
+CLOUD_GUARD=ENABLED REPORTING_REGION=ap-seoul-1
+EVENT_RULES=1 ALARMS=1
+==== CA-19 END ====
+
+[END]

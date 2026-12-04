@@ -51,7 +51,8 @@ export type OsType =
   | "solaris"
   | "aws"
   | "azure"
-  | "ncp";
+  | "ncp"
+  | "oci";
 const OS_TYPES: Record<string, OsType> = {
   Linux: "linux",
   Windows: "windows",
@@ -74,9 +75,10 @@ const OS_TYPES: Record<string, OsType> = {
   AWS: "aws",
   Azure: "azure",
   NCP: "ncp",
+  OCI: "oci",
 };
 const START =
-  /^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache|Tomcat|IIS|JEUS|WebtoB|Cisco|FortiGate|PaloAlto|MySQL|MariaDB|PostgreSQL|AIX|HPUX|Solaris|AWS|Azure|NCP) HOSTNAME=(\S*)/;
+  /^\[START\] OS=(Linux|Windows|Oracle|MSSQL|Apache|Tomcat|IIS|JEUS|WebtoB|Cisco|FortiGate|PaloAlto|MySQL|MariaDB|PostgreSQL|AIX|HPUX|Solaris|AWS|Azure|NCP|OCI) HOSTNAME=(\S*)/;
 // DBMS 는 "인스턴스@호스트"(예: ORCL@db-01) 형식으로 같은 서버의 OS 자산과 구분한다
 const HOSTNAME =
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}(@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?$/;

@@ -71,6 +71,7 @@ export function AssetFilterForm({
           <option value="aws">AWS</option>
           <option value="azure">Azure</option>
           <option value="ncp">NCP</option>
+          <option value="oci">OCI</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">

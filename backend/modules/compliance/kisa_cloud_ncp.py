@@ -35,7 +35,8 @@ def _ca01(section: Section, _log: ParsedLog) -> Judgement:
     users = [u for u in _rows(section, "USER") if u.get("ACTIVE") == "true"]
     limit = _int(_first(section, "IDLE_LIMIT")) or IDLE_LIMIT_DAYS
     stale = [
-        f"{u['USER']}({u['IDLE_DAYS']}일{NEVER if u.get('LOGIN') == 'never' else ''})"
+        f"{u['USER']}({u['IDLE_DAYS']}일"
+        f"{NEVER if (u.get('SIGNIN') or u.get('LOGIN')) == 'never' else ''})"
         for u in users
         if (_int(u.get("IDLE_DAYS")) or 0) > limit
     ]

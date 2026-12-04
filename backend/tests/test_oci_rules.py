@@ -134,7 +134,7 @@ def test_any_protocol_rule_covers_all_ports() -> None:
 
 def test_script_is_read_only_and_keeps_no_secrets() -> None:
     script = SCRIPT.read_text(encoding="utf-8")
-    assert 'SCRIPT_VERSION = "1.0.0"' in script
+    assert 'SCRIPT_VERSION = "1.0.1"' in script
     # OCI CLI 는 run_oci() 한 곳에서만 실행한다
     assert script.count("subprocess.run(") == 1 and script.count('["oci"') == 1
     # 쓰기 명령(create·update·delete 등)을 쓰지 않는다
@@ -148,6 +148,7 @@ def test_script_is_read_only_and_keeps_no_secrets() -> None:
         "get",
         "structured-search",
         "list-vnics",
+        "list-users",
         "get-volume-backup-policy-asset-assignment",
     )
     for words in commands:
@@ -157,3 +158,33 @@ def test_script_is_read_only_and_keeps_no_secrets() -> None:
     # IP·이메일은 남기지 않는다(공인 IP 는 여부만, 사용자는 @ 앞부분만)
     assert 'public-ip")' not in script.replace('v.get("public-ip") for', "")
     assert 'split("@", 1)[0]' in script and 'whitelisted-ips") or [])' in script
+
+
+def test_only_applied_password_policies_are_judged() -> None:
+    s = _statuses(_fixture("default"))
+    # 쓰지 않는 기본 제공 정책(simplePasswordPolicy, APPLIED=no)은 판정에서 뺀다
+    assert "simplePasswordPolicy" not in s["CA-04"][1]
+    assert "defaultPasswordPolicy" in s["CA-04"][1]
+    body = (
+        "$ oci identity-domains password-policies list\n"
+        "PASSWORD_POLICY=Default/defaultPasswordPolicy MIN_LENGTH=12 UPPER=1 LOWER=1 NUMERIC=1 "
+        "SPECIAL=- EXPIRES_DAYS=90 LOCKOUT=5 PRIORITY=- GROUPS=0 APPLIED=yes\n"
+        "PASSWORD_POLICY=Default/simplePasswordPolicy MIN_LENGTH=8 UPPER=- LOWER=- NUMERIC=1 "
+        "SPECIAL=- EXPIRES_DAYS=- LOCKOUT=20 PRIORITY=- GROUPS=0 APPLIED=no"
+    )
+    status, reason = _statuses(_replace_section(_fixture("default"), "CA-04", body))["CA-04"]
+    assert status == "good" and "정책 1개" in reason
+
+
+def test_version_100_keys_are_still_understood() -> None:
+    body = (
+        "$ oci\nIDLE_LIMIT=90\n"
+        "USER=a DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=200 LOGIN=never"
+    )
+    status, reason = _statuses(_replace_section(_fixture("hardened"), "CA-01", body))["CA-01"]
+    assert status == "vulnerable" and "a(200일, 로그인 기록 없음)" in reason
+    body = "$ oci\nADMIN_GROUP=Administrators MEMBERS=4\n" + "\n".join(
+        f"ADMIN_MEMBER=Administrators USER=u{n}" for n in range(4)
+    )
+    status, reason = _statuses(_replace_section(_fixture("hardened"), "CA-02", body))["CA-02"]
+    assert status == "vulnerable" and "구성원 4명" in reason

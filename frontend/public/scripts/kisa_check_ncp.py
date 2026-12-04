@@ -33,7 +33,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
-SCRIPT_VERSION="1.0.0"
+SCRIPT_VERSION="1.0.1"
 API = "https://ncloud.apigw.ntruss.com"
 SUBACCOUNT = "https://subaccount.apigw.ntruss.com"
 TRACER = "https://cloudactivitytracer.apigw.ntruss.com"
@@ -497,7 +497,7 @@ def sections(c):
             f"ACTIVE={clean(str(bool(detail.get('active'))).lower())} "
             f"CONSOLE={clean(str(bool(detail.get('canConsoleAccess'))).lower())} "
             f"API={clean(str(bool(detail.get('canAPIGatewayAccess'))).lower())} "
-            f"IDLE_DAYS={since} LOGIN={'recorded' if login_time else 'never'}"
+            f"IDLE_DAYS={since} SIGNIN={'recorded' if login_time else 'never'}"
         )
     out["CA-01"] = lines + c.error_lines("subaccounts", "idledisable")
 

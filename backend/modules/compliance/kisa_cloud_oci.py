@@ -36,6 +36,14 @@ SECURITY_LOG_SERVICES = {"flowlogs", "objectstorage", "waf", "loadbalancer"}
 # --- 1. 계정 관리 -------------------------------------------------------------------------
 
 
+def _signin(user: dict[str, str]) -> str | None:
+    """로그인 기록 여부.
+
+    1.0.0 은 LOGIN= 으로 남겼는데 업로드 가림에 걸려 1.0.1 부터 SIGNIN= 을 쓴다.
+    """
+    return user.get("SIGNIN") or user.get("LOGIN")
+
+
 def _ca01(section: Section, _log: ParsedLog) -> Judgement:
     users = [u for u in _rows(section, "USER") if u.get("ACTIVE") == "true"]
     limit = _int(next(iter(section.values("IDLE_LIMIT")), None)) or IDLE_LIMIT_DAYS
@@ -48,8 +56,7 @@ def _ca01(section: Section, _log: ParsedLog) -> Judgement:
             f"(Identity Domain 감사자 권한으로 다시 점검하거나 콘솔에서 확인) {MANUAL}"
         )
     stale = [
-        f"{u['USER']}({u['IDLE_DAYS']}일"
-        f"{', 로그인 기록 없음' if u.get('LOGIN') == 'never' else ''})"
+        f"{u['USER']}({u['IDLE_DAYS']}일{', 로그인 기록 없음' if _signin(u) == 'never' else ''})"
         for u in local
         if (_int(u.get("IDLE_DAYS")) or 0) > limit
     ]
@@ -70,7 +77,11 @@ def _ca01(section: Section, _log: ParsedLog) -> Judgement:
 
 def _ca02(section: Section, _log: ParsedLog) -> Judgement:
     problems: list[str] = []
-    admins = [r.get("USER", "-") for r in _rows(section, "ADMIN_MEMBER")]
+    admins = [
+        r.get("USER", "-")
+        for r in _rows(section, "MEMBER_OF") + _rows(section, "ADMIN_MEMBER")
+        if "USER" in r
+    ]
     if len(admins) > MAX_ADMINS:
         problems.append(
             f"{ADMIN_GROUP} 그룹 구성원 {len(admins)}명(권고 {MAX_ADMINS}명 이하): {_names(admins)}"
@@ -118,7 +129,8 @@ def _classes(policy: dict[str, str]) -> int:
 
 
 def _ca04(section: Section, _log: ParsedLog) -> Judgement:
-    policies = _rows(section, "PASSWORD_POLICY")
+    # 기본 정책과 그룹·우선순위가 지정된 정책만 실제로 적용된다(1.0.0 결과는 모두 판정)
+    policies = [p for p in _rows(section, "PASSWORD_POLICY") if p.get("APPLIED") != "no"]
     if not policies:
         return vulnerable(f"비밀번호 정책을 조회하지 못했습니다 {MANUAL}")
     problems: list[str] = []

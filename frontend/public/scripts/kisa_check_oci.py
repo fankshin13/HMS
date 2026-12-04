@@ -26,7 +26,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-SCRIPT_VERSION = "1.0.0"
+SCRIPT_VERSION = "1.0.1"
 IDLE_DAYS = 90
 NOW = datetime.now(timezone.utc)
 ADMIN_GROUP = "Administrators"
@@ -179,7 +179,14 @@ class Collector:
             return default
 
     def list(self, key, args, optional=False):
-        return items_of(self.call(key, [*args, "--all"], default={}, optional=optional))
+        """목록 조회(끝 페이지까지). '--all' 을 받지 않는 명령이면 그대로 한 번 더 조회한다."""
+        try:
+            return items_of(run_oci([*args, "--all"]))
+        except OciError as exc:
+            if exc.code != "EXIT2":
+                (self.unavailable if optional else self.errors)[key] = exc.code
+                return []
+        return items_of(self.call(key, args, default={}, optional=optional))
 
     def error_lines(self, *prefixes):
         lines = [
@@ -242,6 +249,7 @@ def collect_identity(c):
             [
                 "identity-domains", "users", "list", "--endpoint", d["url"], "--attributes",
                 "userName,active,meta,urn:ietf:params:scim:schemas:oracle:idcs:extension:userState:User,"
+                "urn:ietf:params:scim:schemas:oracle:idcs:extension:userState:User:lastSuccessfulLoginDate,"
                 "urn:ietf:params:scim:schemas:oracle:idcs:extension:mfa:User,"
                 "urn:ietf:params:scim:schemas:oracle:idcs:extension:user:User",
             ],
@@ -268,8 +276,18 @@ def collect_identity(c):
             for u in same:
                 if u["mfa"] == "unknown":
                     u["mfa"] = "none"
+    # IAM 사용자 목록(도메인 사용자의 마지막 로그인 시각을 보충하는 데에도 쓴다)
+    iam_users = c.list("iamusers", ["iam", "user", "list", "--compartment-id", t], optional=bool(c.users))
+    iam_login = {
+        str(u.get("name") or "").lower(): u.get("last-successful-login-time")
+        for u in iam_users
+        if u.get("last-successful-login-time")
+    }
+    for u in c.users:
+        if not u["login"]:
+            u["login"] = iam_login.get(str(u["name"] or "").lower())
     if not c.users:
-        for u in c.list("users", ["iam", "user", "list", "--compartment-id", t]):
+        for u in iam_users:
             caps = u.get("capabilities") or {}
             c.users.append(
                 {
@@ -284,18 +302,14 @@ def collect_identity(c):
                 }
             )
 
-    c.legacy_users = {u["id"]: u.get("name") for u in c.list(
-        "iamusers", ["iam", "user", "list", "--compartment-id", t], optional=True) if u.get("id")}
     c.groups = {g["id"]: g.get("name") for g in c.list("groups", ["iam", "group", "list", "--compartment-id", t]) if g.get("id")}
     c.members = {}
     for gid, gname in c.groups.items():
         rows = c.list(
             f"members.{clean(gname)}",
-            ["iam", "user-group-membership", "list", "--compartment-id", t, "--group-id", gid],
+            ["iam", "group", "list-users", "--compartment-id", t, "--group-id", gid],
         )
-        c.members[gname] = sorted(
-            user_name(c.legacy_users.get(m.get("user-id"), (m.get("user-id") or "")[-8:])) for m in rows
-        )
+        c.members[gname] = sorted(user_name(m.get("name")) for m in rows)
 
     c.statements = []
     for cid, cname in c.compartments.items():
@@ -311,7 +325,7 @@ def collect_identity(c):
         dname = clean(d.get("display-name"))
         for pol in c.list(
             f"pwpolicy.{dname}",
-            ["identity-domains", "password-policies", "list", "--endpoint", d["url"]],
+            ["identity-domains", "password-policies", "list", "--endpoint", d["url"], "--attribute-sets", "all"],
             optional=True,
         ):
             c.password.append(
@@ -325,6 +339,8 @@ def collect_identity(c):
                     "expires": find(pol, "passwordExpiresAfter"),
                     "lockout": find(pol, "maxIncorrectAttempts"),
                     "priority": find(pol, "priority"),
+                    "groups": len(find(pol, "groups") or []),
+                    "default": str(find(pol, "name")) == "defaultPasswordPolicy",
                 }
             )
     if not c.password:
@@ -342,6 +358,8 @@ def collect_identity(c):
                     "expires": None,
                     "lockout": 10,
                     "priority": None,
+                    "groups": 0,
+                    "default": True,
                 }
             )
 
@@ -376,12 +394,16 @@ def active_compartments(c, region):
         "query instance, vcn, subnet, securitylist, networksecuritygroup, bucket, autonomousdatabase, "
         "mysqldbsystem, dbsystem, loadbalancer, loggroup, serviceconnector, eventrule, alarm resources"
     )
-    found = c.list(
-        f"search.{region}",
-        ["search", "resource", "structured-search", "--query-text", query, "--region", region],
-        optional=True,
+    found = items_of(
+        c.call(
+            f"search.{region}",
+            ["search", "resource", "structured-search", "--query-text", query, "--limit", "1000", "--region", region],
+            {},
+            optional=True,
+        )
     )
-    if f"search.{region}" in c.unavailable:
+    # 검색이 안 되거나 한 번에 다 받지 못했으면(1000개 이상) 모든 구획을 조회한다
+    if f"search.{region}" in c.unavailable or len(found) >= 1000:
         return dict(c.compartments)
     ids = {x.get("compartment-id") for x in found}
     return {cid: name for cid, name in c.compartments.items() if cid in ids}
@@ -566,14 +588,15 @@ def collect_region(c, region):
             ):
                 if str(att.get("lifecycle-state")).upper() != "ATTACHED":
                     continue
-                assigned = c.list(
+                assigned = c.call(
                     f"bvpolicy.{k}",
                     [
                         "bv", "volume-backup-policy-assignment", "get-volume-backup-policy-asset-assignment",
                         "--asset-id", att.get("boot-volume-id"), *r,
                     ],
                 )
-                c.boot_backup[att.get("instance-id")] = bool(assigned)
+                if assigned is not None:
+                    c.boot_backup[att.get("instance-id")] = bool(items_of(assigned))
 
 
 def collect(tenancy):
@@ -644,16 +667,16 @@ def sections(c):
         lines.append(
             f"USER={user_name(u['name'])} DOMAIN={u['domain']} ACTIVE={flag(u['active'])} "
             f"FEDERATED={flag(u['federated'])} IDLE_DAYS={days_since(u['login'] or u['created'])} "
-            f"LOGIN={'recorded' if u['login'] else 'never'}"
+            f"SIGNIN={'recorded' if u['login'] else 'never'}"
         )
-    out["CA-01"] = lines + c.error_lines("users", "domains", "domainusers")
+    out["CA-01"] = lines + c.error_lines("iamusers", "domains", "domainusers")
 
     # CA-02 사용자 정책 관리
-    lines = [f"$ oci iam user-group-membership list ({ADMIN_GROUP} 그룹) / oci iam policy list (테넌시 전체 관리 권한)"]
+    lines = [f"$ oci iam group list-users ({ADMIN_GROUP} 그룹) / oci iam policy list (테넌시 전체 관리 권한)"]
     admins = c.members.get(ADMIN_GROUP, [])
     lines.append(f"ADMIN_GROUP={ADMIN_GROUP} MEMBERS={len(admins)}")
     # 사용자 이름은 업로드 화면의 계정 가림(USER=)에 걸리는 키로 남긴다
-    lines += [f"ADMIN_MEMBER={ADMIN_GROUP} USER={a}" for a in admins]
+    lines += [f"MEMBER_OF={ADMIN_GROUP} USER={a}" for a in admins]
     lines += [
         stmt_line(s) for s in c.statements
         if s["verb"] == "manage" and s["resource"] == "all-resources" and s["scope"] == "tenancy"
@@ -664,7 +687,7 @@ def sections(c):
     lines = ["$ oci identity-domains users list (MFA 등록 상태) / oci iam user list (isMfaActivated)"]
     for u in console_users:
         lines.append(f"USER={user_name(u['name'])} DOMAIN={u['domain']} FEDERATED={flag(u['federated'])} MFA={u['mfa']}")
-    out["CA-03"] = lines + c.error_lines("users", "domains", "domainusers")
+    out["CA-03"] = lines + c.error_lines("iamusers", "domains", "domainusers")
 
     # CA-04 비밀번호 정책
     lines = ["$ oci identity-domains password-policies list / oci iam authentication-policy get"]
@@ -672,7 +695,8 @@ def sections(c):
         lines.append(
             f"PASSWORD_POLICY={clean(p['source'])} MIN_LENGTH={clean(p['length'])} UPPER={clean(p['upper'])} "
             f"LOWER={clean(p['lower'])} NUMERIC={clean(p['numeric'])} SPECIAL={clean(p['special'])} "
-            f"EXPIRES_DAYS={clean(p['expires'])} LOCKOUT={clean(p['lockout'])} PRIORITY={clean(p['priority'])}"
+            f"EXPIRES_DAYS={clean(p['expires'])} LOCKOUT={clean(p['lockout'])} PRIORITY={clean(p['priority'])} "
+            f"GROUPS={p['groups']} APPLIED={'yes' if p['default'] or p['groups'] or p['priority'] else 'no'}"
         )
     out["CA-04"] = lines + c.error_lines("pwpolicy", "authpolicy")
 

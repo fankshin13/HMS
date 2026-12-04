@@ -204,7 +204,7 @@ describe("스크립트 버전", () => {
       hostname: "oci-kyochon",
       osType: "oci",
       osVersion: "OCI tenancy kyochon home ap-seoul-1 regions 2 compartments 3",
-      scriptVersion: "1.0.0",
+      scriptVersion: "1.0.1",
     });
   });
 });

@@ -1,22 +1,22 @@
-[START] OS=OCI HOSTNAME=oci-kyochon DATE=2026-12-04T02:59:08+0000 SCRIPT=kisa_check_oci VERSION=1.0.0
+[START] OS=OCI HOSTNAME=oci-kyochon DATE=2026-12-04T05:33:22+0000 SCRIPT=kisa_check_oci VERSION=1.0.1
 [INFO] DISTRO=OCI tenancy kyochon home ap-seoul-1 regions 2 compartments 3
 
 ==== CA-01 BEGIN ====
 $ oci identity-domains users list / oci iam user list (미사용 기준 90일)
 IDLE_LIMIT=90
-USER=admin.kim DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=1 LOGIN=recorded
-USER=ops.lee DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=9 LOGIN=recorded
-USER=old.park DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=199 LOGIN=recorded
-USER=dev.choi DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=399 LOGIN=never
+USER=admin.kim DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=1 SIGNIN=recorded
+USER=ops.lee DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=9 SIGNIN=recorded
+USER=old.park DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=199 SIGNIN=recorded
+USER=dev.choi DOMAIN=Default ACTIVE=true FEDERATED=false IDLE_DAYS=399 SIGNIN=never
 ==== CA-01 END ====
 
 ==== CA-02 BEGIN ====
-$ oci iam user-group-membership list (Administrators 그룹) / oci iam policy list (테넌시 전체 관리 권한)
+$ oci iam group list-users (Administrators 그룹) / oci iam policy list (테넌시 전체 관리 권한)
 ADMIN_GROUP=Administrators MEMBERS=4
-ADMIN_MEMBER=Administrators USER=admin.kim
-ADMIN_MEMBER=Administrators USER=dev.choi
-ADMIN_MEMBER=Administrators USER=old.park
-ADMIN_MEMBER=Administrators USER=ops.lee
+MEMBER_OF=Administrators USER=admin.kim
+MEMBER_OF=Administrators USER=dev.choi
+MEMBER_OF=Administrators USER=old.park
+MEMBER_OF=Administrators USER=ops.lee
 POLICY=root-policy SUBJECT_TYPE=group SUBJECT=Administrators VERB=manage RESOURCE=all-resources SCOPE=tenancy CONDITION=no
 POLICY=root-policy SUBJECT_TYPE=group SUBJECT=DevOps VERB=manage RESOURCE=all-resources SCOPE=tenancy CONDITION=no
 ==== CA-02 END ====
@@ -31,7 +31,8 @@ USER=dev.choi DOMAIN=Default FEDERATED=false MFA=none
 
 ==== CA-04 BEGIN ====
 $ oci identity-domains password-policies list / oci iam authentication-policy get
-PASSWORD_POLICY=Default/defaultPasswordPolicy MIN_LENGTH=8 UPPER=1 LOWER=1 NUMERIC=1 SPECIAL=0 EXPIRES_DAYS=120 LOCKOUT=10 PRIORITY=1
+PASSWORD_POLICY=Default/defaultPasswordPolicy MIN_LENGTH=8 UPPER=1 LOWER=1 NUMERIC=1 SPECIAL=0 EXPIRES_DAYS=120 LOCKOUT=10 PRIORITY=1 GROUPS=0 APPLIED=yes
+PASSWORD_POLICY=Default/simplePasswordPolicy MIN_LENGTH=8 UPPER=- LOWER=- NUMERIC=1 SPECIAL=- EXPIRES_DAYS=- LOCKOUT=20 PRIORITY=- GROUPS=0 APPLIED=no
 ==== CA-04 END ====
 
 ==== CA-05 BEGIN ====

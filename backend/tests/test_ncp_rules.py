@@ -103,7 +103,9 @@ def test_acg_full_port_range_covers_admin_ports() -> None:
 
 def test_script_is_read_only_and_keeps_no_secrets() -> None:
     script = SCRIPT.read_text(encoding="utf-8")
-    assert 'SCRIPT_VERSION="1.0.0"' in script
+    assert 'SCRIPT_VERSION="1.0.1"' in script
+    # 로그인 기록 여부는 업로드 가림(LOGIN=)에 걸리지 않는 키로 남긴다
+    assert " SIGNIN=" in script and " LOGIN=" not in script
     # 모든 요청은 send() 하나를 거치고, 호출하는 곳은 GET 뿐이다
     assert script.count('send("GET"') == 2 and script.count("send(") == 3
     for verb in ("POST", "PUT", "DELETE", "PATCH"):

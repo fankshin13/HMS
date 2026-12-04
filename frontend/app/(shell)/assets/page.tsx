@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ImportanceForm } from "@/components/assets/importance-form";
 import { AssetFilterForm } from "@/components/assets/asset-filter-form";
 import { IpForm } from "@/components/assets/ip-form";
+import { LabelForm } from "@/components/assets/label-form";
 import { ScheduleForm } from "@/components/assets/schedule-form";
 import { RiskBadge } from "@/components/assessment/risk-badge";
 import { buttonStyles } from "@/components/common/button-styles";
@@ -13,6 +14,7 @@ import { PageHeader } from "@/components/common/page-header";
 import {
   assetRisk,
   assetsHref,
+  collectTags,
   filterAssets,
   paginate,
   parseAssetFilters,
@@ -87,14 +89,19 @@ export default async function AssetsPage({
   const filtered = filterAssets(rows, filters, thresholds);
   const { items: pageItems, page, pages } = paginate(filtered, filters.page);
   const filtering = Boolean(
-    filters.q || filters.os || filters.risk || filters.ip || filters.schedule,
+    filters.q ||
+    filters.os ||
+    filters.risk ||
+    filters.ip ||
+    filters.schedule ||
+    filters.tag,
   );
 
   return (
     <>
       <PageHeader
         title="자산 목록"
-        description="진단 대상 서버의 IP 와 자산 중요도(기밀성·무결성·가용성, 각 1~3점)를 관리합니다. 업로드한 결과 파일의 IP 는 가명 처리되므로 IP 는 여기서 직접 입력합니다. 중요도를 바꾸면 위험 점수가 다시 계산됩니다."
+        description="진단 대상 자산의 라벨·태그·IP 와 자산 중요도(기밀성·무결성·가용성, 각 1~3점)를 관리합니다. 업로드한 결과 파일의 IP 는 가명 처리되므로 IP 는 여기서 직접 입력하고, IP 가 없는 클라우드 계정 등은 라벨·태그로 구분합니다. 중요도를 바꾸면 위험 점수가 다시 계산됩니다."
         actions={
           <Link href="/scripts" className={buttonStyles.secondary}>
             자산 등록 방법 안내
@@ -119,7 +126,7 @@ export default async function AssetsPage({
           <h2 id="assets-title" className="sr-only">
             자산 목록
           </h2>
-          <AssetFilterForm filters={filters} />
+          <AssetFilterForm filters={filters} tags={collectTags(rows)} />
           <p role="status" className="text-body text-muted-foreground">
             {filtering
               ? `검색 결과 ${filtered.length.toLocaleString("ko-KR")}대 / 전체 ${assets.data.length.toLocaleString("ko-KR")}대`
@@ -152,13 +159,44 @@ export default async function AssetsPage({
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate font-medium">
-                        {asset.hostname}
+                        {asset.label && (
+                          <span className="mr-2">{asset.label}</span>
+                        )}
+                        <span
+                          className={
+                            asset.label
+                              ? "text-body font-normal text-muted-foreground"
+                              : undefined
+                          }
+                        >
+                          {asset.hostname}
+                        </span>
                         <span
                           className={`ml-2 text-body font-normal text-muted-foreground ${asset.ip_address ? "font-mono" : ""}`}
                         >
                           {asset.ip_address ?? "IP 미입력"}
                         </span>
                       </p>
+                      {asset.tags.length > 0 && (
+                        <ul
+                          aria-label="태그"
+                          className="mt-1 flex flex-wrap gap-1"
+                        >
+                          {asset.tags.map((tag) => (
+                            <li key={tag}>
+                              <Link
+                                href={assetsHref(
+                                  { ...filters, tag, page: 1 },
+                                  1,
+                                )}
+                                className="inline-flex min-h-6 items-center rounded-sm border border-border px-1.5 text-caption text-muted-foreground hover:bg-card"
+                              >
+                                {tag}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       <p className="text-caption text-muted-foreground">
                         {osLabel(asset.os_type, asset.os_version)} · 중요도{" "}
                         {importance}({asset.confidentiality_score}·
@@ -193,6 +231,12 @@ export default async function AssetsPage({
                   <div className="flex flex-wrap items-end justify-between gap-3">
                     {canEdit ? (
                       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                        <LabelForm
+                          assetId={asset.asset_id}
+                          hostname={asset.hostname}
+                          label={asset.label}
+                          tags={asset.tags}
+                        />
                         <IpForm
                           assetId={asset.asset_id}
                           hostname={asset.hostname}

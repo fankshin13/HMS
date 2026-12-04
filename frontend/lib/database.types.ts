@@ -319,11 +319,13 @@ export type Database = {
           id: string;
           integrity_score: number;
           ip_address: string | null;
+          label: string | null;
           last_assessed_at: string | null;
           os_type: Database["public"]["Enums"]["os_family"];
           os_version: string | null;
           schedule_excluded: boolean;
           schedule_interval_months: number | null;
+          tags: string[];
           tenant_id: string;
           updated_at: string;
         };
@@ -336,11 +338,13 @@ export type Database = {
           id?: string;
           integrity_score?: number;
           ip_address?: string | null;
+          label?: string | null;
           last_assessed_at?: string | null;
           os_type: Database["public"]["Enums"]["os_family"];
           os_version?: string | null;
           schedule_excluded?: boolean;
           schedule_interval_months?: number | null;
+          tags?: string[];
           tenant_id: string;
           updated_at?: string;
         };
@@ -352,11 +356,13 @@ export type Database = {
           id?: string;
           integrity_score?: number;
           ip_address?: string | null;
+          label?: string | null;
           last_assessed_at?: string | null;
           os_type?: Database["public"]["Enums"]["os_family"];
           os_version?: string | null;
           schedule_excluded?: boolean;
           schedule_interval_months?: number | null;
+          tags?: string[];
           tenant_id?: string;
           updated_at?: string;
         };
@@ -1701,12 +1707,14 @@ export type Database = {
           hostname: string;
           integrity_score: number;
           ip_address: string;
+          label: string;
           last_assessed_at: string;
           latest_run_id: string;
           latest_run_title: string;
           max_risk_score: number;
           os_type: Database["public"]["Enums"]["os_family"];
           os_version: string;
+          tags: string[];
           vulnerable: number;
         }[];
       };
@@ -1887,6 +1895,10 @@ export type Database = {
       };
       update_asset_ip: {
         Args: { p_asset_id: string; p_ip_address: string };
+        Returns: Json;
+      };
+      update_asset_label: {
+        Args: { p_asset_id: string; p_label: string; p_tags: string[] };
         Returns: Json;
       };
       update_remediation_task: {

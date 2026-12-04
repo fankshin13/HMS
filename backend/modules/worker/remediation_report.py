@@ -60,7 +60,8 @@ where r.tenant_id = %s and r.status = 'completed'
 """
 
 TASKS = """
-select a.hostname, a.ip_address, t.item_code, g.name, t.risk_category, t.risk_score,
+select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  a.ip_address, t.item_code, g.name, t.risk_category, t.risk_score,
   t.status::text, t.due_date, (t.created_at at time zone 'Asia/Seoul')::date,
   (t.verified_at at time zone 'Asia/Seoul')::date, vr.title, u.name, t.risk_expires_on,
   (select count(*) from public.remediation_evidence e
@@ -75,7 +76,8 @@ order by a.hostname, t.item_code
 """
 
 EVIDENCE = """
-select a.hostname, t.item_code, e.file_name, e.size_bytes, e.sha256, e.note, u.name,
+select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  t.item_code, e.file_name, e.size_bytes, e.sha256, e.note, u.name,
   e.created_at, e.voided_at, e.void_reason
 from public.remediation_evidence e
 join public.remediation_tasks t on t.id = e.task_id
@@ -87,7 +89,8 @@ order by e.created_at
 
 # 작성일 현재 수용 중이거나 대상 기간에 승인된 위험 수용
 ACCEPTANCES = """
-select a.hostname, t.item_code, g.name, t.risk_category, r.status, r.reason,
+select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  t.item_code, g.name, t.risk_category, r.status, r.reason,
   r.compensating_control, rq.name, ap.name, r.decided_at, r.expires_on, r.self_approved
 from public.remediation_risk_requests r
 join public.remediation_tasks t on t.id = r.task_id
@@ -102,8 +105,10 @@ order by r.decided_at
 """
 
 SCHEDULE = """
-select s.hostname, s.ip_address, s.schedule_status, s.next_due_on, s.interval_months
+select coalesce(a.label || ' (' || s.hostname || ')', s.hostname), s.ip_address,
+  s.schedule_status, s.next_due_on, s.interval_months
 from public.get_assessment_schedule(%s) s
+left join public.assets a on a.id = s.asset_id
 where s.schedule_status in ('overdue', 'never')
 """
 

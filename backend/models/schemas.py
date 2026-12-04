@@ -159,6 +159,8 @@ class Asset(Row):
     ip_address: str | None = Field(default=None, max_length=45)
     os_type: OsFamily
     os_version: str | None = Field(default=None, max_length=100)
+    label: str | None = Field(default=None, max_length=100)
+    tags: list[str] = Field(default_factory=list, max_length=20)
     confidentiality_score: CiaScore
     integrity_score: CiaScore
     availability_score: CiaScore

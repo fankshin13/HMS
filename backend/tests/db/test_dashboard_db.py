@@ -252,3 +252,59 @@ def test_asset_ip_not_directly_writable(db: psycopg.Connection, ws: Ws) -> None:
         expect_error(db, errors.InsufficientPrivilege),
     ):
         db.execute("update assets set ip_address = '10.9.9.9' where id = %s", (ws.asset,))
+
+
+LABEL = "select public.update_asset_label(%s, %s, %s)"
+
+
+def test_operator_sets_label_and_tags(db: psycopg.Connection, ws: Ws) -> None:
+    """라벨은 공백을 정리하고, 태그는 공백 정리·대소문자 무시 중복 제거·입력 순서를 지킨다."""
+    tags = ["  csp:aws ", "env:prd", "CSP:AWS", "", "부서:IT  운영"]
+    with as_role(db, "authenticated", ws.operator):
+        result = _one(db, LABEL, (ws.asset, "  교촌 운영 AWS  ", tags))
+        rows = db.execute(
+            "select label, tags from get_asset_overview(%s) where asset_id = %s",
+            (ws.tenant, ws.asset),
+        ).fetchall()
+    assert isinstance(result, dict) and result["label"] == "교촌 운영 AWS"
+    assert rows == [("교촌 운영 AWS", ["csp:aws", "env:prd", "부서:IT 운영"])]
+    with as_role(db, "authenticated", ws.operator):
+        _one(db, LABEL, (ws.asset, "", []))
+        cleared = db.execute("select label, tags from assets where id = %s", (ws.asset,)).fetchone()
+    assert cleared == (None, [])
+
+
+@pytest.mark.parametrize(
+    ("label", "tags"),
+    [
+        ("가" * 101, []),
+        (None, ["x" * 51]),
+        (None, [f"t{n}" for n in range(21)]),
+        (None, ["a,b"]),
+    ],
+)
+def test_label_and_tag_validation(
+    db: psycopg.Connection, ws: Ws, label: str | None, tags: list[str]
+) -> None:
+    with (
+        as_role(db, "authenticated", ws.operator),
+        expect_error(db, errors.InvalidParameterValue),
+    ):
+        _one(db, LABEL, (ws.asset, label, tags))
+
+
+@pytest.mark.parametrize("actor", ["viewer", "outsider"])
+def test_viewer_and_outsider_cannot_set_label(db: psycopg.Connection, ws: Ws, actor: str) -> None:
+    with (
+        as_role(db, "authenticated", getattr(ws, actor)),
+        expect_error(db, errors.InsufficientPrivilege),
+    ):
+        _one(db, LABEL, (ws.asset, "운영", ["env:prd"]))
+
+
+def test_label_not_directly_writable(db: psycopg.Connection, ws: Ws) -> None:
+    with (
+        as_role(db, "authenticated", ws.owner),
+        expect_error(db, errors.InsufficientPrivilege),
+    ):
+        db.execute("update assets set label = 'x' where id = %s", (ws.asset,))

@@ -115,7 +115,9 @@ where r.id = %s and r.tenant_id = %s
 """
 
 ITEMS = """
-select a.id, a.hostname, a.os_type::text, a.os_version,
+select a.id,
+  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  a.os_type::text, a.os_version,
   a.confidentiality_score, a.integrity_score, a.availability_score,
   i.item_code, g.name, g.category::text, g.risk_level::text,
   i.auto_status::text, i.final_status::text, i.calculated_risk_score,
@@ -138,7 +140,9 @@ group by asset_id
 """
 
 OVERRIDES = """
-select o.created_at, a.hostname, i.item_code, g.name, o.previous_status::text,
+select o.created_at,
+  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  i.item_code, g.name, o.previous_status::text,
   o.new_status::text, o.override_reason, u.name, u.email
 from public.override_audit_logs o
 join public.inspection_item_results i on i.id = o.inspection_item_result_id
@@ -150,7 +154,9 @@ order by o.created_at, a.hostname, i.item_code
 """
 
 QUARANTINED = """
-select l.file_name, a.hostname, l.quarantined_error_lines, l.error_details
+select l.file_name,
+  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  l.quarantined_error_lines, l.error_details
 from public.diagnostic_logs l
 left join public.assets a on a.id = l.asset_id
 where l.assessment_run_id = %s and l.parse_status <> 'success'
@@ -164,9 +170,11 @@ where b.id = public.default_compare_base(%s)
 """
 
 COMPARE = """
-select change, hostname, ip_address, item_code, item_name, risk_level::text,
-  base_status::text, target_status::text, base_score, target_score
-from public.compare_assessment_runs(%s, %s)
+select c.change, coalesce(a.label || ' (' || c.hostname || ')', c.hostname), c.ip_address,
+  c.item_code, c.item_name, c.risk_level::text,
+  c.base_status::text, c.target_status::text, c.base_score, c.target_score
+from public.compare_assessment_runs(%s, %s) c
+left join public.assets a on a.id = c.asset_id
 """
 
 ISMS_CONTROLS = """
@@ -186,7 +194,9 @@ group by m.control_code
 """
 
 ISMS_FINDINGS = """
-select m.control_code, a.hostname, r.item_code, g.name, t.status::text, t.due_date,
+select m.control_code,
+  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  r.item_code, g.name, t.status::text, t.due_date,
   coalesce(t.status in ('open', 'in_progress')
     and t.due_date < (now() at time zone 'Asia/Seoul')::date, false)
 from public.inspection_item_results r
@@ -200,7 +210,8 @@ order by m.control_code, a.hostname, r.item_code
 """
 
 ISMS_OVERDUE = """
-select a.hostname, r.item_code, g.name, t.status::text, t.due_date
+select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  r.item_code, g.name, t.status::text, t.due_date
 from public.inspection_item_results r
 join public.assets a on a.id = r.asset_id
 join public.compliance_guidelines g on g.item_code = r.item_code

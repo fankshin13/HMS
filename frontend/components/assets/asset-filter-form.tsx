@@ -9,17 +9,23 @@ import {
 import { SCHEDULE_FILTERS, SCHEDULE_FILTER_LABELS } from "@/lib/schedule/model";
 
 /** 자산 검색·필터 (GET 폼이라 자바스크립트 없이도 동작) */
-export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
+export function AssetFilterForm({
+  filters,
+  tags,
+}: {
+  filters: AssetFilters;
+  tags: string[];
+}) {
   return (
     <form
       method="get"
       role="search"
       aria-label="자산 검색"
-      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_auto] lg:items-end"
+      className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_auto] lg:items-end"
     >
       <div className="flex flex-col gap-1">
         <label htmlFor="asset-q" className={labelStyles}>
-          호스트명 또는 IP
+          호스트명·IP·라벨·태그
         </label>
         <input
           id="asset-q"
@@ -29,7 +35,7 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
           maxLength={100}
           autoComplete="off"
           spellCheck={false}
-          placeholder="예: web-01, 10.0.1"
+          placeholder="예: web-01, 10.0.1, 운영"
           className={inputStyles}
         />
       </div>
@@ -113,6 +119,28 @@ export function AssetFilterForm({ filters }: { filters: AssetFilters }) {
           {SCHEDULE_FILTERS.map((f) => (
             <option key={f} value={f}>
               {SCHEDULE_FILTER_LABELS[f]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="asset-tag" className={labelStyles}>
+          태그
+        </label>
+        <select
+          id="asset-tag"
+          name="tag"
+          defaultValue={filters.tag ?? ""}
+          className={inputStyles}
+        >
+          <option value="">전체</option>
+          {filters.tag &&
+            !tags.some(
+              (t) => t.toLowerCase() === filters.tag?.toLowerCase(),
+            ) && <option value={filters.tag}>{filters.tag}</option>}
+          {tags.map((tag) => (
+            <option key={tag} value={tag}>
+              {tag}
             </option>
           ))}
         </select>

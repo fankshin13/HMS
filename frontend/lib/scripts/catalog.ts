@@ -15,7 +15,12 @@ export type ScriptPackage = {
   sha256: string;
   sizeBytes: number;
   steps: { label: string; command: string }[];
+  /** 실제 환경 결과로 판정을 보정하지 못한 스크립트 안내(없으면 표시 안 함) */
+  notice?: string;
 };
+
+const PILOT_UNVERIFIED =
+  "파일럿 미검증: 실제 결과 파일로 판정을 보정하지 못했습니다(가짜 응답으로만 검증). 취약·양호 판정을 담당자가 한 번 더 확인하세요.";
 
 const SCRIPTS_DIR = path.join(process.cwd(), "public", "scripts");
 
@@ -192,6 +197,7 @@ const DEFINITIONS = [
   },
   {
     os: "azure",
+    notice: PILOT_UNVERIFIED,
     title: "Azure 클라우드 점검 스크립트",
     supported:
       "Azure 구독 1개 단위, Azure Cloud Shell(Bash, 권장)에서 구독 Reader·Security Reader 권한으로 실행(조회만)",
@@ -209,6 +215,7 @@ const DEFINITIONS = [
   },
   {
     os: "ncp",
+    notice: PILOT_UNVERIFIED,
     title: "NCP 클라우드 점검 스크립트",
     supported:
       "네이버 클라우드 플랫폼 계정 1개의 VPC 환경(리전 1개), Python 3.8 이상이 있는 PC·서버에서 조회 전용 서브 계정의 인증키로 실행(조회만)",
@@ -296,6 +303,7 @@ export async function listScriptPackages(): Promise<ScriptPackage[]> {
         sha256: createHash("sha256").update(bytes).digest("hex"),
         sizeBytes: bytes.byteLength,
         steps: definition.steps(definition.fileName),
+        notice: "notice" in definition ? definition.notice : undefined,
       };
     }),
   );

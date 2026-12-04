@@ -69,6 +69,11 @@ export default async function ScriptsPage() {
                       {pkg.supported} · 버전 {pkg.version} ·{" "}
                       {formatBytes(pkg.sizeBytes)}
                     </p>
+                    {pkg.notice && (
+                      <p className="text-caption font-medium text-status-warning">
+                        {pkg.notice}
+                      </p>
+                    )}
                   </div>
                   <a href={pkg.href} download className={buttonStyles.primary}>
                     <Download aria-hidden="true" className="size-4" />

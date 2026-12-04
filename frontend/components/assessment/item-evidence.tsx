@@ -1,12 +1,15 @@
+import { EvidenceText } from "@/components/assessment/evidence-text";
 import { splitSnippet } from "@/lib/assessments/item-filters";
 
 /** 판정 근거, KISA 양호/취약 기준, 조치 방법, 스크립트 원문 */
 export function ItemEvidence({
+  id,
   snippet,
   startLine,
   endLine,
   guide,
 }: {
+  id: string;
   snippet: string | null;
   startLine: number | null;
   endLine: number | null;
@@ -17,6 +20,7 @@ export function ItemEvidence({
   };
 }) {
   const { reason, evidence } = splitSnippet(snippet);
+  const omitted = evidence.includes("줄 생략)");
   return (
     <div className="flex flex-col gap-3 text-body">
       {reason && (
@@ -35,11 +39,10 @@ export function ItemEvidence({
       {evidence && (
         <div className="flex flex-col gap-1">
           <span className="text-caption text-muted-foreground">
-            스크립트 출력 원문 ({startLine}–{endLine}번째 줄)
+            스크립트 출력 원문 ({startLine}–{endLine}번째 줄
+            {omitted ? ", 길어서 명령별로 일부 생략" : ""})
           </span>
-          <pre className="max-h-64 overflow-auto rounded-md bg-background p-3 font-mono text-caption whitespace-pre">
-            {evidence}
-          </pre>
+          <EvidenceText id={id} text={evidence} />
         </div>
       )}
     </div>

@@ -162,7 +162,7 @@ describe("스크립트 버전", () => {
       hostname: "kc-prod",
       osType: "aws",
       osVersion: "AWS account 111122223333",
-      scriptVersion: "1.0.0",
+      scriptVersion: "1.0.1",
     });
   });
 

@@ -1957,7 +1957,8 @@ export type Database = {
         | "solaris"
         | "aws"
         | "azure"
-        | "ncp";
+        | "ncp"
+        | "oci";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -2139,6 +2140,7 @@ export const Constants = {
         "aws",
         "azure",
         "ncp",
+        "oci",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

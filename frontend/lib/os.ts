@@ -20,7 +20,8 @@ export type OsType =
   | "solaris"
   | "aws"
   | "azure"
-  | "ncp";
+  | "ncp"
+  | "oci";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
@@ -44,6 +45,7 @@ export const OS_TYPES: readonly OsType[] = [
   "aws",
   "azure",
   "ncp",
+  "oci",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -68,6 +70,7 @@ export const OS_LABELS: Record<OsType, string> = {
   aws: "AWS",
   azure: "Azure",
   ncp: "NCP",
+  oci: "OCI",
 };
 
 export function isDbms(os: string | null | undefined): boolean {

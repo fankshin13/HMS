@@ -226,6 +226,24 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "oci",
+    title: "OCI 클라우드 점검 스크립트",
+    supported:
+      "Oracle Cloud Infrastructure 테넌시 1개 전체(접근 가능한 모든 구획·구독 리전), OCI Cloud Shell 에서 실행(조회만)",
+    fileName: "kisa_check_oci.py",
+    steps: (file: string) => [
+      {
+        label: "Cloud Shell 에 업로드 후 체크섬 확인",
+        command: `sha256sum ${file}`,
+      },
+      {
+        label:
+          "실행(테넌시 전체·구독 리전 전체, 리소스 수에 따라 수 분~수십 분)",
+        command: `python3 ${file}   # 또는: python3 ${file} <자산 이름>`,
+      },
+    ],
+  },
+  {
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:

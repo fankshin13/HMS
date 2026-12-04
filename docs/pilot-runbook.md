@@ -183,6 +183,19 @@ show running-config
 - MySQL 외 Cloud DB(PostgreSQL·MSSQL·MongoDB)는 아직 수집하지 않는다(CA-08·11·18 은 담당자 확인).
 - 파일럿 때 실제 계정 결과 파일을 받아 판정을 보정한다(지금은 가짜 NCP API 응답으로만 검증).
 
+### 클라우드 — OCI (클라우드 담당자, 테넌시마다 1회)
+
+- 점검 대상: OCI 테넌시 1개 전체(접근 가능한 모든 구획), 구독한 모든 리전, KISA 클라우드 CA-01~CA-19 (자산 이름은 `oci-<테넌시 이름>` 또는 실행 인자로 지정)
+- 권한: 점검용 그룹(예: Auditors)을 만들고 아래 정책을 준 뒤 그 그룹 사용자로 Cloud Shell 을 연다.
+  - `Allow group Auditors to inspect all-resources in tenancy`
+  - `Allow group Auditors to read all-resources in tenancy`
+  - Identity Domain 사용자 로그인 기록·MFA·비밀번호 정책은 도메인 감사자(또는 보안 관리자) 역할이 있어야 정확하다. 없으면 IAM 사용자·인증 정책으로 대신 판정한다.
+- 실행: OCI 콘솔 → Cloud Shell → 메뉴 '업로드'로 `kisa_check_oci.py` 올림 → `sha256sum kisa_check_oci.py` → `python3 kisa_check_oci.py` (또는 `python3 kisa_check_oci.py <자산 이름>`) → 결과 `<자산 이름>_oci_<일시>.txt` 를 메뉴 '다운로드'로 받아 업로드
+  - 조회(list·get·리소스 검색)만 하고 설정을 바꾸지 않는다. 리소스 검색으로 리소스가 있는 구획만 골라 조회한다(검색이 안 되면 모든 구획).
+- 판정 기준(요약): 90일 미로그인 사용자, Administrators 구성원 4명 이상·그 밖의 테넌시 전체 관리 권한, 콘솔 사용자 MFA 미등록, 비밀번호 8자·3종·90일·잠금 10회 기준, any-user 에 인스턴스·네트워크 관리 권한, 비공개 서브넷 없는 VCN, 공인 IP 인스턴스·접근 제어 없는 공개 ADB, 0.0.0.0/0 관리·DB 포트(연결된 보안 목록·NSG), 공개 버킷, 공개 LB 의 HTTP(전환 규칙 없음)·TLS 1.0/1.1, VCN 흐름 로그, 버킷 서비스 로그, 감사 로그 365일 보관 또는 Object Storage 보관, 부트 볼륨 백업 정책·DB 자동 백업, Cloud Guard·Events 규칙·알람
+- 담당자 확인이 필요한 점: 1인 1계정·그룹 구성원 적정성(CA-02·05·06), 외부 IdP 연동 사용자의 MFA(CA-03), MySQL·Base DB 감사 로그(CA-15), 알림 수신자(CA-19)
+- 파일럿 때 실제 테넌시 결과 파일을 받아 판정을 보정한다(지금은 가짜 OCI CLI 응답으로만 검증).
+
 ## 3. 수집 (도구 없이)
 - 수집 PC 한 대를 정하고 결과 파일만 모은다(예: Linux 는 `scp`, Windows 는 관리 공유 또는 원격 데스크톱 복사).
 - 회차별 폴더 하나에 모아 zip 으로 묶는다. **업로드 1회 한도: zip 50MB, 압축 해제 200MB, 파일 500개**

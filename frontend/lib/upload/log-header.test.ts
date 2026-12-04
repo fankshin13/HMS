@@ -193,4 +193,18 @@ describe("스크립트 버전", () => {
       scriptVersion: "1.0.0",
     });
   });
+
+  it("identifies OCI tenancy results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/oci_default.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "oci-kyochon",
+      osType: "oci",
+      osVersion: "OCI tenancy kyochon home ap-seoul-1 regions 2 compartments 3",
+      scriptVersion: "1.0.0",
+    });
+  });
 });

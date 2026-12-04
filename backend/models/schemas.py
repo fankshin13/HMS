@@ -46,6 +46,7 @@ class OsFamily(StrEnum):
     AWS = "aws"
     AZURE = "azure"
     NCP = "ncp"
+    OCI = "oci"
 
 
 class AssessmentStatus(StrEnum):

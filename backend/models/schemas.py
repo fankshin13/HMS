@@ -6,7 +6,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -134,6 +134,8 @@ class User(Row):
     locked_at: datetime | None
     password_changed_at: datetime | None
     must_change_password: bool
+    lock_reason: Literal["failed_attempts", "inactive"] | None = None
+    unlocked_at: datetime | None = None
 
 
 class Invitation(Row):

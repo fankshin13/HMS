@@ -23,6 +23,16 @@ create table auth.mfa_factors (
   factor_type text not null default 'totp',
   status text not null default 'unverified'
 );
+-- 로그인 세션: Supabase auth.sessions·refresh_tokens 최소 재현(세션 삭제 시 갱신 토큰도 삭제)
+create table auth.sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade
+);
+create table auth.refresh_tokens (
+  id bigserial primary key,
+  user_id varchar(255),
+  session_id uuid references auth.sessions (id) on delete cascade
+);
 
 create function auth.uid() returns uuid
 language sql

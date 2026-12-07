@@ -6,6 +6,7 @@ export type AccountRow = {
   role: "owner" | "operator" | "viewer";
   status: "active" | "invited" | "suspended";
   locked: boolean;
+  lockReason: "failed_attempts" | "inactive" | null;
   failedLoginCount: number;
   mustChangePassword: boolean;
   passwordChangedAt: string | null;

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { LastLoginNotice } from "@/components/auth/last-login-notice";
 import { passwordChangeReason } from "@/lib/auth/password-policy";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
@@ -23,7 +24,10 @@ export async function ShellLayout({ children }: { children: ReactNode }) {
       <Sidebar workspaceName={workspaceName} />
       <div className="flex min-h-dvh min-w-0 flex-col lg:pl-64">
         <Header account={account} workspaceName={workspaceName} />
-        <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
+        <main className="min-w-0 flex-1 p-4 sm:p-6">
+          <LastLoginNotice />
+          {children}
+        </main>
       </div>
     </div>
   );

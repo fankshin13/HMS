@@ -18,6 +18,10 @@ const NOTICES: Record<string, { text: string; tone: "warning" | "info" }> = {
     text: "로그인 후 정해진 시간이 지나 안전을 위해 로그아웃되었습니다. 다시 로그인해 주세요.",
     tone: "warning",
   },
+  revoked: {
+    text: "계정 상태가 바뀌어(정지·잠금·비밀번호 또는 2차 인증 초기화) 로그아웃되었습니다. 문의는 워크스페이스 소유자에게 해 주세요.",
+    tone: "warning",
+  },
   link_failed: {
     text: "메일 링크가 만료되었거나 이미 사용되었습니다. 비밀번호 찾기를 다시 요청해 주세요.",
     tone: "warning",

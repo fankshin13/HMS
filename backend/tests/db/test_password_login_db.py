@@ -235,7 +235,8 @@ def test_reset_unlock_suspend_and_mfa_reset(db: psycopg.Connection, ws: Ws) -> N
     target = _user_id(db, ws.operator)
     me = _user_id(db, ws.owner)
     db.execute(
-        "update users set failed_login_count = 5, locked_at = now(), must_change_password = false "
+        "update users set failed_login_count = 5, locked_at = now(), "
+        "lock_reason = 'failed_attempts', must_change_password = false "
         "where id = %s",
         (target,),
     )

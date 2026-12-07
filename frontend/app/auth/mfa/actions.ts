@@ -1,6 +1,7 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { LAST_LOGIN_COOKIE, encodeLastLogin } from "@/lib/auth/last-login";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { passwordChangeReason } from "@/lib/auth/password-policy";
@@ -135,11 +136,23 @@ export async function verifyMfa(
     return { error: WRONG_CODE };
   }
 
-  const { error: recordError } = await admin.rpc("record_login_success", {
-    p_auth_user_id: session.authUserId,
-    ...origin,
-  });
+  const { data: previous, error: recordError } = await admin
+    .rpc("record_login_success", {
+      p_auth_user_id: session.authUserId,
+      ...origin,
+    })
+    .maybeSingle();
   if (recordError) console.error("로그인 기록 실패", recordError.code);
+  if (previous)
+    (await cookies()).set(
+      LAST_LOGIN_COOKIE.name,
+      encodeLastLogin({
+        at: previous.previous_at || null,
+        ip: previous.previous_ip || null,
+        failedSince: previous.failed_since,
+      }),
+      LAST_LOGIN_COOKIE.options,
+    );
 
   const state = await getPasswordState(supabase, session.authUserId);
   const next = safeNextPath(String(formData.get("next") ?? ""));

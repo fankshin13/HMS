@@ -35,7 +35,11 @@ begin
     if v_base !~ '^[a-z]' then
       v_base := 'u' || v_base;
     end if;
-    v_base := left(rpad(v_base, 3, '0'), 26);
+    -- rpad 는 긴 문자열을 자르므로 3자 미만일 때만 채운다
+    if length(v_base) < 3 then
+      v_base := rpad(v_base, 3, '0');
+    end if;
+    v_base := left(v_base, 26);
     v_name := v_base;
     v_n := 1;
     while exists (select 1 from public.users where username = v_name) loop

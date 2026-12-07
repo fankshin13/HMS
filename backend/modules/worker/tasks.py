@@ -13,6 +13,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from modules.compliance.guideline_mapper import map_log
+from modules.compliance.judgement import TenantOptions
 from modules.compliance.risk_evaluator import RiskPolicy, risk_score
 from modules.parser.log_parser import ErrorLine, parse_log
 from modules.worker.storage import LogSource
@@ -182,6 +183,7 @@ def _process_logs(
         (run_id, tenant_id),
     ).fetchall()
     seen_assets: set[UUID] = set()
+    options = _tenant_options(conn, tenant_id)
 
     for log_id, asset_id, storage_path, upload_details in logs:
         if asset_id is None:
@@ -196,7 +198,7 @@ def _process_logs(
         # 저장소 장애는 예외로 올려 차수 전체를 failed 로 남긴다(사용자에게 재업로드 안내)
         text = source.read(storage_path)
         parsed = parse_log(text)
-        mapped = map_log(parsed)
+        mapped = map_log(parsed, options)
         rows = [
             (
                 tenant_id,
@@ -215,6 +217,14 @@ def _process_logs(
             with conn.cursor() as cur:
                 cur.executemany(INSERT_RESULT, rows)
             _mark_log(conn, log_id, mapped.errors, _version_text(parsed.script_version))
+
+
+def _tenant_options(conn: psycopg.Connection, tenant_id: UUID) -> TenantOptions:
+    rows = conn.execute(
+        "select name from public.authorized_messengers where tenant_id = %s order by name",
+        (tenant_id,),
+    ).fetchall()
+    return TenantOptions(authorized_messengers=tuple(str(r[0]) for r in rows))
 
 
 def _version_text(version: tuple[int, ...] | None) -> str | None:

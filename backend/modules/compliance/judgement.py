@@ -11,6 +11,14 @@ Status = Literal["good", "vulnerable", "na"]
 
 
 @dataclass(frozen=True)
+class TenantOptions:
+    """워크스페이스 설정 중 판정에 쓰는 값(설정 화면에서 소유자가 관리)."""
+
+    # PC-06 인가 메신저(소유자가 등록한 이름). 비교는 kisa_pc.messenger_key 기준
+    authorized_messengers: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Judgement:
     status: Status
     reason: str

@@ -17,7 +17,12 @@ const DESCRIPTION =
 
 function statusBadges(account: AccountRow): string[] {
   const badges: string[] = [STATUS_LABELS[account.status]];
-  if (account.locked) badges.push(`잠김(${account.failedLoginCount}회 실패)`);
+  if (account.locked)
+    badges.push(
+      account.lockReason === "inactive"
+        ? "잠김(90일 미사용)"
+        : `잠김(${account.failedLoginCount}회 실패)`,
+    );
   if (account.status === "active" && account.mustChangePassword)
     badges.push("임시 비밀번호");
   else if (
@@ -56,6 +61,10 @@ export default async function AccountsPage() {
     role: row.role,
     status: row.status,
     locked: row.locked,
+    lockReason:
+      row.lock_reason === "inactive" || row.lock_reason === "failed_attempts"
+        ? row.lock_reason
+        : null,
     failedLoginCount: row.failed_login_count,
     mustChangePassword: row.must_change_password,
     passwordChangedAt: row.password_changed_at || null,
@@ -73,7 +82,8 @@ export default async function AccountsPage() {
       />
       <p className="mb-3 text-caption text-muted-foreground">
         비밀번호 정책: 3종류 조합 8자 이상 또는 2종류 조합 10자 이상 · 5회 연속
-        실패 시 잠금 · 90일마다 변경 · 최근 4개 재사용 금지 · OTP 2차 인증 필수
+        실패·90일 미접속 시 잠금 · 90일마다 변경 · 최근 4개 재사용 금지 · OTP
+        2차 인증 필수
       </p>
       <div className="overflow-x-auto rounded-md border border-border">
         <table className="w-full min-w-[880px] text-left text-body">

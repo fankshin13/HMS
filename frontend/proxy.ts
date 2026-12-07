@@ -4,8 +4,10 @@ import { publicEnv } from "@/lib/env";
 import { ipAllowed, parseCidrs, requestIp } from "@/lib/security/ip";
 import { hit } from "@/lib/security/rate-limit";
 import {
+  SESSION_CHECK_COOKIE,
   SESSION_SEEN_COOKIE,
   SESSION_START_COOKIE,
+  sessionCheckDue,
   sessionExpired,
   sessionLimits,
 } from "@/lib/security/session";
@@ -105,11 +107,30 @@ export async function proxy(request: NextRequest) {
         redirect.cookies.set(cookie);
       redirect.cookies.delete(SESSION_SEEN_COOKIE);
       redirect.cookies.delete(SESSION_START_COOKIE);
+      redirect.cookies.delete(SESSION_CHECK_COOKIE);
       return redirect;
     }
     response.cookies.set(SESSION_SEEN_COOKIE, String(now), COOKIE);
     if (!request.cookies.get(SESSION_START_COOKIE))
       response.cookies.set(SESSION_START_COOKIE, String(now), COOKIE);
+    // 소유자가 정지·잠금·초기화하면 세션이 지워진다. 1분마다 Auth 서버에 세션이 살아 있는지 확인한다.
+    if (
+      isProtected(request.nextUrl.pathname) &&
+      sessionCheckDue(request.cookies.get(SESSION_CHECK_COOKIE)?.value, now)
+    ) {
+      const { error } = await supabase.auth.getUser();
+      // 세션 없음·정지(401/403)만 강제 로그아웃. 네트워크 오류 등은 다음 요청에서 다시 확인한다.
+      if (error && (error.status === 401 || error.status === 403)) {
+        const logout = request.nextUrl.clone();
+        logout.pathname = "/auth/logout";
+        logout.search = "?reason=revoked";
+        const redirect = NextResponse.redirect(logout);
+        redirect.cookies.delete(SESSION_CHECK_COOKIE);
+        return redirect;
+      }
+      if (!error)
+        response.cookies.set(SESSION_CHECK_COOKIE, String(now), COOKIE);
+    }
     if (data.claims.aal !== "aal2" && isProtected(request.nextUrl.pathname)) {
       const mfa = request.nextUrl.clone();
       mfa.pathname = "/auth/mfa";
@@ -125,6 +146,7 @@ export async function proxy(request: NextRequest) {
   if (request.cookies.get(SESSION_START_COOKIE)) {
     response.cookies.delete(SESSION_SEEN_COOKIE);
     response.cookies.delete(SESSION_START_COOKIE);
+    response.cookies.delete(SESSION_CHECK_COOKIE);
   }
   if (isProtected(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();

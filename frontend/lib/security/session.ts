@@ -1,6 +1,23 @@
 /** 세션 유휴·최대 시간(ISMS-P 세션 타임아웃). 환경 변수로 바꿀 수 있다. */
 export const SESSION_SEEN_COOKIE = "hms_seen";
 export const SESSION_START_COOKIE = "hms_start";
+/** Auth 서버에 세션이 아직 살아 있는지 마지막으로 확인한 시각 */
+export const SESSION_CHECK_COOKIE = "hms_checked";
+export const SESSION_CHECK_INTERVAL_MS = 60_000;
+
+/** 세션 생존 확인이 필요한지: 기록이 없거나 확인 간격이 지났으면 true */
+export function sessionCheckDue(
+  checked: string | undefined,
+  now: number,
+): boolean {
+  const at = Number(checked);
+  return (
+    !checked ||
+    !Number.isFinite(at) ||
+    now - at >= SESSION_CHECK_INTERVAL_MS ||
+    at > now
+  );
+}
 
 export function sessionLimits(
   env: Record<string, string | undefined> = process.env,

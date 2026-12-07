@@ -1545,6 +1545,7 @@ export type Database = {
           email: string;
           failed_login_count: number;
           id: string;
+          lock_reason: string | null;
           locked_at: string | null;
           must_change_password: boolean;
           name: string;
@@ -1552,6 +1553,7 @@ export type Database = {
           role: Database["public"]["Enums"]["user_role"];
           status: Database["public"]["Enums"]["user_status"];
           tenant_id: string;
+          unlocked_at: string | null;
           updated_at: string;
           username: string | null;
         };
@@ -1562,6 +1564,7 @@ export type Database = {
           email: string;
           failed_login_count?: number;
           id?: string;
+          lock_reason?: string | null;
           locked_at?: string | null;
           must_change_password?: boolean;
           name: string;
@@ -1569,6 +1572,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["user_role"];
           status?: Database["public"]["Enums"]["user_status"];
           tenant_id: string;
+          unlocked_at?: string | null;
           updated_at?: string;
           username?: string | null;
         };
@@ -1578,6 +1582,7 @@ export type Database = {
           email?: string;
           failed_login_count?: number;
           id?: string;
+          lock_reason?: string | null;
           locked_at?: string | null;
           must_change_password?: boolean;
           name?: string;
@@ -1585,6 +1590,7 @@ export type Database = {
           role?: Database["public"]["Enums"]["user_role"];
           status?: Database["public"]["Enums"]["user_status"];
           tenant_id?: string;
+          unlocked_at?: string | null;
           updated_at?: string;
           username?: string | null;
         };
@@ -1703,6 +1709,7 @@ export type Database = {
           id: string;
           is_self: boolean;
           last_login_at: string;
+          lock_reason: string;
           locked: boolean;
           mfa_enabled: boolean;
           must_change_password: boolean;
@@ -1826,6 +1833,7 @@ export type Database = {
         Returns: {
           auth_user_id: string;
           email: string;
+          lock_reason: string;
           locked: boolean;
           status: Database["public"]["Enums"]["user_status"];
           user_id: string;
@@ -1864,7 +1872,11 @@ export type Database = {
       };
       record_login_success: {
         Args: { p_auth_user_id: string; p_ip?: string; p_user_agent?: string };
-        Returns: undefined;
+        Returns: {
+          failed_since: number;
+          previous_at: string;
+          previous_ip: string;
+        }[];
       };
       record_password_change: {
         Args: { p_auth_user_id: string; p_hmac: string };

@@ -17,6 +17,8 @@ export type LoginFormState = { error: string | null; username: string };
 const WRONG = "아이디 또는 비밀번호가 올바르지 않습니다.";
 const LOCKED =
   "비밀번호를 5회 연속 틀려 계정이 잠겼습니다. 워크스페이스 소유자에게 잠금 해제를 요청하세요.";
+const LOCKED_INACTIVE =
+  "90일 넘게 로그인하지 않아 계정이 잠겼습니다. 워크스페이스 소유자에게 잠금 해제를 요청하세요.";
 const FAILED = "로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.";
 
 const schema = z.object({
@@ -52,7 +54,11 @@ export async function login(
   // 없는 아이디·정지된 계정은 틀린 비밀번호와 같은 문구로 답한다(계정 존재 여부 노출 방지)
   if (!account || account.status !== "active")
     return { error: WRONG, username };
-  if (account.locked) return { error: LOCKED, username };
+  if (account.locked)
+    return {
+      error: account.lock_reason === "inactive" ? LOCKED_INACTIVE : LOCKED,
+      username,
+    };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithPassword({

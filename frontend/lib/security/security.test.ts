@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ipAllowed, parseCidrs } from "./ip";
 import { hit, resetRateLimits } from "./rate-limit";
-import { sessionExpired, sessionLimits } from "./session";
+import {
+  SESSION_CHECK_INTERVAL_MS,
+  sessionCheckDue,
+  sessionExpired,
+  sessionLimits,
+} from "./session";
 
 describe("ip allowlist", () => {
   it("parses and ignores bad entries", () => {
@@ -70,5 +75,18 @@ describe("session timeout", () => {
     expect(sessionLimits({ SESSION_IDLE_MINUTES: "x" }).idleMs).toBe(
       30 * 60_000,
     );
+  });
+});
+
+describe("session liveness check", () => {
+  it("기록이 없거나 1분이 지났으면 다시 확인한다", () => {
+    const now = 10_000_000;
+    expect(sessionCheckDue(undefined, now)).toBe(true);
+    expect(sessionCheckDue("garbage", now)).toBe(true);
+    expect(sessionCheckDue(String(now - 1000), now)).toBe(false);
+    expect(sessionCheckDue(String(now - SESSION_CHECK_INTERVAL_MS), now)).toBe(
+      true,
+    );
+    expect(sessionCheckDue(String(now + 60_000), now)).toBe(true); // 미래 시각은 위조로 본다
   });
 });

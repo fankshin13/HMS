@@ -11,10 +11,10 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_pc.ps1
 # 화면보호기·자동 실행·인터넷 옵션은 로그온한 사용자 설정을 읽으므로 사용자가 로그온해 있어야 정확합니다.
 # 파일은 UTF-8(BOM) 로 저장되어 있어 한국어 Windows PowerShell 5.1 에서도 글자가 깨지지 않습니다.
-# SCRIPT_VERSION=1.0.1
+# SCRIPT_VERSION=1.0.2
 # =============================================================================
 $ErrorActionPreference = 'Continue'
-$ScriptVersion = '1.0.1'
+$ScriptVersion = '1.0.2'
 $Computer = $env:COMPUTERNAME
 $Stamp = Get-Date -Format 'yyyyMMddHHmmss'
 $OutFile = Join-Path (Get-Location) ("{0}_pc_{1}.txt" -f $Computer, $Stamp)
@@ -207,7 +207,7 @@ foreach ($d in (Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=
     $fs = if ($d.FileSystem) { $d.FileSystem } else { 'UNKNOWN' }
     $bus = ''
     try { $bus = [string](Get-Partition -DriveLetter $d.DeviceID.TrimEnd(':') -ErrorAction Stop | Get-Disk -ErrorAction Stop).BusType } catch { $bus = 'UNKNOWN' }
-    Out-Line ('VOLUME={0} FS={1} BUS={2}' -f $d.DeviceID, $fs, (Clean $bus))
+    Out-Line ('VOLUME={0} FS={1} BUS={2} LABEL={3}' -f $d.DeviceID, $fs, (Clean $bus), (Clean $d.VolumeName))
 }
 End-Item 'PC-07'
 

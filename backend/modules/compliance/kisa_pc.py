@@ -33,6 +33,9 @@ PROCEDURE = "내부 관리 절차 수립·이행 여부는 담당자 확인"
 OPEN_SIDS = {"S-1-1-0", "S-1-5-7", "S-1-5-32-546"}
 OPEN_NAMES = {"everyone", "anonymous_logon", "nt_authority\\anonymous_logon", "builtin\\guests"}
 EXTERNAL_BUS = {"USB", "SD", "MMC"}
+# 클라우드 동기화 프로그램이 만든 가상 드라이브
+# (실제 디스크 파티션이 없음, 예: Google Drive 의 FAT32 G:)
+VIRTUAL_DRIVE_LABEL = re.compile(r"google_?drive|구글_?드라이브|dropbox|box_?drive", re.I)
 ADMIN_SHARE = re.compile(r"^([A-Z]\$|ADMIN\$)$", re.IGNORECASE)
 
 # 가이드 '일반적으로 불필요한 서비스' 목록을 Windows 서비스 이름으로 옮긴 것.
@@ -312,13 +315,24 @@ def pc07(section: Section, _: ParsedLog) -> Judgement:
     volumes = kv_rows(section, "VOLUME")
     if not volumes:
         return vulnerable(f"디스크 볼륨을 확인하지 못했습니다 {MANUAL}")
-    # USB·SD 로 연결된 외장 디스크는 이동식 미디어(PC-17)로 보고 이 항목에서 뺀다
-    external = [v for v in volumes if v.get("BUS", "").upper() in EXTERNAL_BUS]
+    # USB·SD 로 연결된 외장 디스크는 이동식 미디어(PC-17)로, 클라우드 가상 드라이브는 디스크가
+    # 아니므로 이 항목에서 뺀다
+    external = [
+        v
+        for v in volumes
+        if v.get("BUS", "").upper() in EXTERNAL_BUS
+        or (
+            v.get("BUS", "").upper() in {"", "UNKNOWN"}
+            and VIRTUAL_DRIVE_LABEL.search(v.get("LABEL", ""))
+        )
+    ]
     internal = [v for v in volumes if v not in external]
     shown_external = ", ".join(
-        f"{v.get('VOLUME')}({v.get('FS')}, {v.get('BUS')})" for v in external
+        f"{v.get('VOLUME')}({v.get('FS')}, "
+        f"{v.get('BUS') if v.get('BUS', '').upper() in EXTERNAL_BUS else v.get('LABEL')})"
+        for v in external
     )
-    note = f" 외장 디스크 {shown_external} 는 제외." if external else ""
+    note = f" 외장·가상 드라이브 {shown_external} 는 제외." if external else ""
     other = [
         f"{v.get('VOLUME')}({v.get('FS')})"
         for v in internal

@@ -202,13 +202,20 @@ def test_pilot_calibration() -> None:
     body = "VOLUME=C: FS=NTFS BUS=NVMe\nVOLUME=G: FS=FAT32 BUS=USB"
     status, reason = _judge("PC-07", body)
     assert status == "good" and "G:(FAT32, USB) 는 제외" in reason
+    # Google Drive 가상 드라이브(파티션 없음)도 뺀다. 이름표가 없으면 예전처럼 판정
+    body = "VOLUME=C: FS=NTFS BUS=NVMe LABEL=\nVOLUME=G: FS=FAT32 BUS=UNKNOWN LABEL=Google_Drive"
+    status, reason = _judge("PC-07", body)
+    assert status == "good" and "G:(FAT32, Google_Drive) 는 제외" in reason
+    assert _judge("PC-07", "VOLUME=G: FS=FAT32 BUS=UNKNOWN")[0] == "vulnerable"
+    # 디스크 이름표만 Google Drive 인 실제 내장 디스크는 제외하지 않는다
+    assert _judge("PC-07", "VOLUME=G: FS=FAT32 BUS=SATA LABEL=Google_Drive")[0] == "vulnerable"
     # 1.0.0 결과(BUS 없음)는 예전처럼 판정한다
     assert _judge("PC-07", "VOLUME=C: FS=NTFS\nVOLUME=G: FS=FAT32")[0] == "vulnerable"
 
 
 def test_script_is_read_only_and_keeps_no_secrets() -> None:
     script = SCRIPT.read_text(encoding="utf-8-sig")
-    assert "$ScriptVersion = '1.0.1'" in script and "# SCRIPT_VERSION=1.0.1" in script
+    assert "$ScriptVersion = '1.0.2'" in script and "# SCRIPT_VERSION=1.0.2" in script
     assert "OS=WindowsPC" in script
     # Entra ID 계정(S-1-12-1) 하이브도 읽고, 하나도 없으면 실행한 사용자(HKCU)로 대신한다
     assert "^S-1-(5-21|12-1)-" in script and "Registry::HKEY_CURRENT_USER" in script

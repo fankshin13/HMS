@@ -17,7 +17,7 @@ export const PRIVATE_IP_REGEX =
 // "도메인\이름"(예: CORP\kim) 형태는 도메인을 두고 이름만 가린다.
 // 값이 빈 "USER=" 뒤 다음 줄 단어를 계정으로 오인하지 않도록 줄바꿈은 건너지 않는다.
 export const USERNAME_MASK_REGEX =
-  /\b(user|account|owner|group|사용자|계정)([ \t]*[:=][ \t]*(?:[A-Za-z0-9_.-]+\\)?)([A-Za-z0-9_.$#-]+)/gi;
+  /\b(user|account|owner|group|사용자|계정)([ \t]*[:=][ \t]*(?:[A-Za-z0-9_.-]+\\)?)([A-Za-z0-9_.$#가-힣-]+)/gi;
 
 // 가린 계정 이름 뒤에 남은 이메일 도메인(IAM 사용자 kim@vendor.com 등)과 +태그.
 // MySQL 의 "계정@호스트" 형식은 유지해야 하므로 '%'·localhost 처럼 점이 없는 호스트는 그대로 둔다.
@@ -47,10 +47,23 @@ export const HOME_PATH_REGEX = /(\/home\/)([A-Za-z0-9_.-]+)/g;
 
 // Windows 관리자·원격 데스크톱 그룹 구성원 "ADMIN_MEMBER=컴퓨터\이름" 의 이름 부분
 export const ADMIN_MEMBER_REGEX =
-  /\b((?:ADMIN|RDP)_MEMBER=(?:[^\s\\]+\\)?)([A-Za-z0-9_.$-]+)/g;
+  /\b((?:ADMIN|RDP)_MEMBER=(?:[^\s\\]+\\)?)([A-Za-z0-9_.$가-힣-]+)/g;
 
 // Windows 사용자 폴더 경로의 계정 이름 (C:\Users\이름)
-export const WINDOWS_PROFILE_REGEX = /([A-Za-z]:\\Users\\)([A-Za-z0-9_.$-]+)/g;
+export const WINDOWS_PROFILE_REGEX =
+  /([A-Za-z]:\\Users\\)([A-Za-z0-9_.$가-힣-]+)/g;
+
+// 사용자 PC 점검 결과의 로그온 사용자 프로필 이름 (SCREENSAVER=이름 등)
+export const PC_PROFILE_REGEX =
+  /\b((?:SCREENSAVER|AUTOPLAY|IE_CACHE)=)([A-Za-z0-9_.$#가-힣-]+)/g;
+
+// 한글 실명(2~4글자)은 가명 대신 가운데 글자만 가린다(신현민 → 신*민, 남궁민수 → 남**수)
+const HANGUL_NAME = /^[가-힣]{2,4}$/;
+
+export function maskKoreanName(name: string): string {
+  if (name.length === 2) return `${name[0]}*`;
+  return `${name[0]}${"*".repeat(name.length - 2)}${name[name.length - 1]}`;
+}
 
 // 판정에 필요하고 조직을 식별하지 않는 OS 기본 계정은 그대로 둔다.
 const SYSTEM_ACCOUNTS = new Set(
@@ -236,7 +249,7 @@ export class MaskingSession {
         (match, label: string, sep: string, name: string) => {
           if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;
           maskedUserCount += 1;
-          return `${label}${sep}${this.alias(this.users, name, "MASKED_USER")}`;
+          return `${label}${sep}${this.userAlias(name)}`;
         },
       );
       processedText = processedText.replace(
@@ -247,7 +260,7 @@ export class MaskingSession {
       const maskPrefixed = (match: string, prefix: string, name: string) => {
         if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;
         maskedUserCount += 1;
-        return `${prefix}${this.alias(this.users, name, "MASKED_USER")}`;
+        return `${prefix}${this.userAlias(name)}`;
       };
       processedText = processedText
         .replace(DB_ACCOUNT_REGEX, maskPrefixed)
@@ -260,19 +273,24 @@ export class MaskingSession {
         .replace(HOME_PATH_REGEX, (match, prefix: string, name: string) => {
           if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;
           maskedUserCount += 1;
-          return `${prefix}${this.alias(this.users, name, "MASKED_USER")}`;
+          return `${prefix}${this.userAlias(name)}`;
         })
         .replace(ADMIN_MEMBER_REGEX, (match, prefix: string, name: string) => {
           if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;
           maskedUserCount += 1;
-          return `${prefix}${this.alias(this.users, name, "MASKED_USER")}`;
+          return `${prefix}${this.userAlias(name)}`;
+        })
+        .replace(PC_PROFILE_REGEX, (match, prefix: string, name: string) => {
+          if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;
+          maskedUserCount += 1;
+          return `${prefix}${this.userAlias(name)}`;
         })
         .replace(
           WINDOWS_PROFILE_REGEX,
           (match, prefix: string, name: string) => {
             if (SYSTEM_ACCOUNTS.has(name.toLowerCase())) return match;
             maskedUserCount += 1;
-            return `${prefix}${this.alias(this.users, name, "MASKED_USER")}`;
+            return `${prefix}${this.userAlias(name)}`;
           },
         );
     }
@@ -284,6 +302,16 @@ export class MaskingSession {
     return [...this.ips, ...this.users]
       .slice(0, limit)
       .map(([original, masked]) => ({ original, masked }));
+  }
+
+  /** 한글 실명은 가운데 글자만 가리고, 그 밖의 계정 이름은 한 업로드 안에서 같은 가명으로 */
+  private userAlias(name: string): string {
+    if (HANGUL_NAME.test(name)) {
+      const masked = maskKoreanName(name);
+      this.users.set(name, masked);
+      return masked;
+    }
+    return this.alias(this.users, name, "MASKED_USER");
   }
 
   private alias(

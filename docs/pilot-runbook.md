@@ -46,7 +46,7 @@ kisa_check_windows.bat
 - 결과: 현재 폴더의 `<호스트명>_windows_<일시>.txt`
 - **실서버 실행 이력이 없으므로 1단계에서 1대로 먼저 확인**하고, 오류 메시지·실행 시간을 기록한다.
 
-### 사용자 PC (스크립트 1.0.1 이상, Windows 10·11, 관리자 PowerShell)
+### 사용자 PC (스크립트 1.0.2 이상, Windows 10·11, 관리자 PowerShell)
 
 - 점검 대상: 업무용 PC·노트북 1대씩, KISA PC-01~PC-18 (Windows Server 는 위 Windows 스크립트 사용, 서버에서 실행하면 멈춤)
 - 실행: PC 사용자가 로그온한 상태에서 `kisa_check_pc.ps1` 복사 → `Get-FileHash .\kisa_check_pc.ps1 -Algorithm SHA256` → 관리자 PowerShell 에서 `powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_pc.ps1` → 결과 `<컴퓨터이름>_pc_<일시>.txt` 업로드
@@ -65,6 +65,8 @@ kisa_check_windows.bat
   - PC-10 이 Defender 정의 업데이트 날짜 때문에 양호로 나오던 문제 → Windows Update 기록의 누적 업데이트 날짜만 쓰고, 지원 종료 빌드는 패치가 밀린 것으로 판정
   - 한컴 PDF 같은 가상 프린터를 실제 프린터로 보던 문제(PC-05), USB 외장 디스크를 NTFS 판정에 넣던 문제(PC-07)
   - 1.0.0 결과는 다시 실행해 올려야 PC-09·16·17 이 정확하다.
+- 1.0.2: Google Drive 같은 클라우드 가상 드라이브(파티션 없음, FAT32)를 PC-07 에서 제외(볼륨 이름표 수집).
+- 업로드 가림: 한글 실명(2~4글자)은 가명 대신 가운데 글자만 가린다(신*민, 남**수). 영문 계정은 예전처럼 MASKED_USER_번호.
 - 항목 원문은 KISA 2026 상세가이드를 옮긴 자료로 적재했다. 원본 PDF 와 한 번 대조한다.
 
 ### Oracle (스크립트 1.0.0 이상, DBA 가 실행)

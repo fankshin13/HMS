@@ -79,6 +79,7 @@ OS_LABELS = {
     "azure": "Azure",
     "ncp": "NCP",
     "oci": "OCI",
+    "windows_pc": "Windows PC",
     "mysql": "MySQL",
     "mariadb": "MariaDB",
     "postgresql": "PostgreSQL",

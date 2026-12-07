@@ -15,6 +15,7 @@ from modules.compliance.kisa_dbms_open import MARIADB_RULES, MYSQL_RULES, POSTGR
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_network_cisco import CISCO_RULES
+from modules.compliance.kisa_pc import PC_RULES
 from modules.compliance.kisa_security_firewall import FORTIGATE_RULES, PALOALTO_RULES
 from modules.compliance.kisa_unix import UNIX_RULES
 from modules.compliance.kisa_web_apache import APACHE_RULES
@@ -47,6 +48,7 @@ RULES: dict[str, list[Rule]] = {
     "azure": AZURE_RULES,
     "ncp": NCP_RULES,
     "oci": OCI_RULES,
+    "windows_pc": PC_RULES,
 }
 
 

@@ -2047,7 +2047,8 @@ export type Database = {
         | "aws"
         | "azure"
         | "ncp"
-        | "oci";
+        | "oci"
+        | "windows_pc";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
@@ -2230,6 +2231,7 @@ export const Constants = {
         "azure",
         "ncp",
         "oci",
+        "windows_pc",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

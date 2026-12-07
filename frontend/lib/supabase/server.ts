@@ -28,11 +28,11 @@ export async function createClient() {
   );
 }
 
-/** 검증된 로그인 사용자 ID. 세션이 없거나 유효하지 않으면 null */
+/** 2차 인증까지 마친 로그인 사용자 ID. 세션이 없거나, 유효하지 않거나, 2차 인증 전이면 null */
 export async function getAuthUserId(
   supabase: Awaited<ReturnType<typeof createClient>>,
 ): Promise<string | null> {
   const { data, error } = await supabase.auth.getClaims();
-  if (error || !data) return null;
+  if (error || !data || data.claims.aal !== "aal2") return null;
   return data.claims.sub;
 }

@@ -10,6 +10,9 @@ export type Membership = {
   role: "owner" | "operator" | "viewer";
   name: string;
   email: string;
+  username: string | null;
+  mustChangePassword: boolean;
+  passwordChangedAt: string | null;
 };
 
 /** 로그인 사용자의 활성 멤버십. RLS 로 본인 테넌트만 조회된다. (테넌트 전환 UI 전까지는 첫 번째만 사용) */
@@ -19,7 +22,9 @@ export async function getMembership(
 ): Promise<Membership | null> {
   const { data, error } = await supabase
     .from("users")
-    .select("tenant_id, role, name, email, tenants(name)")
+    .select(
+      "tenant_id, role, name, email, username, must_change_password, password_changed_at, tenants(name)",
+    )
     .eq("auth_user_id", authUserId)
     .eq("status", "active")
     .order("created_at")
@@ -36,5 +41,8 @@ export async function getMembership(
     role: data.role,
     name: data.name,
     email: data.email,
+    username: data.username,
+    mustChangePassword: data.must_change_password,
+    passwordChangedAt: data.password_changed_at,
   };
 }

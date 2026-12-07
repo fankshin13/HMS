@@ -17,9 +17,10 @@ const PROTECTED_PREFIXES = [
   "/assessments",
   "/remediation",
   "/settings",
+  "/account",
 ];
 const ALLOWED_CIDRS = parseCidrs(process.env.ALLOWED_CLIENT_CIDRS);
-const AUTH_LIMIT = 30; // 로그인·초대 화면: IP 당 1분 30회
+const AUTH_LIMIT = 30; // 로그인·2차 인증·비밀번호 화면: IP 당 1분 30회
 const LIMITS = sessionLimits();
 const COOKIE = {
   httpOnly: true,
@@ -47,9 +48,9 @@ function plain(
 
 /**
  * 모든 화면 요청의 관문:
- * 1) 접속 IP 허용 목록(ALLOWED_CLIENT_CIDRS 가 있을 때) 2) 로그인·초대 화면 요청 횟수 제한
+ * 1) 접속 IP 허용 목록(ALLOWED_CLIENT_CIDRS 가 있을 때) 2) 로그인 화면 요청 횟수 제한
  * 3) Supabase 세션 갱신 4) 세션 유휴(기본 30분)·최대(기본 12시간) 시간 초과 시 로그아웃
- * 5) 로그인하지 않은 사용자는 보호된 화면에서 로그인 화면으로 보낸다.
+ * 5) 보호된 화면: 로그인하지 않았으면 로그인 화면, 2차 인증 전이면 2차 인증 화면으로 보낸다.
  */
 export async function proxy(request: NextRequest) {
   const ip = requestIp(request.headers);
@@ -97,7 +98,7 @@ export async function proxy(request: NextRequest) {
     if (expired) {
       await supabase.auth.signOut();
       const login = request.nextUrl.clone();
-      login.pathname = "/auth/verify";
+      login.pathname = "/auth/login";
       login.search = `?expired=${expired}`;
       const redirect = NextResponse.redirect(login);
       for (const cookie of response.cookies.getAll())
@@ -109,6 +110,15 @@ export async function proxy(request: NextRequest) {
     response.cookies.set(SESSION_SEEN_COOKIE, String(now), COOKIE);
     if (!request.cookies.get(SESSION_START_COOKIE))
       response.cookies.set(SESSION_START_COOKIE, String(now), COOKIE);
+    if (data.claims.aal !== "aal2" && isProtected(request.nextUrl.pathname)) {
+      const mfa = request.nextUrl.clone();
+      mfa.pathname = "/auth/mfa";
+      mfa.search = `?next=${encodeURIComponent(request.nextUrl.pathname)}`;
+      const redirect = NextResponse.redirect(mfa);
+      for (const cookie of response.cookies.getAll())
+        redirect.cookies.set(cookie);
+      return redirect;
+    }
     return response;
   }
 
@@ -118,7 +128,7 @@ export async function proxy(request: NextRequest) {
   }
   if (isProtected(request.nextUrl.pathname)) {
     const login = request.nextUrl.clone();
-    login.pathname = "/auth/verify";
+    login.pathname = "/auth/login";
     login.search = "";
     return NextResponse.redirect(login);
   }

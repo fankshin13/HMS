@@ -223,15 +223,18 @@ def _ca08(section: Section, _log: ParsedLog) -> Judgement:
     adbs = _rows(section, "ADB")
     if not instances and not adbs:
         return na("인스턴스와 Autonomous Database 가 없습니다")
-    exposed = [f"{i['INSTANCE']}(공인 IP)" for i in instances if i.get("PUBLIC_IP") == "yes"]
-    exposed += [
+    hosts = [f"{i['INSTANCE']}(공인 IP)" for i in instances if i.get("PUBLIC_IP") == "yes"]
+    exposed = [
         f"{d['ADB']}(공개 엔드포인트·접근 제어 목록 없음)"
         for d in adbs
         if d.get("PUBLIC_ENDPOINT") == "yes" and (_int(d.get("ACL_ENTRIES")) or 0) == 0
     ]
+    databases = len(exposed)
+    exposed += hosts
     if exposed:
         return vulnerable(
-            f"인터넷에 노출된 리소스: {_names(exposed)} "
+            f"인터넷에 노출된 리소스(공개 DB {databases}개·공인 IP 서버 {len(hosts)}대): "
+            f"{_names(exposed)} "
             "(Bastion·비공개 엔드포인트 사용, 불가피하면 예외 승인)"
         )
     return good(

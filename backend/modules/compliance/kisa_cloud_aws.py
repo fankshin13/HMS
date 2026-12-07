@@ -172,13 +172,16 @@ def _ca08(section: Section, _log: ParsedLog) -> Judgement:
     dbs = [r for r in rows if "DB" in r]
     if not instances and not dbs:
         return na("EC2 인스턴스와 RDS 가 없습니다")
-    exposed = [
+    hosts = [
         f"{r['REGION']} {r['INSTANCE']}(공인 IP)" for r in instances if r.get("PUBLIC_IP") == "yes"
     ]
-    exposed += [f"{r['REGION']} {r['DB']}(RDS 외부 공개)" for r in dbs if _true(r.get("PUBLIC"))]
+    exposed = [f"{r['REGION']} {r['DB']}(RDS 외부 공개)" for r in dbs if _true(r.get("PUBLIC"))]
+    databases = len(exposed)
+    exposed += hosts
     if exposed:
         return vulnerable(
-            f"공인 IP·외부 공개 리소스: {_names(exposed)} "
+            f"공인 IP·외부 공개 리소스(공개 DB {databases}개·공인 IP 서버 {len(hosts)}대): "
+            f"{_names(exposed)} "
             "(외부 서비스는 로드밸런서 뒤에 두고, 불가피하면 예외 승인)"
         )
     return good(f"인스턴스 {len(instances)}대·RDS {len(dbs)}개 모두 공인 IP·외부 공개 없음")

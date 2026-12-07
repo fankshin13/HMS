@@ -38,7 +38,7 @@ def test_header_and_all_sections() -> None:
     assert log.os_type == "windows_pc" and log.hostname == "DESKTOP-7Q2K9LM"
     assert log.has_end and log.error_lines == []
     assert log.info["DISTRO"] == ["Windows 11 Professional 23H2 build 22631.4460"]
-    assert log.script_version == (1, 0, 0)
+    assert log.script_version == (1, 0, 1)
     assert sorted(_statuses(text)) == CODES
 
 
@@ -57,6 +57,7 @@ def test_default_pc_findings() -> None:
     assert "ubuntu" in s["PC-08"][1] and "Recovery" not in s["PC-08"][1]
     assert "Chrome" in s["PC-09"][1]
     assert "NoAutoUpdate=1" in s["PC-10"][1] and "149일 전" in s["PC-10"][1]
+    assert "새 보안 패치가 나오지 않음" in s["PC-10"][1]
     assert "Windows 11 23H2 Home·Pro" in s["PC-11"][1] and "2025-11-11" in s["PC-11"][1]
     assert "평문" in s["PC-12"][1]
     assert "21일 전" in s["PC-13"][1]
@@ -179,10 +180,38 @@ def test_autorun_and_remote_assistance() -> None:
     assert status == "vulnerable" and "원격 지원 제공" in reason and "요청 허용" not in reason
 
 
+def test_pilot_calibration() -> None:
+    """실제 PC(Windows 11 Pro 22H2) 결과에서 찾은 오판 보정."""
+    # 지원 종료 빌드는 최근 HotFix 설치일과 관계없이 패치가 밀린 것으로 본다
+    text = _replace_section(
+        _fixture("hardened"),
+        "PC-11",
+        "OS_BUILD=22621 UBR=4317 EDITION=Professional DISPLAY_VERSION=22H2",
+    )
+    status, reason = _statuses(text)["PC-10"]
+    assert status == "vulnerable" and "2024-10-08" in reason
+    # 1.0.0 의 '마지막 설치 성공일'은 Defender 정의 업데이트를 포함하므로 쓰지 않는다
+    body = "LATEST_HOTFIX=KB5044285 INSTALLED=2026-07-09\nWU_LAST_INSTALL=2026-12-05"
+    status, reason = _judge("PC-10", body)
+    assert status == "vulnerable" and "2026-07-09" in reason
+    # 한컴 PDF 같은 가상 프린터만 있으면 Print Spooler 를 불필요한 서비스로 본다
+    body = "SERVICE=Spooler STATUS=Running START=Auto\nPRINTER=Hancom_PDF PORT=Hancom_PDF_Port"
+    status, reason = _judge("PC-05", body)
+    assert status == "vulnerable" and "Print Spooler" in reason
+    # USB 로 연결된 외장 디스크는 NTFS 판정에서 뺀다(이동식 미디어는 PC-17)
+    body = "VOLUME=C: FS=NTFS BUS=NVMe\nVOLUME=G: FS=FAT32 BUS=USB"
+    status, reason = _judge("PC-07", body)
+    assert status == "good" and "G:(FAT32, USB) 는 제외" in reason
+    # 1.0.0 결과(BUS 없음)는 예전처럼 판정한다
+    assert _judge("PC-07", "VOLUME=C: FS=NTFS\nVOLUME=G: FS=FAT32")[0] == "vulnerable"
+
+
 def test_script_is_read_only_and_keeps_no_secrets() -> None:
     script = SCRIPT.read_text(encoding="utf-8-sig")
-    assert "$ScriptVersion = '1.0.0'" in script and "# SCRIPT_VERSION=1.0.0" in script
+    assert "$ScriptVersion = '1.0.1'" in script and "# SCRIPT_VERSION=1.0.1" in script
     assert "OS=WindowsPC" in script
+    # Entra ID 계정(S-1-12-1) 하이브도 읽고, 하나도 없으면 실행한 사용자(HKCU)로 대신한다
+    assert "^S-1-(5-21|12-1)-" in script and "Registry::HKEY_CURRENT_USER" in script
     # 설정을 바꾸는 명령을 쓰지 않는다(secedit 은 내보내기만, 임시 파일만 지운다)
     for verb in (
         "Set-ItemProperty",

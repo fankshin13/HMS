@@ -46,7 +46,7 @@ kisa_check_windows.bat
 - 결과: 현재 폴더의 `<호스트명>_windows_<일시>.txt`
 - **실서버 실행 이력이 없으므로 1단계에서 1대로 먼저 확인**하고, 오류 메시지·실행 시간을 기록한다.
 
-### 사용자 PC (스크립트 1.0.0 이상, Windows 10·11, 관리자 PowerShell)
+### 사용자 PC (스크립트 1.0.1 이상, Windows 10·11, 관리자 PowerShell)
 
 - 점검 대상: 업무용 PC·노트북 1대씩, KISA PC-01~PC-18 (Windows Server 는 위 Windows 스크립트 사용, 서버에서 실행하면 멈춤)
 - 실행: PC 사용자가 로그온한 상태에서 `kisa_check_pc.ps1` 복사 → `Get-FileHash .\kisa_check_pc.ps1 -Algorithm SHA256` → 관리자 PowerShell 에서 `powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_pc.ps1` → 결과 `<컴퓨터이름>_pc_<일시>.txt` 업로드
@@ -60,7 +60,11 @@ kisa_check_windows.bat
   - PC-07: 가이드 취약 기준은 FAT32 지만 NTFS·ReFS 가 아닌 모든 고정 디스크를 취약으로 본다(드라이브 문자 없는 EFI·복구 파티션은 제외).
 - 담당자 확인이 필요한 점: 내부 패치·빌드·이동식 미디어 관리 절차(PC-10·11·17), Windows 10 ESU 가입 여부(PC-11), Edge 설정 화면으로만 켠 종료 시 캐시 삭제(PC-09), 업무용 메신저 인가 여부(PC-06), 남겨 둔 공유 폴더의 업무 필요성(PC-04)
 - 수명 주기 표(PC-11)는 2026-12 기준이다. 새 Windows 기능 업데이트가 나오면 `backend/modules/compliance/kisa_pc.py` 의 표에 추가한다.
-- 파일럿 때 실제 PC 결과 파일을 받아 판정을 보정한다(지금은 직접 만든 결과 파일로만 검증).
+- 파일럿 1차(실제 PC 1대, Windows 11 Pro 22H2, 스크립트 1.0.0) 결과로 1.0.1 에서 보정했다.
+  - Microsoft Entra ID 로 로그인한 PC 는 사용자 설정(PC-09·16·17)을 못 읽던 문제 → Entra ID 계정도 읽고, 없으면 실행한 사용자 설정으로 대신
+  - PC-10 이 Defender 정의 업데이트 날짜 때문에 양호로 나오던 문제 → Windows Update 기록의 누적 업데이트 날짜만 쓰고, 지원 종료 빌드는 패치가 밀린 것으로 판정
+  - 한컴 PDF 같은 가상 프린터를 실제 프린터로 보던 문제(PC-05), USB 외장 디스크를 NTFS 판정에 넣던 문제(PC-07)
+  - 1.0.0 결과는 다시 실행해 올려야 PC-09·16·17 이 정확하다.
 - 항목 원문은 KISA 2026 상세가이드를 옮긴 자료로 적재했다. 원본 PDF 와 한 번 대조한다.
 
 ### Oracle (스크립트 1.0.0 이상, DBA 가 실행)

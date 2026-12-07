@@ -218,7 +218,7 @@ describe("스크립트 버전", () => {
       hostname: "DESKTOP-7Q2K9LM",
       osType: "windows_pc",
       osVersion: "Windows 11 Professional 23H2 build 22631.4460",
-      scriptVersion: "1.0.0",
+      scriptVersion: "1.0.1",
     });
   });
 

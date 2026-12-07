@@ -32,6 +32,7 @@ PROCEDURE = "내부 관리 절차 수립·이행 여부는 담당자 확인"
 # 공유 권한에 있으면 비밀번호 없이 접근할 수 있는 계정(Everyone·ANONYMOUS LOGON·Guests)
 OPEN_SIDS = {"S-1-1-0", "S-1-5-7", "S-1-5-32-546"}
 OPEN_NAMES = {"everyone", "anonymous_logon", "nt_authority\\anonymous_logon", "builtin\\guests"}
+EXTERNAL_BUS = {"USB", "SD", "MMC"}
 ADMIN_SHARE = re.compile(r"^([A-Z]\$|ADMIN\$)$", re.IGNORECASE)
 
 # 가이드 '일반적으로 불필요한 서비스' 목록을 Windows 서비스 이름으로 옮긴 것.
@@ -57,7 +58,7 @@ UNNEEDED_SERVICES = {
 }
 # 실제 인쇄 장치가 아닌 Windows 기본 가상 프린터 포트
 VIRTUAL_PRINTER_PORT = re.compile(
-    r"^(PORTPROMPT:|nul:|SHRFAX:|FILE:|XPS|Microsoft|.*OneNote)", re.I
+    r"^(PORTPROMPT:|nul:|SHRFAX:|FILE:|XPS|Microsoft|.*OneNote|.*PDF)", re.I
 )
 
 # 개인용 상용 메신저(설치되어 있으면 취약)와 업무용 협업 메신저(기관 인가 여부를 담당자가 확인)
@@ -311,16 +312,22 @@ def pc07(section: Section, _: ParsedLog) -> Judgement:
     volumes = kv_rows(section, "VOLUME")
     if not volumes:
         return vulnerable(f"디스크 볼륨을 확인하지 못했습니다 {MANUAL}")
+    # USB·SD 로 연결된 외장 디스크는 이동식 미디어(PC-17)로 보고 이 항목에서 뺀다
+    external = [v for v in volumes if v.get("BUS", "").upper() in EXTERNAL_BUS]
+    internal = [v for v in volumes if v not in external]
+    shown_external = ", ".join(
+        f"{v.get('VOLUME')}({v.get('FS')}, {v.get('BUS')})" for v in external
+    )
+    note = f" 외장 디스크 {shown_external} 는 제외." if external else ""
     other = [
         f"{v.get('VOLUME')}({v.get('FS')})"
-        for v in volumes
+        for v in internal
         if v.get("FS", "").upper() not in {"NTFS", "REFS"}
     ]
     if other:
-        return vulnerable(f"NTFS 가 아닌 디스크 볼륨이 있습니다: {', '.join(other)}")
-    return good(
-        f"모든 로컬 디스크 볼륨이 NTFS 입니다({', '.join(v.get('VOLUME', '') for v in volumes)})"
-    )
+        return vulnerable(f"NTFS 가 아닌 디스크 볼륨이 있습니다: {', '.join(other)}.{note}")
+    shown = ", ".join(v.get("VOLUME", "") for v in internal) or "없음"
+    return good(f"모든 내장 디스크 볼륨이 NTFS 입니다({shown}).{note}")
 
 
 def pc08(section: Section, _: ParsedLog) -> Judgement:
@@ -387,6 +394,36 @@ def pc09(section: Section, _: ParsedLog) -> Judgement:
 # --- 3. 패치 관리 ------------------------------------------------------------------------------
 
 
+_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _support(section: Section) -> tuple[str, str, date | None] | None:
+    """(이름, 빌드 표시, 지원 종료일). 표보다 새 빌드는 종료일 None, 빌드를 모르면 None."""
+    rows = kv_rows(section, "OS_BUILD")
+    build = int_or_none(rows[0].get("OS_BUILD")) if rows else None
+    if build is None:
+        return None
+    edition = rows[0].get("EDITION", "")
+    ubr = rows[0].get("UBR", "")
+    shown = f"빌드 {build}.{ubr}" if ubr else f"빌드 {build}"
+    if "enterprises" in edition.lower() and build in WINDOWS_LTSC:
+        name, ent_end, iot_end = WINDOWS_LTSC[build]
+        iot = edition.lower().startswith("iot")
+        return (
+            (name.replace("Enterprise", "IoT Enterprise") if iot else name),
+            shown,
+            (iot_end if iot else ent_end),
+        )
+    if build in WINDOWS_SUPPORT:
+        name, home_end, ent_end = WINDOWS_SUPPORT[build]
+        home = bool(HOME_PRO_EDITION.match(edition))
+        track = "Home·Pro" if home else "Enterprise·Education"
+        return f"{name} {track}", shown, (home_end if home else ent_end)
+    if build > max(WINDOWS_SUPPORT):
+        return f"Windows({edition})", shown, None
+    return f"Windows({edition}) 표에 없는 빌드", shown, date.min
+
+
 def pc10(section: Section, log: ParsedLog) -> Judgement:
     problems = []
     if _number(_reg(section, "NoAutoUpdate", "HKLM_POLICY")) == 1:
@@ -394,55 +431,45 @@ def pc10(section: Section, log: ParsedLog) -> Judgement:
     for r in kv_rows(section, "SERVICE"):
         if r.get("SERVICE", "").lower() == "wuauserv" and r.get("START", "").lower() == "disabled":
             problems.append("Windows Update 서비스가 '사용 안 함'")
+    collected = _collected(log)
+    # 지원이 끝난 빌드는 새 보안 패치가 나오지 않으므로 최근에 무엇을 설치했든 밀린 것이다
+    build = log.sections.get("PC-11")
+    support = _support(build) if build else None
+    if support and support[2] and support[2] != date.min and collected and collected > support[2]:
+        problems.append(
+            f"{support[0]}({support[1]}) 지원이 {support[2]} 에 끝나 새 보안 패치가 나오지 않음"
+        )
+    # Windows Update '마지막 설치 성공일'(1.0.0 의 WU_LAST_INSTALL)은 Defender 정의 업데이트도
+    # 포함하므로 쓰지 않고, 누적 업데이트 기록과 HotFix 설치일만 본다
     installed = [
         date.fromisoformat(r["INSTALLED"])
-        for r in kv_rows(section, "LATEST_HOTFIX")
-        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", r.get("INSTALLED", ""))
-    ] + [
-        date.fromisoformat(r["WU_LAST_INSTALL"])
-        for r in kv_rows(section, "WU_LAST_INSTALL")
-        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", r.get("WU_LAST_INSTALL", ""))
+        for key in ("WU_LAST_CUMULATIVE", "LATEST_HOTFIX")
+        for r in kv_rows(section, key)
+        if _DATE.fullmatch(r.get("INSTALLED", ""))
     ]
-    collected = _collected(log)
-    if not installed or collected is None:
+    latest = max(installed) if installed else None
+    age = (collected - latest).days if latest and collected else None
+    if age is None:
         problems.append(f"최근 보안 업데이트 설치일을 확인하지 못함 {MANUAL}")
-    else:
-        latest = max(installed)
-        age = (collected - latest).days
-        if age > PATCH_MAX_AGE_DAYS:
-            problems.append(f"마지막 업데이트 설치({latest})가 {age}일 전")
+    elif age > PATCH_MAX_AGE_DAYS:
+        problems.append(f"마지막 누적 업데이트 설치({latest})가 {age}일 전")
     if problems:
         return vulnerable(f"보안 패치 적용이 미흡합니다: {'; '.join(problems)}")
-    latest = max(installed)
-    age = (collected - latest).days if collected else 0
-    return good(f"최근 업데이트 설치 {latest}({age}일 전), 자동 업데이트 사용. {PROCEDURE}")
+    return good(f"최근 누적 업데이트 설치 {latest}({age}일 전), 자동 업데이트 사용. {PROCEDURE}")
 
 
 def pc11(section: Section, log: ParsedLog) -> Judgement:
-    rows = kv_rows(section, "OS_BUILD")
-    build = int_or_none(rows[0].get("OS_BUILD")) if rows else None
+    support = _support(section)
     collected = _collected(log)
-    if build is None or collected is None:
+    if support is None or collected is None:
         return vulnerable(f"Windows 빌드를 확인하지 못했습니다 {MANUAL}")
-    edition = rows[0].get("EDITION", "")
-    ubr = rows[0].get("UBR", "")
-    shown = f"빌드 {build}.{ubr}" if ubr else f"빌드 {build}"
-    if "enterprises" in edition.lower() and build in WINDOWS_LTSC:
-        name, ent_end, iot_end = WINDOWS_LTSC[build]
-        end = iot_end if edition.lower().startswith("iot") else ent_end
-        if edition.lower().startswith("iot"):
-            name = name.replace("Enterprise", "IoT Enterprise")
-    elif build in WINDOWS_SUPPORT:
-        name, home_end, ent_end = WINDOWS_SUPPORT[build]
-        home = bool(HOME_PRO_EDITION.match(edition))
-        end = home_end if home else ent_end
-        name = f"{name} {'Home·Pro' if home else 'Enterprise·Education'}"
-    elif build > max(WINDOWS_SUPPORT):
-        return good(f"{shown}({edition})은 수명 주기 표보다 새 빌드입니다. {PROCEDURE}")
-    else:
-        return vulnerable(f"{shown}({edition})의 지원 종료일을 알 수 없습니다 {MANUAL}")
+    name, shown, end = support
+    if end is None:
+        return good(f"{shown}({name})은 수명 주기 표보다 새 빌드입니다. {PROCEDURE}")
+    if end == date.min:
+        return vulnerable(f"{shown}({name})의 지원 종료일을 알 수 없습니다 {MANUAL}")
     if collected > end:
-        esu = " 확장 보안 업데이트(ESU)에 가입한 PC 는 담당자 확인." if build < 22000 else ""
+        esu = " 확장 보안 업데이트(ESU)에 가입한 PC 는 담당자 확인." if "Windows 10" in name else ""
         return vulnerable(
             f"{name}({shown}) 지원이 {end} 에 종료되었습니다(지원 중인 빌드로 업그레이드).{esu}"
         )

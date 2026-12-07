@@ -1,4 +1,4 @@
-[START] OS=WindowsPC HOSTNAME=DESKTOP-7Q2K9LM DATE=2026-12-05T10:00:00+09:00 SCRIPT=kisa_check_pc VERSION=1.0.0
+[START] OS=WindowsPC HOSTNAME=DESKTOP-7Q2K9LM DATE=2026-12-05T10:00:00+09:00 SCRIPT=kisa_check_pc VERSION=1.0.1
 [INFO] DISTRO=Windows 11 Professional 23H2 build 22631.4460
 [INFO] LOGGED_ON_USERS=1
 ==== PC-01 BEGIN ====
@@ -67,9 +67,9 @@ REG=PreventRun SCOPE=HKLM_POLICY VALUE=NOT_SET
 ==== PC-06 END ====
 
 ==== PC-07 BEGIN ====
-$ Win32_LogicalDisk DriveType=3(로컬 고정 디스크) 파일 시스템
-VOLUME=C: FS=NTFS
-VOLUME=E: FS=FAT32
+$ Win32_LogicalDisk DriveType=3(로컬 고정 디스크) 파일 시스템·Get-Disk BusType
+VOLUME=C: FS=NTFS BUS=NVMe
+VOLUME=E: FS=FAT32 BUS=SATA
 ==== PC-07 END ====
 
 ==== PC-08 BEGIN ====
@@ -91,9 +91,9 @@ CHROME_INSTALLED=True
 ==== PC-09 END ====
 
 ==== PC-10 BEGIN ====
-$ Get-HotFix·Windows Update 마지막 설치 성공일·자동 업데이트 정책·wuauserv
+$ Get-HotFix·Windows Update 기록의 마지막 누적 업데이트·자동 업데이트 정책·wuauserv
 LATEST_HOTFIX=KB5040442 INSTALLED=2026-07-08
-WU_LAST_INSTALL=2026-07-09
+WU_LAST_CUMULATIVE=KB5040442 INSTALLED=2026-07-09
 REG=NoAutoUpdate SCOPE=HKLM_POLICY VALUE=1
 REG=AUOptions SCOPE=HKLM_POLICY VALUE=NOT_SET
 REG=WUServer SCOPE=HKLM_POLICY VALUE=NOT_SET

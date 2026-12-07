@@ -11,10 +11,10 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_pc.ps1
 # 화면보호기·자동 실행·인터넷 옵션은 로그온한 사용자 설정을 읽으므로 사용자가 로그온해 있어야 정확합니다.
 # 파일은 UTF-8(BOM) 로 저장되어 있어 한국어 Windows PowerShell 5.1 에서도 글자가 깨지지 않습니다.
-# SCRIPT_VERSION=1.0.0
+# SCRIPT_VERSION=1.0.1
 # =============================================================================
 $ErrorActionPreference = 'Continue'
-$ScriptVersion = '1.0.0'
+$ScriptVersion = '1.0.1'
 $Computer = $env:COMPUTERNAME
 $Stamp = Get-Date -Format 'yyyyMMddHHmmss'
 $OutFile = Join-Path (Get-Location) ("{0}_pc_{1}.txt" -f $Computer, $Stamp)
@@ -62,10 +62,15 @@ function Out-Reg([string]$Scope, [string]$Path, [string]$Name) {
 $Users = @()
 foreach ($hive in (Get-ChildItem -LiteralPath 'Registry::HKEY_USERS' -ErrorAction SilentlyContinue)) {
     $sid = $hive.PSChildName
-    if ($sid -notmatch '^S-1-5-21-[\d-]+$') { continue }
+    # 로컬·도메인 계정(S-1-5-21-…)과 Microsoft Entra ID 계정(S-1-12-1-…)
+    if ($sid -notmatch '^S-1-(5-21|12-1)-[\d-]+$') { continue }
     $profilePath = Reg-Value "$CurrentVersion\ProfileList\$sid" 'ProfileImagePath'
     $name = if ($profilePath) { Split-Path -Leaf $profilePath } else { $sid }
     $Users += [pscustomobject]@{ Sid = $sid; Name = (Clean $name); Root = "Registry::HKEY_USERS\$sid" }
+}
+# 하이브 목록을 못 읽으면 스크립트를 실행한 사용자 설정이라도 본다
+if ($Users.Count -eq 0) {
+    $Users += [pscustomobject]@{ Sid = ''; Name = (Clean $env:USERNAME); Root = 'Registry::HKEY_CURRENT_USER' }
 }
 # 정책 값이 있으면 정책, 없으면 사용자 설정(둘 다 없으면 $null)
 function User-Value($User, [string]$PolicyKey, [string]$UserKey, [string]$Name) {
@@ -197,10 +202,12 @@ Out-Reg 'HKLM_POLICY' 'HKLM:\SOFTWARE\Policies\Microsoft\Messenger\Client' 'Prev
 End-Item 'PC-06'
 
 Begin-Item 'PC-07'
-Out-Line '$ Win32_LogicalDisk DriveType=3(로컬 고정 디스크) 파일 시스템'
+Out-Line '$ Win32_LogicalDisk DriveType=3(로컬 고정 디스크) 파일 시스템·Get-Disk BusType'
 foreach ($d in (Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction SilentlyContinue)) {
     $fs = if ($d.FileSystem) { $d.FileSystem } else { 'UNKNOWN' }
-    Out-Line ('VOLUME={0} FS={1}' -f $d.DeviceID, $fs)
+    $bus = ''
+    try { $bus = [string](Get-Partition -DriveLetter $d.DeviceID.TrimEnd(':') -ErrorAction Stop | Get-Disk -ErrorAction Stop).BusType } catch { $bus = 'UNKNOWN' }
+    Out-Line ('VOLUME={0} FS={1} BUS={2}' -f $d.DeviceID, $fs, (Clean $bus))
 }
 End-Item 'PC-07'
 
@@ -234,13 +241,24 @@ End-Item 'PC-09'
 
 # ---------------------------------------------------------------- 3. 패치 관리
 Begin-Item 'PC-10'
-Out-Line '$ Get-HotFix·Windows Update 마지막 설치 성공일·자동 업데이트 정책·wuauserv'
+Out-Line '$ Get-HotFix·Windows Update 기록의 마지막 누적 업데이트·자동 업데이트 정책·wuauserv'
 $latest = Get-HotFix -ErrorAction SilentlyContinue | Where-Object { $_.InstalledOn } | Sort-Object InstalledOn -Descending | Select-Object -First 1
 if ($latest) { Out-Line ('LATEST_HOTFIX={0} INSTALLED={1}' -f $latest.HotFixID, $latest.InstalledOn.ToString('yyyy-MM-dd')) }
 try {
-    $wu = (New-Object -ComObject Microsoft.Update.AutoUpdate).Results.LastInstallationSuccessDate
-    if ($wu -and $wu.Year -gt 2000) { Out-Line ('WU_LAST_INSTALL={0}' -f $wu.ToString('yyyy-MM-dd')) }
-} catch { Out-Line 'UNAVAILABLE=Microsoft.Update.AutoUpdate' }
+    $searcher = (New-Object -ComObject Microsoft.Update.Session).CreateUpdateSearcher()
+    $total = $searcher.GetTotalHistoryCount()
+    $cumulative = $null
+    if ($total -gt 0) {
+        # Operation 1 = 설치, ResultCode 2 = 성공. 정의·악성 소프트웨어 제거 도구·.NET 은 빼고 OS 누적 업데이트만
+        $cumulative = @($searcher.QueryHistory(0, [Math]::Min($total, 300))) |
+            Where-Object { $_.Operation -eq 1 -and $_.ResultCode -eq 2 -and $_.Title -match 'Cumulative Update|누적 업데이트' -and $_.Title -notmatch '\.NET' } |
+            Sort-Object Date -Descending | Select-Object -First 1
+    }
+    if ($cumulative) {
+        $kb = if ($cumulative.Title -match '(KB\d+)') { $matches[1] } else { 'UNKNOWN' }
+        Out-Line ('WU_LAST_CUMULATIVE={0} INSTALLED={1}' -f $kb, $cumulative.Date.ToLocalTime().ToString('yyyy-MM-dd'))
+    } else { Out-Line 'WU_LAST_CUMULATIVE=NONE' }
+} catch { Out-Line 'UNAVAILABLE=Microsoft.Update.Session' }
 Out-Reg 'HKLM_POLICY' 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'NoAutoUpdate'
 Out-Reg 'HKLM_POLICY' 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU' 'AUOptions'
 Out-Reg 'HKLM_POLICY' 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate' 'WUServer'

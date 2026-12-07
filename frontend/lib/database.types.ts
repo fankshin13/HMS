@@ -376,6 +376,49 @@ export type Database = {
           },
         ];
       };
+      authorized_messengers: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          match_key: string;
+          name: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          match_key: string;
+          name: string;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          match_key?: string;
+          name?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "authorized_messengers_created_by_fkey";
+            columns: ["created_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "authorized_messengers_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       compliance_guidelines: {
         Row: {
           category: Database["public"]["Enums"]["compliance_category"];
@@ -1653,6 +1696,10 @@ export type Database = {
         };
         Returns: string;
       };
+      add_authorized_messenger: {
+        Args: { p_name: string; p_tenant_id: string };
+        Returns: string;
+      };
       apply_item_override: {
         Args: {
           p_item_result_id: string;
@@ -1903,6 +1950,10 @@ export type Database = {
           p_task_id: string;
         };
         Returns: string;
+      };
+      remove_authorized_messenger: {
+        Args: { p_id: string; p_tenant_id: string };
+        Returns: undefined;
       };
       request_remediation_report: {
         Args: { p_period_start: string; p_tenant_id: string };

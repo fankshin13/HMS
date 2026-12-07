@@ -5,7 +5,7 @@
 
 from dataclasses import dataclass, field
 
-from modules.compliance.judgement import Rule, Status, explicit_result
+from modules.compliance.judgement import Rule, Status, TenantOptions, explicit_result
 from modules.compliance.kisa_cloud_aws import AWS_RULES
 from modules.compliance.kisa_cloud_azure import AZURE_RULES
 from modules.compliance.kisa_cloud_ncp import NCP_RULES
@@ -15,7 +15,7 @@ from modules.compliance.kisa_dbms_open import MARIADB_RULES, MYSQL_RULES, POSTGR
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_network_cisco import CISCO_RULES
-from modules.compliance.kisa_pc import PC_RULES
+from modules.compliance.kisa_pc import PC_RULES, pc_rules
 from modules.compliance.kisa_security_firewall import FORTIGATE_RULES, PALOALTO_RULES
 from modules.compliance.kisa_unix import UNIX_RULES
 from modules.compliance.kisa_web_apache import APACHE_RULES
@@ -72,12 +72,18 @@ class MappedLog:
         return bool(self.errors)
 
 
-def map_log(log: ParsedLog) -> MappedLog:
+def _rules(os_type: str, options: TenantOptions) -> list[Rule]:
+    if os_type == "windows_pc" and options.authorized_messengers:
+        return pc_rules(options.authorized_messengers)
+    return RULES[os_type]
+
+
+def map_log(log: ParsedLog, options: TenantOptions | None = None) -> MappedLog:
     mapped = MappedLog(errors=list(log.error_lines))
     if log.os_type is None or log.os_type not in RULES:
         return mapped
 
-    for rule in RULES[log.os_type]:
+    for rule in _rules(log.os_type, options or TenantOptions()):
         if log.script_version is not None and log.script_version < rule.since:
             # 이전 버전 스크립트는 이 항목의 근거를 수집하지 않으므로 판정하지 않는다(오류 아님)
             continue

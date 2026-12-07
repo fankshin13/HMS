@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from modules.compliance.guideline_mapper import map_log
+from modules.compliance.judgement import TenantOptions
 from modules.parser.log_parser import parse_log
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -241,3 +242,33 @@ def test_script_is_read_only_and_keeps_no_secrets() -> None:
     # 자동 로그인 비밀번호는 있는지만 확인하고 값을 남기지 않는다
     assert "DEFAULT_PASSWORD_SET=" in script and "'DefaultPassword')))" in script
     assert "Out-Reg 'HKLM' $winlogon 'DefaultPassword'" not in script
+
+
+def test_authorized_messengers_from_settings() -> None:
+    body = (
+        "APP=CompanyMessenger_3.5.65 SOURCE=machine\n"
+        "APP=MSTeams SOURCE=appx\n"
+        "APP=Microsoft_Teams_Meeting_Add-in_for_Microsoft_Office SOURCE=machine\n"
+        "APP=Slack SOURCE=user"
+    )
+    text = _replace_section(_fixture("hardened"), "PC-06", body)
+    options = TenantOptions(authorized_messengers=("Company Messenger", "Teams"))
+    results = {r.item_code: r for r in map_log(parse_log(text), options).results}
+    pc06 = results["PC-06"]
+    assert pc06.status == "good"
+    assert "인가 메신저(설정 등록): Company Messenger, Teams." in pc06.reason
+    # 인가하지 않은 업무용 메신저는 여전히 담당자 확인
+    assert "Slack 는 기관 인가 여부" in pc06.reason and "Microsoft Teams" not in pc06.reason
+    # 설정이 없으면 기존 판정 그대로
+    assert "Microsoft Teams" in _judge("PC-06", body)[1]
+
+
+def test_authorized_consumer_messenger_and_short_names() -> None:
+    body = "APP=카카오톡 SOURCE=machine\nAPP=Telegram_Desktop SOURCE=user"
+    text = _replace_section(_fixture("hardened"), "PC-06", body)
+    # 소유자가 카카오톡을 인가하면 그것만 빠지고 Telegram 은 취약. 2자 이하 이름은 무시
+    options = TenantOptions(authorized_messengers=("카카오톡", "Te"))
+    pc06 = next(r for r in map_log(parse_log(text), options).results if r.item_code == "PC-06")
+    assert pc06.status == "vulnerable"
+    assert "Telegram" in pc06.reason and "카카오톡." in pc06.reason
+    assert "상용 메신저가 설치되어 있습니다: Telegram." in pc06.reason

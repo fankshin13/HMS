@@ -290,25 +290,39 @@ def pc05(section: Section, _: ParsedLog) -> Judgement:
     return good(f"가이드의 불필요한 서비스가 모두 중지되어 있습니다{note}")
 
 
-def pc06(section: Section, _: ParsedLog) -> Judgement:
+def messenger_key(name: str) -> str:
+    """인가 메신저 비교 기준: 영문 소문자·숫자·한글만 남긴다(DB 의 match_key 와 같은 규칙)."""
+    return re.sub(r"[^0-9a-z가-힣]", "", name.lower())
+
+
+def _pc06(section: Section, authorized: tuple[str, ...]) -> Judgement:
     apps = [r.get("APP", "") for r in kv_rows(section, "APP")]
-    consumer = sorted({label for label, p in CONSUMER_MESSENGERS for a in apps if p.search(a)})
+    pairs = [(n, k) for n in authorized if len(k := messenger_key(n)) >= 3]
+    allowed = sorted({n for n, k in pairs for a in apps if k in messenger_key(a)})
+    rest = [a for a in apps if not any(k in messenger_key(a) for _, k in pairs)]
+    consumer = sorted({label for label, p in CONSUMER_MESSENGERS for a in rest if p.search(a)})
     business = sorted(
         {
             label
             for label, p in BUSINESS_MESSENGERS
-            for a in apps
+            for a in rest
             if p.search(a) and not any(c.search(a) for _, c in CONSUMER_MESSENGERS)
         }
     )
     other = (
         f" 업무용 메신저 {', '.join(business)} 는 기관 인가 여부 담당자 확인." if business else ""
     )
+    if allowed:
+        other += f" 인가 메신저(설정 등록): {', '.join(allowed)}."
     if consumer:
         return vulnerable(f"상용 메신저가 설치되어 있습니다: {', '.join(consumer)}.{other}")
     if _unavailable(section, "Get-AppxPackage"):
         other += " 앱 패키지(Microsoft Store) 목록은 조회하지 못했습니다."
     return good(f"개인용 상용 메신저가 설치되어 있지 않습니다.{other}".strip())
+
+
+def pc06(section: Section, _: ParsedLog) -> Judgement:
+    return _pc06(section, ())
 
 
 def pc07(section: Section, _: ParsedLog) -> Judgement:
@@ -680,3 +694,15 @@ _JUDGES: dict[str, Callable[[Section, ParsedLog], Judgement]] = {
 }
 
 PC_RULES: list[Rule] = [Rule(code, code, judge) for code, judge in _JUDGES.items()]
+
+
+def pc_rules(authorized_messengers: tuple[str, ...]) -> list[Rule]:
+    """워크스페이스의 인가 메신저(소유자가 등록한 이름)를 반영한 규칙 목록."""
+
+    def pc06_authorized(section: Section, _: ParsedLog) -> Judgement:
+        return _pc06(section, authorized_messengers)
+
+    return [
+        Rule(r.item_code, r.section, pc06_authorized) if r.item_code == "PC-06" else r
+        for r in PC_RULES
+    ]

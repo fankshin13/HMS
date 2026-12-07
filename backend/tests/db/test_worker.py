@@ -15,6 +15,7 @@ FIXTURES = Path(__file__).parents[1] / "fixtures"
 UBUNTU = (FIXTURES / "linux_ubuntu_default.txt").read_text()
 HARDENED = (FIXTURES / "linux_hardened.txt").read_text()
 WINDOWS = (FIXTURES / "windows_default.txt").read_text()
+PC = (FIXTURES / "pc_default.txt").read_text(encoding="utf-8")
 
 
 class MemorySource:
@@ -260,3 +261,23 @@ def test_script_version_is_recorded_per_log(conn: psycopg.Connection) -> None:
         ).fetchall()
     )
     assert versions == {"ubuntu-01": "1.3.0", "WIN-SRV-01": "1.2.0", "-": None}
+
+
+def test_authorized_messengers_reach_pc_judgement(conn: psycopg.Connection) -> None:
+    r = make_run(conn, [("PC-01", "windows_pc", PC)])
+    conn.execute(
+        "insert into authorized_messengers (tenant_id, name, match_key) "
+        "values (%s, 'Teams', 'teams')",
+        (r.tenant,),
+    )
+    run_assessment_parsing(conn, r.run, r.tenant, MemorySource(r.files))
+    snippet = str(
+        _one(
+            conn,
+            "select stdout_snippet from inspection_item_results "
+            "where assessment_run_id = %s and item_code = 'PC-06'",
+            (r.run,),
+        )
+    )
+    assert "인가 메신저(설정 등록): Teams." in snippet
+    assert "Microsoft Teams 는 기관 인가 여부" not in snippet

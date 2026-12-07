@@ -30,6 +30,7 @@ CORE_TABLES = {
     "remediation_events",
     "access_logs",
     "report_settings",
+    "authorized_messengers",
     "remediation_evidence",
     "remediation_risk_requests",
     "assessment_schedule_policies",

@@ -7,6 +7,7 @@ import {
   History,
   LayoutDashboard,
   type LucideIcon,
+  MessageSquareLock,
   Server,
   ShieldCheck,
   SlidersHorizontal,
@@ -86,6 +87,12 @@ export const NAVIGATION: NavigationGroup[] = [
         title: "보고서 표기",
         href: "/settings/report",
         icon: FileBadge,
+        roles: ["owner"],
+      },
+      {
+        title: "인가 메신저",
+        href: "/settings/messengers",
+        icon: MessageSquareLock,
         roles: ["owner"],
       },
       {

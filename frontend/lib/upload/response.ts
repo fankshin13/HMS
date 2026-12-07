@@ -36,6 +36,7 @@ export const uploadResponseSchema = z.object({
             "azure",
             "ncp",
             "oci",
+            "windows_pc",
           ])
           .nullable(),
         detected_ip: z.string().nullable(),

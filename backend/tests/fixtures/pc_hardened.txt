@@ -1,0 +1,143 @@
+[START] OS=WindowsPC HOSTNAME=PC-HR-012 DATE=2026-12-05T10:00:00+09:00 SCRIPT=kisa_check_pc VERSION=1.0.0
+[INFO] DISTRO=Windows 11 Enterprise 24H2 build 26100.7171
+[INFO] LOGGED_ON_USERS=1
+==== PC-01 BEGIN ====
+$ secedit /export 암호 정책·Get-LocalUser 암호 만료
+POLICY=MaximumPasswordAge VALUE=90
+POLICY=MinimumPasswordAge VALUE=1
+POLICY=PasswordHistorySize VALUE=24
+ACCOUNT=LocalAdm ENABLED=True SOURCE=Local PASSWORD_EXPIRES=True
+ACCOUNT=Guest ENABLED=False SOURCE=Local PASSWORD_EXPIRES=False
+==== PC-01 END ====
+
+==== PC-02 BEGIN ====
+$ secedit /export 암호 정책(최소 길이·복잡성)
+POLICY=MinimumPasswordLength VALUE=8
+POLICY=PasswordComplexity VALUE=1
+==== PC-02 END ====
+
+==== PC-03 BEGIN ====
+$ 복구 콘솔: 자동 관리 로그온 허용(RecoveryConsole SecurityLevel)
+REG=SecurityLevel SCOPE=HKLM VALUE=0
+==== PC-03 END ====
+
+==== PC-04 BEGIN ====
+$ Get-SmbShare·Get-SmbShareAccess·AutoShareWks
+SHARE=IPC$ SPECIAL=True PATH=
+SHARE=Scan SPECIAL=False PATH=D:\Scan
+SHARE_ACCESS=Scan ACCOUNT=CORP\HR-Team SID=S-1-5-21-1004336348-1177238915-682003330-1601 RIGHT=Change TYPE=Allow
+REG=AutoShareWks SCOPE=HKLM VALUE=0
+==== PC-04 END ====
+
+==== PC-05 BEGIN ====
+$ 가이드의 일반적으로 불필요한 서비스 상태(Win32_Service)·프린터
+SERVICE=Alerter STATUS=NotInstalled START=
+SERVICE=ClipSrv STATUS=NotInstalled START=
+SERVICE=Browser STATUS=NotInstalled START=
+SERVICE=TrkWks STATUS=Stopped START=Disabled
+SERVICE=WerSvc STATUS=Stopped START=Disabled
+SERVICE=hidserv STATUS=Stopped START=Disabled
+SERVICE=ImapiService STATUS=NotInstalled START=
+SERVICE=Irmon STATUS=NotInstalled START=
+SERVICE=Messenger STATUS=NotInstalled START=
+SERVICE=mnmsrvc STATUS=NotInstalled START=
+SERVICE=WmdmPmSN STATUS=NotInstalled START=
+SERVICE=Spooler STATUS=Running START=Auto
+SERVICE=RemoteRegistry STATUS=Stopped START=Disabled
+SERVICE=simptcp STATUS=NotInstalled START=
+SERVICE=upnphost STATUS=Stopped START=Disabled
+PRINTER=Microsoft_Print_to_PDF PORT=PORTPROMPT:
+PRINTER=HR-3F-MFP PORT=IP_10.20.3.15
+==== PC-05 END ====
+
+==== PC-06 BEGIN ====
+$ 설치 프로그램(HKLM·로그온 사용자 Uninstall, 앱 패키지) 중 메신저로 보이는 이름
+APP=MSTeams SOURCE=appx
+REG=PreventRun SCOPE=HKLM_POLICY VALUE=1
+==== PC-06 END ====
+
+==== PC-07 BEGIN ====
+$ Win32_LogicalDisk DriveType=3(로컬 고정 디스크) 파일 시스템
+VOLUME=C: FS=NTFS
+VOLUME=D: FS=NTFS
+==== PC-07 END ====
+
+==== PC-08 BEGIN ====
+$ bcdedit /enum osloader·bcdedit /enum firmware 설명(description)
+BOOT_LOADER=Windows_Boot_Loader
+BOOT_LOADER=Windows_Recovery_Environment
+FIRMWARE_APP=Windows_Boot_Manager
+==== PC-08 END ====
+
+==== PC-09 BEGIN ====
+$ 인터넷 옵션 "브라우저를 닫을 때 임시 인터넷 파일 폴더 비우기"(Cache Persistent=0)·Edge·Chrome 정책
+REG=Persistent SCOPE=HKLM_POLICY VALUE=0
+IE_CACHE=hr012 PERSISTENT=0
+REG=ClearCachedImagesAndFilesOnExit SCOPE=EDGE_POLICY VALUE=1
+REG=ClearBrowsingDataOnExit SCOPE=EDGE_POLICY VALUE=NOT_SET
+CHROME_INSTALLED=False
+==== PC-09 END ====
+
+==== PC-10 BEGIN ====
+$ Get-HotFix·Windows Update 마지막 설치 성공일·자동 업데이트 정책·wuauserv
+LATEST_HOTFIX=KB5068861 INSTALLED=2026-11-12
+WU_LAST_INSTALL=2026-11-13
+REG=NoAutoUpdate SCOPE=HKLM_POLICY VALUE=0
+REG=AUOptions SCOPE=HKLM_POLICY VALUE=4
+REG=WUServer SCOPE=HKLM_POLICY VALUE=NOT_SET
+SERVICE=wuauserv STATUS=Running START=Manual
+==== PC-10 END ====
+
+==== PC-11 BEGIN ====
+$ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion 빌드·에디션
+OS_BUILD=26100 UBR=7171 EDITION=Enterprise DISPLAY_VERSION=24H2 INSTALLATION_TYPE=Client
+==== PC-11 END ====
+
+==== PC-12 BEGIN ====
+$ Winlogon AutoAdminLogon(DefaultPassword 는 있는지만 확인, 값은 읽지 않음)
+REG=AutoAdminLogon SCOPE=HKLM VALUE=0
+DEFAULT_PASSWORD_SET=False
+==== PC-12 END ====
+
+==== PC-13 BEGIN ====
+$ root\SecurityCenter2 AntiVirusProduct·Get-MpComputerStatus 엔진 업데이트
+AV=Windows_Defender STATE=393472
+AV=AhnLab_V3_Endpoint_Security_9.0 STATE=266240
+DEFENDER=Microsoft_Defender AV_ENABLED=False RTP=False SIGNATURE_AGE=1 SIGNATURE_UPDATED=2026-12-04 MODE=Passive_Mode
+==== PC-13 END ====
+
+==== PC-14 BEGIN ====
+$ root\SecurityCenter2 AntiVirusProduct·Get-MpComputerStatus 실시간 보호
+AV=Windows_Defender STATE=393472
+AV=AhnLab_V3_Endpoint_Security_9.0 STATE=266240
+DEFENDER=Microsoft_Defender AV_ENABLED=False RTP=False SIGNATURE_AGE=1 SIGNATURE_UPDATED=2026-12-04 MODE=Passive_Mode
+==== PC-14 END ====
+
+==== PC-15 BEGIN ====
+$ Get-NetFirewallProfile -PolicyStore ActiveStore·SecurityCenter2 FirewallProduct
+FW_PROFILE=Domain ENABLED=True
+FW_PROFILE=Private ENABLED=True
+FW_PROFILE=Public ENABLED=True
+==== PC-15 END ====
+
+==== PC-16 BEGIN ====
+$ 화면보호기(로그온 사용자 정책 우선)·컴퓨터 비활성 한도(InactivityTimeoutSecs)
+REG=InactivityTimeoutSecs SCOPE=HKLM_POLICY VALUE=NOT_SET
+SCREENSAVER=hr012 ACTIVE=1 SECURE=1 TIMEOUT=600 EXE=True
+==== PC-16 END ====
+
+==== PC-17 BEGIN ====
+$ 자동 실행 끄기(NoDriveTypeAutoRun)·사용자 자동 실행 사용 여부(DisableAutoplay)
+REG=NoDriveTypeAutoRun SCOPE=HKLM_POLICY VALUE=255
+REG=NoAutorun SCOPE=HKLM_POLICY VALUE=1
+AUTOPLAY=hr012 NO_DRIVE_TYPE_AUTORUN=NOT_SET DISABLE_AUTOPLAY=1
+==== PC-17 END ====
+
+==== PC-18 BEGIN ====
+$ 원격 지원(정책 우선, 없으면 시스템 속성 > 원격 설정)
+REG=fAllowToGetHelp SCOPE=HKLM_POLICY VALUE=0
+REG=fAllowUnsolicited SCOPE=HKLM_POLICY VALUE=0
+REG=fAllowToGetHelp SCOPE=HKLM VALUE=0
+==== PC-18 END ====
+
+[END]

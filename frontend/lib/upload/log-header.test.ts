@@ -207,4 +207,26 @@ describe("스크립트 버전", () => {
       scriptVersion: "1.0.1",
     });
   });
+
+  it("identifies Windows PC results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/pc_default.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "DESKTOP-7Q2K9LM",
+      osType: "windows_pc",
+      osVersion: "Windows 11 Professional 23H2 build 22631.4460",
+      scriptVersion: "1.0.0",
+    });
+  });
+
+  it("keeps Windows server results as windows", () => {
+    expect(
+      parseLog(
+        "[START] OS=Windows HOSTNAME=WIN-01 DATE=2026-12-05 VERSION=1.2.0\n[END]",
+      ).osType,
+    ).toBe("windows");
+  });
 });

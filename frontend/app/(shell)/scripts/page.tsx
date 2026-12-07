@@ -119,6 +119,11 @@ export default async function ScriptsPage() {
                 </Link>{" "}
                 화면에 한 번에 올릴 수 있습니다(최대 50MB).
               </li>
+              <li>
+                사용자 PC 점검 스크립트는 PC 마다 사용자가 로그온한 상태에서
+                실행합니다. 화면보호기·자동 실행·인터넷 옵션은 로그온한 사용자
+                설정을 읽기 때문입니다.
+              </li>
             </ol>
           </section>
 

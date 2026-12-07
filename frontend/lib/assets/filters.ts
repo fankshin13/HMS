@@ -53,6 +53,7 @@ const schema = z.object({
         "azure",
         "ncp",
         "oci",
+        "windows_pc",
       ])
       .optional()
       .catch(undefined),

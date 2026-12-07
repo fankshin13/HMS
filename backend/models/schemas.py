@@ -47,6 +47,7 @@ class OsFamily(StrEnum):
     AZURE = "azure"
     NCP = "ncp"
     OCI = "oci"
+    WINDOWS_PC = "windows_pc"
 
 
 class AssessmentStatus(StrEnum):

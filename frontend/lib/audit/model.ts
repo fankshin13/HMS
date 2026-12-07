@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const AUDIT_CATEGORIES = [
   "login",
+  "login_failed",
+  "account",
   "report_download",
   "raw_purge",
   "item_override",
@@ -15,6 +17,8 @@ export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
 
 export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
   login: "로그인",
+  login_failed: "로그인 실패",
+  account: "계정관리",
   report_download: "보고서 다운로드",
   raw_purge: "원본 파기",
   item_override: "판정 변경",

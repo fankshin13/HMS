@@ -16,6 +16,13 @@ $$;
 
 create schema auth;
 create table auth.users (id uuid primary key, email text);
+-- 2차 인증(TOTP) 등록: Supabase auth.mfa_factors 최소 재현
+create table auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  factor_type text not null default 'totp',
+  status text not null default 'unverified'
+);
 
 create function auth.uid() returns uuid
 language sql

@@ -24,7 +24,7 @@ def _call(
     db: psycopg.Connection, user: uuid.UUID, query: str, params: tuple[object, ...] = ()
 ) -> list[tuple[object, ...]]:
     """user(인증 계정 ID)로 로그인한 것처럼 실행한다. 실패해도 세이브포인트만 되돌린다."""
-    claims = json.dumps({"sub": str(user), "role": "authenticated"})
+    claims = json.dumps({"sub": str(user), "role": "authenticated", "aal": "aal2"})
     try:
         with db.transaction():
             db.execute("select set_config('request.jwt.claims', %s, true)", (claims,))

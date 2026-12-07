@@ -10,7 +10,7 @@ export async function getMembershipWithRole(
 ): Promise<Membership | null> {
   const supabase = await createClient();
   const userId = await getAuthUserId(supabase);
-  if (!userId) redirect("/auth/verify");
+  if (!userId) redirect("/auth/login");
   const membership = await getMembership(supabase, userId);
   return membership && roles.includes(membership.role) ? membership : null;
 }

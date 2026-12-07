@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { passwordChangeReason } from "@/lib/auth/password-policy";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 import { Header } from "./header";
@@ -8,6 +10,9 @@ export async function ShellLayout({ children }: { children: ReactNode }) {
   const supabase = await createClient();
   const userId = await getAuthUserId(supabase);
   const membership = userId ? await getMembership(supabase, userId) : null;
+  // 임시 비밀번호이거나 90일이 지난 비밀번호는 바꾸기 전까지 업무 화면을 쓸 수 없다
+  if (membership && passwordChangeReason(membership))
+    redirect("/auth/password");
   const workspaceName = membership?.tenantName ?? null;
   const account = membership
     ? { name: membership.name, email: membership.email }

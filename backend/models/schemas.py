@@ -129,6 +129,11 @@ class User(Row):
     status: UserStatus
     created_at: datetime
     updated_at: datetime
+    username: str | None = Field(default=None, max_length=30)
+    failed_login_count: int = Field(ge=0)
+    locked_at: datetime | None
+    password_changed_at: datetime | None
+    must_change_password: bool
 
 
 class Invitation(Row):

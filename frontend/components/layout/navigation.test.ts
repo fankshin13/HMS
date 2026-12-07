@@ -18,7 +18,7 @@ describe("NAVIGATION", () => {
         "/settings/report",
         "/settings/risk-policy",
         "/settings/schedule",
-        "/settings/team",
+        "/settings/accounts",
       ].sort(),
     );
   });
@@ -57,9 +57,9 @@ describe("getBreadcrumbs", () => {
   });
 
   it("does not link the settings segment, which has no page", () => {
-    expect(getBreadcrumbs("/settings/team")).toEqual([
+    expect(getBreadcrumbs("/settings/accounts")).toEqual([
       { label: "설정", href: undefined },
-      { label: "팀원 관리", href: undefined },
+      { label: "계정 관리", href: undefined },
     ]);
   });
 

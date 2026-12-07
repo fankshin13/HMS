@@ -43,10 +43,10 @@ def _member(
 
 @contextmanager
 def as_role(
-    conn: psycopg.Connection, role: str, auth_id: uuid.UUID | None = None
+    conn: psycopg.Connection, role: str, auth_id: uuid.UUID | None = None, aal: str = "aal2"
 ) -> Iterator[None]:
-    """Supabase API 요청처럼 역할과 JWT 클레임을 설정한다."""
-    claims = json.dumps({"sub": str(auth_id), "role": role}) if auth_id else ""
+    """Supabase API 요청처럼 역할과 JWT 클레임을 설정한다(기본: 2차 인증까지 마친 aal2 세션)."""
+    claims = json.dumps({"sub": str(auth_id), "role": role, "aal": aal}) if auth_id else ""
     conn.execute("select set_config('request.jwt.claims', %s, true)", (claims,))
     conn.execute(f"set local role {role}")
     try:

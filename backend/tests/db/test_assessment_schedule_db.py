@@ -20,7 +20,7 @@ TODAY = date(2026, 12, 7)  # 월요일
 def _call(
     db: psycopg.Connection, user: uuid.UUID, query: str, params: tuple[object, ...] = ()
 ) -> list[tuple[object, ...]]:
-    claims = json.dumps({"sub": str(user), "role": "authenticated"})
+    claims = json.dumps({"sub": str(user), "role": "authenticated", "aal": "aal2"})
     try:
         with db.transaction():
             db.execute("select set_config('request.jwt.claims', %s, true)", (claims,))

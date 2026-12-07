@@ -74,7 +74,7 @@ export async function decideItem(
   });
   if (error) return failure(error.code, error.message);
   revalidatePath("/settings/access-review");
-  revalidatePath("/settings/team");
+  revalidatePath("/settings/accounts");
   return { status: "saved", message: "판정했습니다." };
 }
 

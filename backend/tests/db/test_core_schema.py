@@ -375,11 +375,13 @@ def test_anon_has_no_table_access(db: psycopg.Connection, table: str) -> None:
 
 
 def test_cross_tenant_update_has_no_effect(db: psycopg.Connection, sample: Sample) -> None:
-    with as_role(db, "authenticated", sample.owner_b):
-        updated = db.execute(
-            "update users set name = '변경' where tenant_id = %s", (sample.tenant_a,)
-        ).rowcount
-    assert updated == 0
+    """사용자 행은 계정관리 함수(웹 서버)로만 바꾼다: 소유자도 직접 수정할 수 없다."""
+    for actor in (sample.owner_b, sample.owner_a):
+        with (
+            as_role(db, "authenticated", actor),
+            expect_error(db, errors.InsufficientPrivilege),
+        ):
+            db.execute("update users set name = '변경' where tenant_id = %s", (sample.tenant_a,))
     assert (
         _one(db, "select confidentiality_score from assets where id = %s", (sample.asset_a,)) == 2
     )
@@ -420,22 +422,26 @@ def test_invitations_visible_to_owner_only(db: psycopg.Connection, sample: Sampl
             assert _count(db, query) == 0
 
 
-def test_only_owner_manages_team_and_risk_policy(db: psycopg.Connection, sample: Sample) -> None:
+def test_only_owner_manages_risk_policy_and_nobody_writes_users(
+    db: psycopg.Connection, sample: Sample
+) -> None:
     add_member = (
         "insert into users (tenant_id, email, name, role, status) "
         "values (%s, 'new@example.com', '신규 팀원', 'viewer', 'invited')"
     )
     add_policy = "select public.save_risk_policy(%s, 1, 1, 1, 15, 8)"
-    with as_role(db, "authenticated", sample.operator_a):
-        with expect_error(db, errors.InsufficientPrivilege):
+    for actor in (sample.operator_a, sample.owner_b, sample.owner_a):
+        with as_role(db, "authenticated", actor), expect_error(db, errors.InsufficientPrivilege):
             db.execute(add_member, (sample.tenant_a,))
-        with expect_error(db, errors.InsufficientPrivilege):
-            db.execute(add_policy, (sample.tenant_a,))
+    with (
+        as_role(db, "authenticated", sample.operator_a),
+        expect_error(db, errors.InsufficientPrivilege),
+    ):
+        db.execute(add_policy, (sample.tenant_a,))
     with (
         as_role(db, "authenticated", sample.owner_b),
         expect_error(db, errors.InsufficientPrivilege),
     ):
-        db.execute(add_member, (sample.tenant_a,))
+        db.execute(add_policy, (sample.tenant_a,))
     with as_role(db, "authenticated", sample.owner_a):
-        db.execute(add_member, (sample.tenant_a,))
         db.execute(add_policy, (sample.tenant_a,))

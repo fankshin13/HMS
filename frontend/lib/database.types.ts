@@ -1543,35 +1543,50 @@ export type Database = {
           auth_user_id: string | null;
           created_at: string;
           email: string;
+          failed_login_count: number;
           id: string;
+          locked_at: string | null;
+          must_change_password: boolean;
           name: string;
+          password_changed_at: string | null;
           role: Database["public"]["Enums"]["user_role"];
           status: Database["public"]["Enums"]["user_status"];
           tenant_id: string;
           updated_at: string;
+          username: string | null;
         };
         ComputedFields: never;
         Insert: {
           auth_user_id?: string | null;
           created_at?: string;
           email: string;
+          failed_login_count?: number;
           id?: string;
+          locked_at?: string | null;
+          must_change_password?: boolean;
           name: string;
+          password_changed_at?: string | null;
           role?: Database["public"]["Enums"]["user_role"];
           status?: Database["public"]["Enums"]["user_status"];
           tenant_id: string;
           updated_at?: string;
+          username?: string | null;
         };
         Update: {
           auth_user_id?: string | null;
           created_at?: string;
           email?: string;
+          failed_login_count?: number;
           id?: string;
+          locked_at?: string | null;
+          must_change_password?: boolean;
           name?: string;
+          password_changed_at?: string | null;
           role?: Database["public"]["Enums"]["user_role"];
           status?: Database["public"]["Enums"]["user_status"];
           tenant_id?: string;
           updated_at?: string;
+          username?: string | null;
         };
         Relationships: [
           {
@@ -1588,12 +1603,49 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      accept_invitation: {
-        Args: { p_token_hash: string };
-        Returns: {
-          status: string;
-          tenant_id: string;
-        }[];
+      account_create: {
+        Args: {
+          p_actor: string;
+          p_email: string;
+          p_name: string;
+          p_role: Database["public"]["Enums"]["user_role"];
+          p_username: string;
+        };
+        Returns: string;
+      };
+      account_discard: {
+        Args: { p_actor: string; p_user_id: string };
+        Returns: undefined;
+      };
+      account_link: {
+        Args: { p_actor: string; p_auth_user_id: string; p_user_id: string };
+        Returns: undefined;
+      };
+      account_reset_mfa: {
+        Args: { p_actor: string; p_user_id: string };
+        Returns: string;
+      };
+      account_reset_password: {
+        Args: { p_actor: string; p_user_id: string };
+        Returns: string;
+      };
+      account_set_active: {
+        Args: { p_active: boolean; p_actor: string; p_user_id: string };
+        Returns: string;
+      };
+      account_unlock: {
+        Args: { p_actor: string; p_user_id: string };
+        Returns: undefined;
+      };
+      account_update: {
+        Args: {
+          p_actor: string;
+          p_email: string;
+          p_name: string;
+          p_role: Database["public"]["Enums"]["user_role"];
+          p_user_id: string;
+        };
+        Returns: string;
       };
       apply_item_override: {
         Args: {
@@ -1628,20 +1680,6 @@ export type Database = {
         Args: { p_note?: string; p_review_id: string };
         Returns: undefined;
       };
-      create_invitation: {
-        Args: {
-          p_email: string;
-          p_name: string;
-          p_role: Database["public"]["Enums"]["user_role"];
-          p_tenant_id: string;
-          p_token_hash: string;
-          p_valid_hours: number;
-        };
-        Returns: {
-          expires_at: string;
-          invitation_id: string;
-        }[];
-      };
       decide_access_review_item: {
         Args: {
           p_decision: string;
@@ -1656,6 +1694,25 @@ export type Database = {
         Returns: undefined;
       };
       default_compare_base: { Args: { p_run_id: string }; Returns: string };
+      get_accounts: {
+        Args: { p_actor: string };
+        Returns: {
+          created_at: string;
+          email: string;
+          failed_login_count: number;
+          id: string;
+          is_self: boolean;
+          last_login_at: string;
+          locked: boolean;
+          mfa_enabled: boolean;
+          must_change_password: boolean;
+          name: string;
+          password_changed_at: string;
+          role: Database["public"]["Enums"]["user_role"];
+          status: Database["public"]["Enums"]["user_status"];
+          username: string;
+        }[];
+      };
       get_assessment_progress: {
         Args: { p_run_id: string };
         Returns: {
@@ -1739,16 +1796,6 @@ export type Database = {
         }[];
       };
       get_dashboard_summary: { Args: { p_tenant_id: string }; Returns: Json };
-      inspect_invitation: {
-        Args: { p_token_hash: string };
-        Returns: {
-          email: string;
-          role: Database["public"]["Enums"]["user_role"];
-          status: string;
-          tenant_name: string;
-          user_name: string;
-        }[];
-      };
       isms_control_status: {
         Args: { p_run_id: string };
         Returns: {
@@ -1774,6 +1821,20 @@ export type Database = {
           item_code: string;
         }[];
       };
+      login_lookup: {
+        Args: { p_username: string };
+        Returns: {
+          auth_user_id: string;
+          email: string;
+          locked: boolean;
+          status: Database["public"]["Enums"]["user_status"];
+          user_id: string;
+        }[];
+      };
+      password_reused: {
+        Args: { p_auth_user_id: string; p_hmac: string };
+        Returns: boolean;
+      };
       purge_raw_diagnostic_data: {
         Args: { p_purge_reports?: boolean; p_run_id: string };
         Returns: Json;
@@ -1788,6 +1849,26 @@ export type Database = {
           p_user_agent?: string;
         };
         Returns: number;
+      };
+      record_login_attempt: {
+        Args: {
+          p_ip?: string;
+          p_success: boolean;
+          p_user_agent?: string;
+          p_user_id: string;
+        };
+        Returns: {
+          failed_count: number;
+          locked: boolean;
+        }[];
+      };
+      record_login_success: {
+        Args: { p_auth_user_id: string; p_ip?: string; p_user_agent?: string };
+        Returns: undefined;
+      };
+      record_password_change: {
+        Args: { p_auth_user_id: string; p_hmac: string };
+        Returns: undefined;
       };
       register_assessment_upload: {
         Args: {
@@ -1827,10 +1908,6 @@ export type Database = {
           p_task_id: string;
         };
         Returns: string;
-      };
-      revoke_invitation: {
-        Args: { p_invitation_id: string };
-        Returns: undefined;
       };
       save_report_settings: {
         Args: {

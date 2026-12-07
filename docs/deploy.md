@@ -22,7 +22,7 @@
 | 워커 | `backend/Dockerfile` (컨텍스트: `backend`) | ubuntu:24.04 + Python 3.11(uv) | WeasyPrint·Pango·HarfBuzz·Noto Sans CJK KR, UID 10001, 약 1.2GB |
 
 - 두 컨테이너 모두 **읽기 전용 루트 파일시스템 + /tmp tmpfs + 권한(capability) 전부 제거** 상태에서 동작을 확인했다(웹 응답 200, 워커 한글 PDF 조판·글꼴 임베딩 확인).
-- `NEXT_PUBLIC_*` 두 값은 브라우저 번들에 들어가는 **공개 값**이라 빌드 인자로 넣는다. `SUPABASE_SERVICE_ROLE_KEY`·`DATABASE_URL`·`INVITATION_TOKEN_SALT` 는 **실행 시 환경 변수로만** 주입하고 이미지·저장소·로그에 남기지 않는다.
+- `NEXT_PUBLIC_*` 두 값은 브라우저 번들에 들어가는 **공개 값**이라 빌드 인자로 넣는다. `SUPABASE_SERVICE_ROLE_KEY`·`DATABASE_URL`·`INVITATION_TOKEN_SALT`·`PASSWORD_HISTORY_KEY` 는 **실행 시 환경 변수로만** 주입하고 이미지·저장소·로그에 남기지 않는다.
 - 보고서 글꼴을 Pretendard 로 바꾸려면 글꼴 파일을 볼륨으로 붙이고 `REPORT_FONT_DIR` 을 지정한다(없으면 Noto Sans CJK KR).
 
 ## 3. 1단계: Fly.io 배포
@@ -30,7 +30,7 @@
 
 ### 3-1. 권장: GitHub Actions 로 배포
 1. Fly 조직 배포 토큰을 저장소 Settings → Secrets and variables → Actions 에 `FLY_API_TOKEN` 으로 등록(`production` 환경 사용 시 그 환경에 등록).
-2. Fly 대시보드에서 워커 앱 시크릿(`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) 입력. `INVITATION_TOKEN_SALT` 는 두 앱에 같은 값으로 이미 대기(staged) 상태.
+2. Fly 대시보드에서 워커 앱 시크릿(`DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) 입력. 웹 앱에도 `SUPABASE_SERVICE_ROLE_KEY` 가 필요하다(로그인 확인·계정관리, 3-5 참고). `INVITATION_TOKEN_SALT` 는 두 앱에 같은 값으로 이미 대기(staged) 상태.
 3. Actions → "Deploy to Fly.io" → Run workflow → 대상(web / worker / both) 선택.
 - 웹 공개 값(`NEXT_PUBLIC_*`)은 `deploy/fly/web.toml` 의 `[build.args]` 에 있다.
 
@@ -44,7 +44,7 @@ fly apps create hms-web
 fly apps create hms-worker
 ```
 ```bash
-fly secrets set -c deploy/fly/web.toml APP_URL=https://<도메인> INVITATION_TOKEN_SALT=<값>
+fly secrets set -c deploy/fly/web.toml APP_URL=https://<도메인> SUPABASE_SERVICE_ROLE_KEY=<값> PASSWORD_HISTORY_KEY=<임의의 긴 값>
 ```
 ```bash
 fly secrets set -c deploy/fly/worker.toml DATABASE_URL=<값> SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<값>
@@ -60,15 +60,43 @@ cd backend && fly deploy -c ../deploy/fly/worker.toml --dockerfile Dockerfile
 - 배포 후 Supabase Auth 의 사이트 URL·리디렉션 URL(`<APP_URL>/auth/callback`)을 실제 도메인으로 등록한다.
 - 대량 진단 시기: `fly scale count 3 -c deploy/fly/worker.toml` (끝나면 1로).
 
-### 3-3. 로그인 메일 발송 (Resend → Supabase SMTP)
+### 3-3. 비밀번호 재설정 메일 발송 (Resend → Supabase SMTP)
 Supabase 기본 메일은 시간당 발송량이 매우 적고 프로젝트 팀원 주소로만 보낼 수 있어 운영에 쓰지 않는다.
 1. Resend 가입 → API Keys 에서 **Sending access** 키 발급(값은 Supabase 화면에만 입력).
 2. Supabase → Authentication → Emails → SMTP Settings → Enable custom SMTP:
    Host `smtp.resend.com`, Port `465`, Username `resend`, Password = Resend API 키,
    Sender email = 인증된 도메인의 주소, Sender name = `HMS 취약점 진단`.
 3. Supabase → Authentication → Rate Limits 에서 이메일 발송 한도를 운영 규모에 맞게 조정.
-- 발신 도메인을 인증하지 않으면 Resend 는 시험용 주소(`onboarding@resend.dev`)로 **Resend 가입 계정 본인 메일에만** 보낼 수 있다. 팀원 초대 전에는 별도 도메인을 인증(SPF·DKIM DNS 등록)해야 한다.
+- 발신 도메인을 인증하지 않으면 Resend 는 시험용 주소(`onboarding@resend.dev`)로 **Resend 가입 계정 본인 메일에만** 보낼 수 있다. 운영 전에는 별도 도메인을 인증(SPF·DKIM DNS 등록)해야 한다.
 - 발송 한도 초과·연속 요청 시 화면은 "1시간 뒤 다시 시도" / "N초 뒤 다시 요청" 으로 안내한다(`frontend/lib/auth/otp-errors.ts`).
+
+### 3-5. 아이디·비밀번호 로그인 + OTP 2차 인증 (계정관리)
+로그인은 **아이디 + 비밀번호 → OTP 앱 6자리 인증** 2단계다. 메일은 비밀번호 찾기에만 쓴다. 정책(ISMS-P 2.5.4):
+3종류 조합 8자 이상 또는 2종류 조합 10자 이상, 5회 연속 실패 시 잠금(소유자가 해제), 90일마다 변경, 최근 4개 재사용 금지,
+임시 비밀번호는 첫 로그인 때 변경. 2차 인증(AAL2)을 마치지 않은 세션은 DB(요청 전 검사 함수)와 저장소 정책에서 모두 거부된다.
+
+**전환 순서 (한 번만)**
+1. 웹 앱 시크릿: `SUPABASE_SERVICE_ROLE_KEY`(워커와 같은 값), `PASSWORD_HISTORY_KEY`(임의의 32자 이상 값, 바꾸면 기존 이력과 비교 불가).
+   ```bash
+   fly secrets set -c deploy/fly/web.toml SUPABASE_SERVICE_ROLE_KEY=<값> PASSWORD_HISTORY_KEY=<값>
+   ```
+2. Supabase → Authentication 설정
+   - Sign In / Providers → Email: **Allow new users to sign up 끔**(계정은 소유자만 생성), **Secure password change 끔**(현재 비밀번호 확인은 웹이 함), 최소 길이 8.
+   - Multi-Factor → **TOTP 사용(Enabled)** 확인.
+   - URL Configuration → Redirect URLs 에 `<APP_URL>/auth/callback` 이 있는지 확인(비밀번호 찾기 메일 복귀 주소).
+3. 마이그레이션 `20261215090000_password_login.sql` 적용 → 기존 사용자는 이메일 앞부분이 아이디가 된다(예: `hong@…` → `hong`).
+4. 웹 배포(Actions → Deploy to Fly.io → web).
+5. 기존 사용자 안내: 로그인 화면 → **비밀번호를 잊으셨나요?** → 아이디·이메일 입력 → 메일 링크 → OTP 앱 등록 → 새 비밀번호.
+   아이디 목록은 설정 → 계정 관리에서 확인한다.
+
+**새 워크스페이스 첫 소유자**: `backend` 에서 `uv run python -m scripts.provision_owner --tenant-name … --owner-name … --owner-username … --owner-email …`
+(환경 변수 `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) → 출력된 임시 비밀번호를 본인에게만 전달.
+이후 계정은 소유자가 설정 → 계정 관리에서 만든다(임시 비밀번호는 생성·초기화 직후 한 번만 표시).
+
+**문제 해결**
+- "계정이 잠겼습니다": 소유자가 계정 관리 → 관리 → 잠금 해제(또는 비밀번호 초기화 — 잠금도 풀림).
+- 휴대폰 분실·교체: 다른 소유자가 2차 인증 초기화 → 다음 로그인 때 OTP 앱 재등록. 소유자가 1명뿐이면 Supabase 대시보드 → Authentication → Users → 해당 사용자 → MFA factors 삭제.
+- 접속·작업 기록(설정)에 `로그인 실패`, `계정관리` 분류로 남는다.
 
 ### 워커 시작 점검
 워커는 시작할 때 비공개 버킷(`diagnostic-raw`, `reports`) 정보를 service role 키로 읽어 본다. 실패하면

@@ -3,7 +3,7 @@
 import { ChevronRight, CircleUserRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "@/app/auth/verify/actions";
+import { signOut } from "@/app/auth/actions";
 import { MobileDrawer } from "./mobile-drawer";
 import { getBreadcrumbs } from "./navigation";
 
@@ -56,7 +56,11 @@ export function Header({
       <p className="hidden text-caption text-muted-foreground md:block">
         기준 시간대 Asia/Seoul
       </p>
-      <p className="flex min-w-0 shrink-0 items-center gap-2 text-caption text-muted-foreground">
+      <Link
+        href="/account"
+        className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md px-1 text-caption text-muted-foreground hover:bg-card hover:text-foreground"
+        aria-label={account ? `내 계정: ${account.name}` : "내 계정"}
+      >
         <CircleUserRound aria-hidden="true" className="size-5 shrink-0" />
         <span
           className="sr-only max-w-40 truncate sm:not-sr-only"
@@ -64,7 +68,7 @@ export function Header({
         >
           {account ? account.name : "소속 없음"}
         </span>
-      </p>
+      </Link>
       <form action={signOut}>
         <button
           type="submit"

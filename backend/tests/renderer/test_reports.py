@@ -341,3 +341,12 @@ def test_isms_report_without_data_explains() -> None:
 def test_isms_pdf_escapes_text(docs: dict[str, Document]) -> None:
     html = to_html(docs["isms"])
     assert "보안 패치 &lt;최신&gt;" in html
+
+
+def test_os_text_does_not_repeat_cloud_label() -> None:
+    from modules.renderer.reports import _os_text
+
+    assert _os_text("aws", "AWS account 111122223333") == "AWS account 111122223333"
+    assert _os_text("oci", "OCI tenancy t1 home ap-seoul-1") == "OCI tenancy t1 home ap-seoul-1"
+    assert _os_text("linux", "Ubuntu 22.04") == "Linux Ubuntu 22.04"
+    assert _os_text("windows", None) == "Windows"

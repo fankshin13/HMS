@@ -109,6 +109,16 @@ CHANGE_TONES: dict[Change, Tone] = {
 SUMMARY_CHANGE_ROWS = 10
 
 
+def _os_text(os_type: str, os_version: str | None) -> str:
+    """'AWS' + 'AWS account 1234' 처럼 버전에 이미 종류 이름이 있으면 한 번만 쓴다."""
+    label = OS_LABELS.get(os_type, os_type)
+    if not os_version:
+        return label
+    if os_version.lower().startswith(label.lower()):
+        return os_version
+    return f"{label} {os_version}"
+
+
 def _date(value: datetime) -> str:
     return value.astimezone(SEOUL).strftime("%Y-%m-%d")
 
@@ -183,7 +193,7 @@ def _change_counts(comparison: Comparison) -> dict[Change, int]:
 
 def _no_comparison() -> Paragraph:
     return Paragraph(
-        "같은 서버를 진단한 이전 완료 차수가 없어 비교하지 않았습니다(첫 진단).", "muted"
+        "같은 자산을 진단한 이전 완료 차수가 없어 비교하지 않았습니다(첫 진단).", "muted"
     )
 
 
@@ -192,7 +202,7 @@ def _comparison_intro(comparison: Comparison) -> list[Block]:
     return [
         Paragraph(
             f"비교 기준: 「{comparison.base_title}」({_date(comparison.base_created_at)} 등록). "
-            "같은 서버·같은 항목의 최종 판정을 비교했으며, 개선은 이번 진단에서 양호로 "
+            "같은 자산·같은 항목의 최종 판정을 비교했으며, 개선은 이번 진단에서 양호로 "
             "확인된 것만 셉니다.",
             small=True,
         ),
@@ -348,10 +358,7 @@ def detailed(data: ReportData) -> Document:
             [
                 [
                     Cell(a.hostname, bold=True),
-                    Cell(
-                        f"{OS_LABELS.get(a.os_type, a.os_type)}"
-                        f"{' ' + a.os_version if a.os_version else ''}"
-                    ),
+                    Cell(_os_text(a.os_type, a.os_version)),
                     Cell(f"{a.confidentiality}·{a.integrity}·{a.availability} (={a.importance})"),
                     Cell(str(len(a.items))),
                     Cell(

@@ -157,3 +157,18 @@ def test_script_is_read_only_and_keeps_no_secrets() -> None:
     # 오류 원문(사용자 ARN·이메일이 들어 있음) 대신 오류 코드·API 이름만 남긴다
     assert "ERROR=%s CODE=%s OP=%s" in script
     assert "base64 -d" in script
+
+
+def test_ca08_lists_public_db_before_servers() -> None:
+    servers = "\n".join(f"REGION=ap-northeast-2 INSTANCE=i-{n:04d} PUBLIC_IP=yes" for n in range(7))
+    body = (
+        "$ aws ec2 describe-instances\n"
+        f"{servers}\n"
+        "$ aws rds describe-db-instances\n"
+        "REGION=ap-northeast-2 DB=app-aurora ENGINE=aurora-mysql PUBLIC=False\n"
+        "REGION=ap-northeast-2 DB=web-dev ENGINE=sqlserver-se PUBLIC=True"
+    )
+    status, reason = _statuses(_replace_section(_fixture("default"), "CA-08", body))["CA-08"]
+    assert status == "vulnerable"
+    assert "(공개 DB 1개·공인 IP 서버 7대): ap-northeast-2 web-dev(RDS 외부 공개), " in reason
+    assert "app-aurora" not in reason and "외 3개" in reason

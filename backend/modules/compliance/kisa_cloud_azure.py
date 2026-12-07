@@ -197,15 +197,18 @@ def _ca08(section: Section, _log: ParsedLog) -> Judgement:
     servers = _rows(section, "DB_SERVER")
     if not vms and not servers:
         return na("VM 과 데이터베이스 서버가 없습니다")
-    exposed = [f"{v['VM']}(공인 IP)" for v in vms if v.get("PUBLIC_IP") == "yes"]
-    exposed += [
+    hosts = [f"{v['VM']}(공인 IP)" for v in vms if v.get("PUBLIC_IP") == "yes"]
+    exposed = [
         f"{s['DB_SERVER']}(공용 액세스·방화벽 허용 {s.get('FIREWALL_RULES')}개)"
         for s in servers
         if s.get("PUBLIC_ACCESS") == "Enabled" and (_int(s.get("FIREWALL_RULES")) or 0) > 0
     ]
+    databases = len(exposed)
+    exposed += hosts
     if exposed:
         return vulnerable(
-            f"공인 IP·인터넷 공개 리소스: {_names(exposed)} "
+            f"공인 IP·인터넷 공개 리소스(공개 DB {databases}개·공인 IP 서버 {len(hosts)}대): "
+            f"{_names(exposed)} "
             "(Bastion·Private Endpoint 사용, 불가피하면 예외 승인)"
         )
     return good(f"VM {len(vms)}대·DB 서버 {len(servers)}개 모두 공인 IP·인터넷 허용 규칙 없음")

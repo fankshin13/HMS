@@ -162,11 +162,15 @@ def _ca08(section: Section, _log: ParsedLog) -> Judgement:
     dbs = _rows(section, "DB_SERVER")
     if not servers and not dbs:
         return na("서버와 Cloud DB 가 없습니다")
-    exposed = [f"{s['SERVER']}(공인 IP)" for s in servers if s.get("PUBLIC_IP") == "yes"]
-    exposed += [f"{d['DB_SERVER']}(Public 도메인)" for d in dbs if d.get("PUBLIC") == "yes"]
+    hosts = [f"{s['SERVER']}(공인 IP)" for s in servers if s.get("PUBLIC_IP") == "yes"]
+    exposed = [f"{d['DB_SERVER']}(Public 도메인)" for d in dbs if d.get("PUBLIC") == "yes"]
+    databases = len(exposed)
+    exposed += hosts
     if exposed:
         return vulnerable(
-            f"공인 IP·Public 도메인이 붙은 리소스: {_names(exposed)} "
+            "공인 IP·Public 도메인이 붙은 리소스"
+            f"(공개 DB {databases}개·공인 IP 서버 {len(hosts)}대): "
+            f"{_names(exposed)} "
             "(Load Balancer·SSL VPN·NAT Gateway 사용, 불가피하면 예외 승인)"
         )
     return good(f"서버 {len(servers)}대·Cloud DB 서버 {len(dbs)}대 모두 공인 IP 없음")

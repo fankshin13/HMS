@@ -28,7 +28,7 @@ export function TaskForm({
 }: {
   taskId: string;
   label: string;
-  status: Exclude<RemediationStatus, "verified">;
+  status: Exclude<RemediationStatus, "verified" | "merged">;
   assigneeId: string | null;
   dueDate: string;
   note: string | null;

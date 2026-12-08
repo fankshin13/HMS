@@ -6,6 +6,7 @@ export const REMEDIATION_STATUSES = [
   "fixed_pending",
   "verified",
   "risk_accepted",
+  "merged",
 ] as const;
 export type RemediationStatus = (typeof REMEDIATION_STATUSES)[number];
 
@@ -15,6 +16,7 @@ export const REMEDIATION_STATUS_LABELS: Record<RemediationStatus, string> = {
   fixed_pending: "조치 완료(확인 대기)",
   verified: "완료",
   risk_accepted: "위험 수용",
+  merged: "통합됨",
 };
 
 /** 한 번에 일괄 수정할 수 있는 과제 수 */
@@ -92,6 +94,7 @@ export const EVENT_LABELS: Record<string, string> = {
   risk_rejected: "위험 수용 반려",
   risk_cancelled: "위험 수용 요청 취소",
   risk_expired: "위험 수용 만료(재개)",
+  merged: "자산 합치기",
 };
 
 /** 기한까지 남은 날(오늘 기준, 한국 시간). 음수면 초과. */

@@ -205,6 +205,7 @@ join public.compliance_guidelines g on g.item_code = r.item_code
 join public.isms_effective_mappings(%s) m on m.item_code = r.item_code
 left join public.remediation_tasks t
   on t.tenant_id = r.tenant_id and t.asset_id = r.asset_id and t.item_code = r.item_code
+  and t.status <> 'merged'
 where r.assessment_run_id = %s and r.final_status = 'vulnerable'
 order by m.control_code, a.hostname, r.item_code
 """
@@ -217,6 +218,7 @@ join public.assets a on a.id = r.asset_id
 join public.compliance_guidelines g on g.item_code = r.item_code
 join public.remediation_tasks t
   on t.tenant_id = r.tenant_id and t.asset_id = r.asset_id and t.item_code = r.item_code
+  and t.status <> 'merged'
 where r.assessment_run_id = %s and r.final_status = 'vulnerable'
   and t.status in ('open', 'in_progress') and t.due_date < (now() at time zone 'Asia/Seoul')::date
 order by t.due_date, a.hostname, r.item_code

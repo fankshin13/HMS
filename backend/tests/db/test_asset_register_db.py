@@ -171,6 +171,31 @@ def test_server_sheet_picks_os_per_row(db: psycopg.Connection, team: Team) -> No
     assert log == ("server", None)
 
 
+def test_server_sheet_links_fqdn_and_short_names(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    db.execute(
+        "insert into assets (tenant_id, hostname, os_type) values "
+        "(%s, 'app-01.corp.local', 'linux'), "
+        "(%s, 'web-01.a.local', 'linux'), (%s, 'web-01.b.local', 'linux')",
+        (tenant, tenant, tenant),
+    )
+    rows: list[dict[str, Any]] = [
+        {"row": 6, "hostname": "app-01", "os_version": "Rocky 9", "department": "IT"},
+        {"row": 7, "hostname": "web-01", "os_version": "Rocky 9", "department": "IT"},
+    ]
+    with as_role(db, "authenticated", owner):
+        result = _import(db, tenant, rows, True, "server")
+    # 후보가 1대면 연결하고, 2대 이상이면 새로 만든다
+    assert (result["inserted"], result["updated"]) == (1, 1)
+    assert [w["message"] for w in result["warnings"]] == [
+        "이름이 다른 기존 서버(app-01.corp.local)와 연결"
+    ]
+    got = db.execute(
+        "select hostname, department from assets where registered_at is not null order by hostname"
+    ).fetchall()
+    assert got == [("app-01.corp.local", "IT"), ("web-01", "IT")]
+
+
 def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team: Team) -> None:
     tenant, owner, *_ = team
     db.execute(

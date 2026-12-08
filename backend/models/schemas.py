@@ -176,6 +176,13 @@ class Asset(Row):
     last_assessed_at: datetime | None
     schedule_interval_months: int | None = Field(default=None, ge=1, le=24)
     schedule_excluded: bool = False
+    asset_no: str | None = Field(default=None, max_length=50)
+    purpose: str | None = Field(default=None, max_length=100)
+    location: str | None = Field(default=None, max_length=100)
+    department: str | None = Field(default=None, max_length=100)
+    managing_department: str | None = Field(default=None, max_length=100)
+    security_grade: str | None = Field(default=None, max_length=10)
+    registered_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
 

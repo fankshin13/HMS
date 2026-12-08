@@ -1,0 +1,164 @@
+"""자산 대장 가져오기: 권한, 미리보기 되돌림, 추가·변경·건너뜀, 담당자 열람 제한, 이력."""
+
+import json
+import uuid
+from typing import Any
+
+import psycopg
+import pytest
+
+from tests.db.helpers import _member, _new_id, as_role
+
+Team = tuple[uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID]
+
+
+@pytest.fixture
+def team(db: psycopg.Connection) -> Team:
+    tenant = _new_id(db, "insert into tenants (name) values ('HMS R&D센터') returning id")
+    owner = _member(db, tenant, "owner")
+    operator = _member(db, tenant, "operator")
+    viewer = _member(db, tenant, "viewer")
+    other = _new_id(db, "insert into tenants (name) values ('다른 회사') returning id")
+    outsider = _member(db, other, "owner")
+    return tenant, owner, operator, viewer, outsider
+
+
+ROWS: list[dict[str, Any]] = [
+    {
+        "row": 5,
+        "hostname": "desktop-a01",
+        "ip": "10.0.0.5",
+        "asset_no": "PC-0001",
+        "department": "정보보호팀",
+        "user_name": "홍길동",
+        "user_title": "과장",
+        "c": "3",
+        "i": 3,
+        "a": 3,
+        "security_grade": "가",
+    },
+    {"row": 6, "hostname": "", "department": "영업팀"},
+    {"row": 7, "hostname": "DESKTOP-A01", "department": "중복"},
+    {"row": 8, "hostname": "bad host!", "department": "인사팀"},
+    {"row": 9, "hostname": "desktop-b02", "ip": "999.1.1.1", "c": 7, "department": "재무팀"},
+]
+
+
+def _import(
+    db: psycopg.Connection, tenant: uuid.UUID, rows: list[dict[str, Any]], apply: bool
+) -> dict[str, Any]:
+    row = db.execute(
+        "select public.import_asset_register(%s, 'windows_pc', %s::jsonb, %s, 'list.xlsx', '7.PC')",
+        (tenant, json.dumps(rows), apply),
+    ).fetchone()
+    assert row is not None
+    result: dict[str, Any] = row[0]
+    return result
+
+
+def test_preview_changes_nothing_and_apply_registers(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    with as_role(db, "authenticated", owner):
+        preview = _import(db, tenant, ROWS, False)
+        assert db.execute("select count(*) from assets").fetchone() == (0,)
+        assert db.execute("select count(*) from asset_register_imports").fetchone() == (0,)
+        result = _import(db, tenant, ROWS, True)
+    for r in (preview, result):
+        assert (r["inserted"], r["updated"], r["unchanged"]) == (2, 0, 0)
+        assert [s["reason"] for s in r["skipped"]] == [
+            "호스트명 없음",
+            "파일 안에서 호스트명 중복",
+            "호스트명 형식 오류",
+        ]
+        assert len(r["warnings"]) == 2
+    assert result["applied"] is True and preview["applied"] is False
+    rows = db.execute(
+        "select hostname, ip_address, os_type::text, department, asset_no, confidentiality_score, "
+        "security_grade from assets order by hostname"
+    ).fetchall()
+    assert rows == [
+        ("DESKTOP-A01", "10.0.0.5", "windows_pc", "정보보호팀", "PC-0001", 3, "가"),
+        ("DESKTOP-B02", None, "windows_pc", "재무팀", None, 2, None),
+    ]
+    log = db.execute(
+        "select inserted, updated, unchanged, skipped, imported_by is not null "
+        "from asset_register_imports"
+    ).fetchone()
+    assert log == (2, 0, 0, 3, True)
+
+
+def test_reimport_matches_case_insensitively_and_reports_changes(
+    db: psycopg.Connection, team: Team
+) -> None:
+    tenant, owner, *_ = team
+    # 결과 업로드로 먼저 생긴 자산(대문자)과 대장(소문자)을 연결한다
+    db.execute(
+        "insert into assets (tenant_id, hostname, os_type, label) "
+        "values (%s, 'DESKTOP-A01', 'windows_pc', '라벨')",
+        (tenant,),
+    )
+    with as_role(db, "authenticated", owner):
+        first = _import(db, tenant, ROWS[:1], True)
+        same = _import(db, tenant, ROWS[:1], True)
+        changed = _import(db, tenant, [{**ROWS[0], "user_name": "김철수", "c": None}], True)
+    assert (first["inserted"], first["updated"]) == (0, 1)
+    assert (same["updated"], same["unchanged"]) == (0, 1)
+    assert (changed["updated"], changed["unchanged"]) == (1, 0)
+    row = db.execute(
+        "select count(*), max(label), max(confidentiality_score) from assets"
+    ).fetchone()
+    # 라벨은 그대로, 비어 있는 중요도는 기존 값 유지
+    assert row == (1, "라벨", 3)
+    assert db.execute("select user_name from asset_contacts").fetchone() == ("김철수",)
+
+
+def test_permissions_and_contact_visibility(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, operator, viewer, outsider = team
+    with as_role(db, "authenticated", owner):
+        _import(db, tenant, ROWS[:1], True)
+    for actor in (operator, viewer, outsider):
+        with as_role(db, "authenticated", actor):
+            db.execute("savepoint s")
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                _import(db, tenant, ROWS[:1], True)
+            db.execute("rollback to savepoint s")
+    with as_role(db, "authenticated", operator):
+        assert db.execute("select user_name from asset_contacts").fetchall() == [("홍길동",)]
+        assert db.execute("select count(*) from asset_register_imports").fetchone() == (0,)
+    with as_role(db, "authenticated", viewer):
+        # 열람자는 부서는 보지만 담당자 이름은 못 본다
+        assert db.execute("select department from assets").fetchall() == [("정보보호팀",)]
+        assert db.execute("select count(*) from asset_contacts").fetchone() == (0,)
+    with as_role(db, "authenticated", outsider):
+        assert db.execute("select count(*) from assets").fetchone() == (0,)
+    with as_role(db, "authenticated", owner):
+        assert db.execute("select count(*) from asset_register_imports").fetchone() == (1,)
+        db.execute("savepoint s")
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            db.execute("update asset_register_imports set inserted = 0")
+        db.execute("rollback to savepoint s")
+
+
+def test_importance_change_rescores_results(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    with as_role(db, "authenticated", owner):
+        _import(db, tenant, [{**ROWS[0], "c": 1, "i": 1, "a": 1}], True)
+    asset = db.execute("select id from assets").fetchone()
+    assert asset is not None
+    run = _new_id(
+        db,
+        "insert into assessment_runs (tenant_id, title, status) values (%s, '진단', 'completed') "
+        "returning id",
+        (tenant,),
+    )
+    db.execute(
+        "insert into inspection_item_results (tenant_id, assessment_run_id, asset_id, item_code, "
+        "auto_status, final_status) values (%s, %s, %s, 'PC-01', 'vulnerable', 'vulnerable')",
+        (tenant, run, asset[0]),
+    )
+    db.execute("select private.recalculate_risk_scores(%s, %s)", (tenant, asset[0]))
+    before = db.execute("select calculated_risk_score from inspection_item_results").fetchone()
+    with as_role(db, "authenticated", owner):
+        _import(db, tenant, [{**ROWS[0], "c": 3, "i": 3, "a": 3}], True)
+    after = db.execute("select calculated_risk_score from inspection_item_results").fetchone()
+    assert before is not None and after is not None and after[0] > before[0]

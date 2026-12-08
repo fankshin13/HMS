@@ -103,9 +103,16 @@ export default async function AssetsPage({
         title="자산 목록"
         description="진단 대상 자산의 라벨·태그·IP 와 자산 중요도(기밀성·무결성·가용성, 각 1~3점)를 관리합니다. 업로드한 결과 파일의 IP 는 가명 처리되므로 IP 는 여기서 직접 입력하고, IP 가 없는 클라우드 계정 등은 라벨·태그로 구분합니다. 중요도를 바꾸면 위험 점수가 다시 계산됩니다."
         actions={
-          <Link href="/scripts" className={buttonStyles.secondary}>
-            자산 등록 방법 안내
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {isOwner && (
+              <Link href="/assets/register" className={buttonStyles.secondary}>
+                자산 대장 등록(엑셀)
+              </Link>
+            )}
+            <Link href="/scripts" className={buttonStyles.secondary}>
+              자산 등록 방법 안내
+            </Link>
+          </div>
         }
       />
       {assets.data.length === 0 ? (
@@ -196,6 +203,16 @@ export default async function AssetsPage({
                             </li>
                           ))}
                         </ul>
+                      )}
+                      {(asset.department || asset.asset_no) && (
+                        <p className="text-caption text-muted-foreground">
+                          {[
+                            asset.department && `사용부서 ${asset.department}`,
+                            asset.asset_no && `자산번호 ${asset.asset_no}`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
                       )}
                       <p className="text-caption text-muted-foreground">
                         {osLabel(asset.os_type, asset.os_version)} · 중요도{" "}

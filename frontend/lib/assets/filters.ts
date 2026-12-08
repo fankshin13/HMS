@@ -85,6 +85,8 @@ export type FilterableAsset = {
   ip_address: string | null;
   label?: string | null;
   tags?: string[];
+  department?: string | null;
+  asset_no?: string | null;
   os_type: string;
   vulnerable: number;
   max_risk_score: number | string;
@@ -130,7 +132,7 @@ export function collectTags(assets: { tags?: string[] }[]): string[] {
   return [...byKey.values()].sort((a, b) => a.localeCompare(b, "ko"));
 }
 
-/** 검색(호스트명·IP·라벨·태그 부분 일치, 대소문자 무시)·운영체제·위험 등급·IP 미입력·태그 필터 */
+/** 검색(호스트명·IP·라벨·태그·사용부서·자산번호 부분 일치, 대소문자 무시)·운영체제·위험 등급·IP 미입력·태그 필터 */
 export function filterAssets<T extends FilterableAsset>(
   assets: T[],
   filters: AssetFilters,
@@ -144,6 +146,8 @@ export function filterAssets<T extends FilterableAsset>(
         asset.hostname,
         asset.ip_address ?? "",
         asset.label ?? "",
+        asset.department ?? "",
+        asset.asset_no ?? "",
         ...(asset.tags ?? []),
       ].some((value) => value.toLowerCase().includes(q))
     )

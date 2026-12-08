@@ -196,6 +196,31 @@ def test_server_sheet_links_fqdn_and_short_names(db: psycopg.Connection, team: T
     assert got == [("app-01.corp.local", "IT"), ("web-01", "IT")]
 
 
+def test_server_sheet_links_by_ip_when_name_differs(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    db.execute(
+        "insert into assets (tenant_id, hostname, os_type, ip_address) values "
+        "(%s, 'newfnbweb', 'linux', '10.0.0.10'), "
+        "(%s, 'vip-a', 'linux', '10.0.0.20'), (%s, 'vip-b', 'linux', '10.0.0.20')",
+        (tenant, tenant, tenant),
+    )
+    rows: list[dict[str, Any]] = [
+        {"row": 6, "hostname": "new_fnb_web", "ip": "10.0.0.10", "department": "IT"},
+        {"row": 7, "hostname": "fnb-web-alias", "ip": "10.0.0.10", "department": "IT"},
+        {"row": 8, "hostname": "shared-vip", "ip": "10.0.0.20", "department": "IT"},
+    ]
+    with as_role(db, "authenticated", owner):
+        result = _import(db, tenant, rows, True, "server")
+    # IP 가 같은 서버가 1대면 연결, 같은 서버가 두 번 나오면 뒤 행은 건너뜀, 후보가 2대면 새로 만듦
+    assert (result["inserted"], result["updated"]) == (1, 1)
+    assert [w["message"] for w in result["warnings"]] == ["IP가 같은 기존 서버(newfnbweb)와 연결"]
+    assert [s["reason"] for s in result["skipped"]] == ["앞 행과 같은 서버(newfnbweb)"]
+    got = db.execute(
+        "select hostname from assets where registered_at is not null order by hostname"
+    ).fetchall()
+    assert got == [("newfnbweb",), ("shared-vip",)]
+
+
 def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team: Team) -> None:
     tenant, owner, *_ = team
     db.execute(

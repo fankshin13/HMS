@@ -10,6 +10,7 @@ describe("NAVIGATION", () => {
         "/assessments",
         "/assets",
         "/dashboard",
+        "/dashboard/pc",
         "/remediation",
         "/scripts",
         "/settings/access-review",

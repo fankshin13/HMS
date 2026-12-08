@@ -1970,6 +1970,15 @@ export type Database = {
         }[];
       };
       get_dashboard_summary: { Args: { p_tenant_id: string }; Returns: Json };
+      get_pc_overview: {
+        Args: {
+          p_department?: string;
+          p_item?: string;
+          p_since: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       import_asset_register: {
         Args: {
           p_apply: boolean;

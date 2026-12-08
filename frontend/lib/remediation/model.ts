@@ -154,6 +154,21 @@ const filterSchema = z.object({
     z.enum(["critical", "warning", "caution"]).optional().catch(undefined),
   ),
   q: z.preprocess(one, z.string().trim().max(100).optional().catch(undefined)),
+  // 사용부서("-" 는 부서 미지정)·점검 항목 코드
+  dept: z.preprocess(
+    one,
+    z.string().trim().min(1).max(100).optional().catch(undefined),
+  ),
+  item: z.preprocess(
+    one,
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{1,3}-[0-9]{2,3}$/)
+      .optional()
+      .catch(undefined),
+  ),
   page: z.preprocess(one, z.coerce.number().int().min(1).catch(1)),
 });
 export type RemediationFilters = z.infer<typeof filterSchema>;
@@ -173,6 +188,8 @@ export function remediationHref(
   if (filters.assignee) params.set("assignee", filters.assignee);
   if (filters.risk) params.set("risk", filters.risk);
   if (filters.q) params.set("q", filters.q);
+  if (filters.dept) params.set("dept", filters.dept);
+  if (filters.item) params.set("item", filters.item);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return query ? `/remediation?${query}` : "/remediation";

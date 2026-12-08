@@ -281,3 +281,22 @@ def test_authorized_messengers_reach_pc_judgement(conn: psycopg.Connection) -> N
     )
     assert "인가 메신저(설정 등록): Teams." in snippet
     assert "Microsoft Teams 는 기관 인가 여부" not in snippet
+
+
+def test_two_hundred_pcs_are_judged_well_within_180_seconds(conn: psycopg.Connection) -> None:
+    host = PC.split("HOSTNAME=", 1)[1].split()[0]
+    pcs = [(f"PC-{i:03d}", "windows_pc", PC.replace(host, f"PC-{i:03d}")) for i in range(200)]
+    r = make_run(conn, pcs)
+    started = time.perf_counter()
+    summary = run_assessment_parsing(conn, r.run, r.tenant, MemorySource(r.files))
+    elapsed = time.perf_counter() - started
+    assert summary.status == "completed"
+    assert (
+        _one(
+            conn,
+            "select count(*) from inspection_item_results where assessment_run_id = %s",
+            (r.run,),
+        )
+        == 200 * 18
+    )
+    assert elapsed < 60, f"200대 판정에 {elapsed:.1f}초"

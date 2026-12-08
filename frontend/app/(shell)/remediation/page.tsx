@@ -76,7 +76,7 @@ export default async function RemediationPage({
       .eq("tenant_id", membership.tenantId),
     supabase
       .from("assets")
-      .select("id, hostname, ip_address")
+      .select("id, hostname, ip_address, department")
       .eq("tenant_id", membership.tenantId),
     supabase
       .from("remediation_tasks")
@@ -107,6 +107,9 @@ export default async function RemediationPage({
     .map((u) => ({ id: u.id, name: u.name }));
   const userName = new Map(usersRes.data.map((u) => [u.id, u.name]));
   const assetById = new Map(assetsRes.data.map((a) => [a.id, a]));
+  const departments = [
+    ...new Set(assetsRes.data.map((a) => a.department ?? "")),
+  ].sort((a, b) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b, "ko")));
 
   const counts = Object.fromEntries(
     (
@@ -152,13 +155,17 @@ export default async function RemediationPage({
   else if (filters.assignee)
     query = query.eq("assignee_user_id", filters.assignee);
   if (filters.risk) query = query.eq("risk_category", filters.risk);
-  if (filters.q) {
-    const q = filters.q.toLowerCase();
+  if (filters.item) query = query.eq("item_code", filters.item);
+  if (filters.q || filters.dept) {
+    const q = filters.q?.toLowerCase();
+    const dept = filters.dept === "-" ? "" : filters.dept;
     const ids = assetsRes.data
       .filter(
         (a) =>
-          a.hostname.toLowerCase().includes(q) ||
-          (a.ip_address ?? "").includes(q),
+          (!q ||
+            a.hostname.toLowerCase().includes(q) ||
+            (a.ip_address ?? "").includes(q)) &&
+          (dept === undefined || (a.department ?? "") === dept),
       )
       .map((a) => a.id);
     query = query.in(
@@ -538,7 +545,7 @@ export default async function RemediationPage({
             method="get"
             role="search"
             aria-label="조치 과제 검색"
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto] lg:items-end"
+            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_auto] lg:items-end"
           >
             <div className="flex flex-col gap-1">
               <label htmlFor="rem-q" className={labelStyles}>
@@ -611,6 +618,38 @@ export default async function RemediationPage({
                 <option value="warning">경고</option>
                 <option value="caution">주의</option>
               </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="rem-dept" className={labelStyles}>
+                사용부서
+              </label>
+              <select
+                id="rem-dept"
+                name="dept"
+                defaultValue={filters.dept ?? ""}
+                className={inputStyles}
+              >
+                <option value="">전체</option>
+                {departments.map((d) => (
+                  <option key={d || "-"} value={d || "-"}>
+                    {d || "부서 미지정"}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="rem-item" className={labelStyles}>
+                항목 코드
+              </label>
+              <input
+                id="rem-item"
+                name="item"
+                defaultValue={filters.item ?? ""}
+                maxLength={7}
+                placeholder="예: PC-06"
+                autoComplete="off"
+                className={inputStyles}
+              />
             </div>
             <div className="flex gap-2">
               <button type="submit" className={buttonStyles.primary}>

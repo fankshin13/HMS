@@ -5,6 +5,7 @@ import {
   FileBadge,
   FileCode,
   History,
+  Laptop,
   LayoutDashboard,
   type LucideIcon,
   MessageSquareLock,
@@ -41,6 +42,12 @@ export const NAVIGATION: NavigationGroup[] = [
         icon: LayoutDashboard,
         roles: ["owner", "operator", "viewer"],
         exact: true,
+      },
+      {
+        title: "PC 현황",
+        href: "/dashboard/pc",
+        icon: Laptop,
+        roles: ["owner", "operator", "viewer"],
       },
       {
         title: "진단 차수",
@@ -158,6 +165,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   isms: "ISMS-P",
   messengers: "인가 메신저",
   register: "자산 대장 등록",
+  pc: "PC 현황",
 };
 
 // 하위 페이지가 없는 경로 구간은 링크하지 않는다.

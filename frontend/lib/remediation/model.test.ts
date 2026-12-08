@@ -65,6 +65,15 @@ describe("필터", () => {
       "/remediation",
     );
   });
+
+  it("사용부서·항목 코드", () => {
+    const filters = parseRemediationFilters({ dept: "-", item: "pc-06" });
+    expect(filters).toMatchObject({ dept: "-", item: "PC-06" });
+    expect(remediationHref(filters, 1)).toBe("/remediation?dept=-&item=PC-06");
+    expect(
+      parseRemediationFilters({ item: "drop table" }).item,
+    ).toBeUndefined();
+  });
 });
 
 describe("위험 수용 기간", () => {

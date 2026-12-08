@@ -349,6 +349,67 @@ export type Database = {
           },
         ];
       };
+      asset_merges: {
+        Row: {
+          created_at: string;
+          id: string;
+          logs_moved: number;
+          merged_by: string | null;
+          results_moved: number;
+          source_hostname: string;
+          source_os_type: Database["public"]["Enums"]["os_family"];
+          target_asset_id: string | null;
+          target_hostname: string;
+          tasks_merged: number;
+          tasks_moved: number;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          logs_moved: number;
+          merged_by?: string | null;
+          results_moved: number;
+          source_hostname: string;
+          source_os_type: Database["public"]["Enums"]["os_family"];
+          target_asset_id?: string | null;
+          target_hostname: string;
+          tasks_merged: number;
+          tasks_moved: number;
+          tenant_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          logs_moved?: number;
+          merged_by?: string | null;
+          results_moved?: number;
+          source_hostname?: string;
+          source_os_type?: Database["public"]["Enums"]["os_family"];
+          target_asset_id?: string | null;
+          target_hostname?: string;
+          tasks_merged?: number;
+          tasks_moved?: number;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "asset_merges_merged_by_fkey";
+            columns: ["merged_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "asset_merges_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       asset_register_imports: {
         Row: {
           created_at: string;
@@ -1400,6 +1461,7 @@ export type Database = {
           item_code: string;
           latest_run_created_at: string;
           latest_run_id: string;
+          merged_into_task_id: string | null;
           note: string | null;
           overdue_notified_at: string | null;
           risk_category: string;
@@ -1427,6 +1489,7 @@ export type Database = {
           item_code: string;
           latest_run_created_at: string;
           latest_run_id: string;
+          merged_into_task_id?: string | null;
           note?: string | null;
           overdue_notified_at?: string | null;
           risk_category: string;
@@ -1453,6 +1516,7 @@ export type Database = {
           item_code?: string;
           latest_run_created_at?: string;
           latest_run_id?: string;
+          merged_into_task_id?: string | null;
           note?: string | null;
           overdue_notified_at?: string | null;
           risk_category?: string;
@@ -1466,6 +1530,13 @@ export type Database = {
           verified_run_id?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "fk_remediation_merged_into";
+            columns: ["merged_into_task_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "remediation_tasks";
+            referencedColumns: ["id", "tenant_id"];
+          },
           {
             foreignKeyName: "remediation_accepted_by_fk";
             columns: ["accepted_by", "tenant_id"];
@@ -2029,6 +2100,15 @@ export type Database = {
           user_id: string;
         }[];
       };
+      merge_assets: {
+        Args: {
+          p_apply: boolean;
+          p_source_id: string;
+          p_target_id: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       password_reused: {
         Args: { p_auth_user_id: string; p_hmac: string };
         Returns: boolean;
@@ -2245,7 +2325,12 @@ export type Database = {
         | "windows_pc";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
-        "open" | "in_progress" | "fixed_pending" | "verified" | "risk_accepted";
+        | "open"
+        | "in_progress"
+        | "fixed_pending"
+        | "verified"
+        | "risk_accepted"
+        | "merged";
       report_format: "docx" | "pdf";
       report_job_status: "queued" | "rendering" | "completed" | "failed";
       report_type: "detailed" | "summary" | "risk_plan" | "isms";
@@ -2434,6 +2519,7 @@ export const Constants = {
         "fixed_pending",
         "verified",
         "risk_accepted",
+        "merged",
       ],
       report_format: ["docx", "pdf"],
       report_job_status: ["queued", "rendering", "completed", "failed"],

@@ -32,10 +32,12 @@ export type RemediationOverview = {
 
 /** 조치 과제 현황 집계(한국 시간 기준 today). 대시보드용 순수 함수. */
 export function summarizeRemediation(
-  tasks: TaskLite[],
+  all: TaskLite[],
   names: Map<string, string>,
   today: string,
 ): RemediationOverview {
+  // 자산 합치기로 '통합됨'이 된 과제는 남긴 과제와 겹치므로 집계에서 뺀다
+  const tasks = all.filter((t) => t.status !== "merged");
   const isActive = (t: TaskLite) => ACTIVE_STATUSES.includes(t.status);
   const isOverdue = (t: TaskLite) =>
     isActive(t) && daysUntil(t.due_date, today) < 0;

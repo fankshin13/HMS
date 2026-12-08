@@ -109,6 +109,11 @@ export default async function AssetsPage({
                 자산 대장 등록(엑셀)
               </Link>
             )}
+            {isOwner && (
+              <Link href="/assets/merge" className={buttonStyles.secondary}>
+                자산 합치기
+              </Link>
+            )}
             <Link href="/scripts" className={buttonStyles.secondary}>
               자산 등록 방법 안내
             </Link>

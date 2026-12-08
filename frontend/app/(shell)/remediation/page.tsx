@@ -49,6 +49,7 @@ const STATUS_TONES: Record<RemediationStatus, string> = {
   fixed_pending: "text-primary",
   verified: "text-status-safe",
   risk_accepted: "text-muted-foreground",
+  merged: "text-muted-foreground",
 };
 
 export default async function RemediationPage({
@@ -356,12 +357,13 @@ export default async function RemediationPage({
         const risks = riskByTask.get(task.id) ?? [];
         const riskPending = risks.some((r) => r.status === "pending");
         const category = task.risk_category as RiskCategory;
+        // 완료·통합된 과제는 이력만 본다
+        const editable =
+          canEdit && task.status !== "verified" && task.status !== "merged";
         return (
           <li key={task.id} className="flex flex-col gap-2 px-3 py-3">
             <div className="flex items-start gap-1">
-              {canEdit && task.status !== "verified" && (
-                <RowCheckbox id={task.id} label={label} />
-              )}
+              {editable && <RowCheckbox id={task.id} label={label} />}
               <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-medium">
@@ -397,6 +399,12 @@ export default async function RemediationPage({
                     <p className="text-caption text-muted-foreground">
                       수용 만료 {task.risk_expires_on} (D-
                       {daysUntil(task.risk_expires_on, today)})
+                    </p>
+                  )}
+                  {task.status === "merged" && (
+                    <p className="text-caption text-muted-foreground">
+                      자산 합치기로 같은 항목의 다른 과제에
+                      통합되었습니다(이력·증빙만 보관).
                     </p>
                   )}
                   {riskPending && (
@@ -448,29 +456,28 @@ export default async function RemediationPage({
                   taskId={task.id}
                   label={label}
                   items={proofs}
-                  canUpload={canEdit}
+                  canUpload={canEdit && task.status !== "merged"}
                 />
               </div>
             </details>
             <details className="rounded-md border border-border">
               <summary className="flex min-h-11 cursor-pointer items-center px-3 text-body">
-                {canEdit && task.status !== "verified"
-                  ? "조치 정보 수정 · 이력"
-                  : "이력"}{" "}
-                ({history.length})
+                {editable ? "조치 정보 수정 · 이력" : "이력"} ({history.length})
               </summary>
               <div className="flex flex-col gap-4 border-t border-border p-3">
-                {canEdit && task.status !== "verified" && (
-                  <TaskForm
-                    taskId={task.id}
-                    label={label}
-                    status={task.status}
-                    assigneeId={task.assignee_user_id}
-                    dueDate={task.due_date}
-                    note={task.note}
-                    assignees={assignees}
-                  />
-                )}
+                {canEdit &&
+                  task.status !== "verified" &&
+                  task.status !== "merged" && (
+                    <TaskForm
+                      taskId={task.id}
+                      label={label}
+                      status={task.status}
+                      assigneeId={task.assignee_user_id}
+                      dueDate={task.due_date}
+                      note={task.note}
+                      assignees={assignees}
+                    />
+                  )}
                 <ol className="flex flex-col gap-1 text-caption text-muted-foreground">
                   {history.map((e) => (
                     <li key={`${e.created_at}-${e.event}`}>

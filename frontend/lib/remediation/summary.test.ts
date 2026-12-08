@@ -19,6 +19,16 @@ const names = new Map([
 ]);
 
 describe("조치 이행 현황", () => {
+  it("통합된 과제는 집계에서 뺀다", () => {
+    const s = summarizeRemediation(
+      [t("open", "2026-11-30", "u1"), t("merged", "2026-11-30", "u1")],
+      names,
+      today,
+    );
+    expect(s.total).toBe(1);
+    expect(s.overdue).toBe(1);
+  });
+
   it("진행·기한 초과·이번 주·완료율", () => {
     const s = summarizeRemediation(
       [

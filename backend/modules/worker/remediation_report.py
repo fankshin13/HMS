@@ -71,7 +71,7 @@ join public.assets a on a.id = t.asset_id
 join public.compliance_guidelines g on g.item_code = t.item_code
 left join public.assessment_runs vr on vr.id = t.verified_run_id
 left join public.users u on u.id = t.assignee_user_id
-where t.tenant_id = %s
+where t.tenant_id = %s and t.status <> 'merged'
 order by a.hostname, t.item_code
 """
 

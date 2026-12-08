@@ -184,6 +184,14 @@ def test_newer_source_result_updates_target_task(db: psycopg.Connection, ws: Ws)
     assert _tasks(db, ws) == [("U-01", "verified", False)]
 
 
+def test_moved_task_verified_by_newer_target_run(db: psycopg.Connection, ws: Ws) -> None:
+    # 없어질 자산이 먼저 취약, 남길 자산의 더 최근 차수에서 양호: 옮겨 온 과제는 완료돼야 한다
+    _run(db, ws, ws.source, {"U-05": "vulnerable"}, minutes_ago=30)
+    _run(db, ws, ws.target, {"U-05": "good"}, minutes_ago=10)
+    _merge(db, ws, apply=True)
+    assert _tasks(db, ws) == [("U-05", "verified", False)]
+
+
 def test_same_run_and_kind_guards(db: psycopg.Connection, ws: Ws) -> None:
     run = _run(db, ws, ws.source, {"U-01": "vulnerable"}, minutes_ago=30)
     db.execute(

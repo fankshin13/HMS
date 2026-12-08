@@ -5,6 +5,7 @@ import { AssetRegisterForm } from "@/components/assets/register-form";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
+import { REGISTER_KINDS } from "@/lib/asset-register/model";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "자산 대장 등록" };
 
 const DESCRIPTION =
-  "회사 정보자산 목록(엑셀)의 PC 시트를 올려 사용자 PC 를 미리 등록하고 사용부서·중요도·담당자를 한꺼번에 지정합니다. 진단 결과와는 호스트명(Windows 컴퓨터 이름)으로 연결되며, 호스트명이 없는 행은 건너뜁니다. 등록 전에 미리보기로 바뀔 내용을 확인합니다.";
+  "회사 정보자산 목록(엑셀)의 PC·서버·DBMS 시트를 올려 자산을 미리 등록하고 사용부서·중요도·담당자를 한꺼번에 지정합니다. 진단 결과와는 호스트명으로 연결되며, 호스트명이 없는 행은 건너뜁니다. 등록 전에 미리보기로 바뀔 내용을 확인합니다.";
 
 export default async function AssetRegisterPage() {
   const owner = await getMembershipWithRole(["owner"]);
@@ -40,7 +41,7 @@ export default async function AssetRegisterPage() {
   const { data, error } = await supabase
     .from("asset_register_imports")
     .select(
-      "id, file_name, sheet_name, inserted, updated, unchanged, skipped, created_at",
+      "id, kind, file_name, sheet_name, inserted, updated, unchanged, skipped, created_at",
     )
     .eq("tenant_id", owner.tenantId)
     .order("created_at", { ascending: false })
@@ -69,7 +70,10 @@ export default async function AssetRegisterPage() {
               {data.map((log) => (
                 <li key={log.id} className="flex flex-col gap-0.5 p-3">
                   <span className="font-medium">
-                    {log.file_name} · {log.sheet_name}
+                    [
+                    {REGISTER_KINDS.find((k) => k.value === log.kind)?.label ??
+                      log.kind}
+                    ] {log.file_name} · {log.sheet_name}
                   </span>
                   <span className="text-caption text-muted-foreground">
                     {formatSeoulDateTime(log.created_at)} · 등록 {log.inserted}{" "}

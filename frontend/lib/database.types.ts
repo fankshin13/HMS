@@ -356,7 +356,8 @@ export type Database = {
           id: string;
           imported_by: string | null;
           inserted: number;
-          os_type: Database["public"]["Enums"]["os_family"];
+          kind: string;
+          os_type: Database["public"]["Enums"]["os_family"] | null;
           sheet_name: string;
           skipped: number;
           tenant_id: string;
@@ -370,7 +371,8 @@ export type Database = {
           id?: string;
           imported_by?: string | null;
           inserted: number;
-          os_type: Database["public"]["Enums"]["os_family"];
+          kind?: string;
+          os_type?: Database["public"]["Enums"]["os_family"] | null;
           sheet_name: string;
           skipped: number;
           tenant_id: string;
@@ -383,7 +385,8 @@ export type Database = {
           id?: string;
           imported_by?: string | null;
           inserted?: number;
-          os_type?: Database["public"]["Enums"]["os_family"];
+          kind?: string;
+          os_type?: Database["public"]["Enums"]["os_family"] | null;
           sheet_name?: string;
           skipped?: number;
           tenant_id?: string;
@@ -1983,7 +1986,7 @@ export type Database = {
         Args: {
           p_apply: boolean;
           p_file_name: string;
-          p_os_type: Database["public"]["Enums"]["os_family"];
+          p_kind: string;
           p_rows: Json;
           p_sheet_name: string;
           p_tenant_id: string;

@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { defaultSheet, parseRegisterSheet } from "./model";
+import { defaultSheet, guessKind, parseRegisterSheet } from "./model";
 import { XlsxError, columnIndex, readWorkbook } from "./xlsx";
 
 const SHARED = [
@@ -113,6 +113,37 @@ describe("parseRegisterSheet", () => {
     ]);
     expect(parsed.columns).toMatchObject({ hostname: 0, os_version: 1, ip: 3 });
     expect(parsed.rows[0]).toMatchObject({ os_version: "Windows 11" });
+  });
+
+  it("reads server sheet headers", () => {
+    const parsed = parseRegisterSheet([
+      [
+        "자산번호",
+        "자산명",
+        "호스트명",
+        "위치",
+        "공인 IP / URL",
+        "사설 IP / 저장경로",
+        "운영체제(OS) / 버전 / 모델",
+        "소유 부서",
+      ],
+      ["SV-01", "ERP", "erp-01", "IDC", "", "10.0.0.1", "Rocky 9", "IT"],
+    ]);
+    expect(parsed.columns).toMatchObject({
+      asset_no: 0,
+      purpose: 1,
+      hostname: 2,
+      location: 3,
+      ip: 5,
+      os_version: 6,
+      department: 7,
+    });
+  });
+
+  it("guesses the register kind from the sheet name", () => {
+    expect(guessKind("01.서버")).toBe("server");
+    expect(guessKind("04. DBMS")).toBe("dbms");
+    expect(guessKind("07. PC")).toBe("pc");
   });
 
   it("requires a hostname header", () => {

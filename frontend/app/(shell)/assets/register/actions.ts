@@ -33,7 +33,7 @@ export async function importAssetRegister(
     };
   const { data, error } = await supabase.rpc("import_asset_register", {
     p_tenant_id: membership.tenantId,
-    p_os_type: "windows_pc",
+    p_kind: parsed.data.kind,
     p_rows: parsed.data.rows,
     p_apply: apply,
     p_file_name: parsed.data.fileName,

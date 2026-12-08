@@ -3,17 +3,36 @@ import { z } from "zod";
 /** 대장 열 → 저장 필드. 머리글은 공백·줄바꿈을 지우고 소문자로 비교한다. */
 export const REGISTER_FIELDS = [
   { key: "asset_no", label: "자산번호", headers: ["자산번호", "자산no"] },
-  { key: "purpose", label: "용도", headers: ["용도"] },
+  { key: "purpose", label: "용도", headers: ["용도", "자산명"] },
   {
     key: "hostname",
     label: "호스트명",
     headers: ["hostname", "호스트명", "호스트", "컴퓨터이름"],
   },
-  { key: "ip", label: "IP", headers: ["ip", "ip주소", "ipaddress"] },
-  { key: "os_version", label: "운영체제", headers: ["운영체제", "os"] },
+  {
+    key: "ip",
+    label: "IP",
+    headers: [
+      "ip",
+      "ip주소",
+      "ipaddress",
+      "사설ip",
+      "사설ip/저장경로",
+      "사설ip/엔드포인트",
+    ],
+  },
+  {
+    key: "os_version",
+    label: "운영체제",
+    headers: ["운영체제", "os", "운영체제/버전/모델"],
+  },
   { key: "location", label: "설치위치", headers: ["설치위치", "위치"] },
   { key: "user_name", label: "사용자", headers: ["사용자", "사용자명"] },
-  { key: "department", label: "사용부서", headers: ["사용부서", "부서"] },
+  {
+    key: "department",
+    label: "사용부서",
+    headers: ["사용부서", "부서", "소유부서"],
+  },
   { key: "user_title", label: "직책", headers: ["직책", "직급"] },
   {
     key: "managing_department",
@@ -27,6 +46,31 @@ export const REGISTER_FIELDS = [
   { key: "a", label: "가용성", headers: ["가용성", "a"] },
   { key: "security_grade", label: "보안등급", headers: ["보안등급", "등급"] },
 ] as const;
+
+/** 대장 종류: PC(Windows PC), 서버(행마다 운영체제로 판단), DBMS(기존 DBMS 자산 갱신) */
+export const REGISTER_KINDS = [
+  { value: "pc", label: "PC", hint: "Windows PC로 등록합니다." },
+  {
+    value: "server",
+    label: "서버",
+    hint: "운영체제 칸으로 Windows·AIX·HP-UX·Solaris를 구분하고, 그 밖은 Linux로 등록합니다.",
+  },
+  {
+    value: "dbms",
+    label: "DBMS",
+    hint: "점검 결과로 이미 등록된 DBMS 자산을 서버 이름으로 찾아 부서·중요도만 갱신합니다(새로 만들지 않음).",
+  },
+] as const;
+
+export type RegisterKind = (typeof REGISTER_KINDS)[number]["value"];
+
+/** 시트 이름으로 대장 종류를 짐작한다(모르면 PC). */
+export function guessKind(sheetName: string): RegisterKind {
+  const name = sheetName.toUpperCase();
+  if (name.includes("DBMS")) return "dbms";
+  if (name.includes("서버") || name.includes("SERVER")) return "server";
+  return "pc";
+}
 
 export type RegisterField = (typeof REGISTER_FIELDS)[number]["key"];
 export type RegisterRow = { row: number } & Partial<
@@ -147,6 +191,7 @@ export const registerRowSchema = z.object({
 });
 
 export const registerRequestSchema = z.object({
+  kind: z.enum(["pc", "server", "dbms"]),
   fileName: z.string().trim().min(1).max(255),
   sheetName: z.string().trim().min(1).max(100),
   rows: z.array(registerRowSchema).min(1).max(MAX_ROWS),

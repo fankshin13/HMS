@@ -11,7 +11,10 @@ import {
   type ImportResult,
   type ParsedRegister,
   REGISTER_FIELDS,
+  REGISTER_KINDS,
+  type RegisterKind,
   defaultSheet,
+  guessKind,
   parseRegisterSheet,
 } from "@/lib/asset-register/model";
 import {
@@ -24,6 +27,7 @@ type Loaded = {
   fileName: string;
   book: Workbook;
   sheet: string;
+  kind: RegisterKind;
   parsed: ParsedRegister | null;
   parseError: string | null;
 };
@@ -125,6 +129,7 @@ export function AssetRegisterForm() {
   const request = (state: Loaded) =>
     state.parsed
       ? {
+          kind: state.kind,
           fileName: state.fileName,
           sheetName: state.sheet,
           rows: state.parsed.rows,
@@ -163,6 +168,7 @@ export function AssetRegisterForm() {
         fileName: file.name,
         book,
         sheet,
+        kind: guessKind(sheet),
         ...parseSheet(book, sheet),
       };
       setLoaded(state);
@@ -177,7 +183,20 @@ export function AssetRegisterForm() {
   const onSheet = async (sheet: string) => {
     if (!loaded) return;
     setError(null);
-    const state = { ...loaded, sheet, ...parseSheet(loaded.book, sheet) };
+    const state = {
+      ...loaded,
+      sheet,
+      kind: guessKind(sheet),
+      ...parseSheet(loaded.book, sheet),
+    };
+    setLoaded(state);
+    await runPreview(state);
+  };
+
+  const onKind = async (kind: RegisterKind) => {
+    if (!loaded) return;
+    setError(null);
+    const state = { ...loaded, kind };
     setLoaded(state);
     await runPreview(state);
   };
@@ -262,6 +281,26 @@ export function AssetRegisterForm() {
                 ))}
               </select>
             </label>
+            <label className="flex min-w-32 flex-col gap-1">
+              <span className={labelStyles}>대장 종류</span>
+              <select
+                value={loaded.kind}
+                onChange={(e) => {
+                  const kind = REGISTER_KINDS.find(
+                    (k) => k.value === e.target.value,
+                  );
+                  if (kind) void onKind(kind.value);
+                }}
+                disabled={busy !== null}
+                className={inputStyles}
+              >
+                {REGISTER_KINDS.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <p className="text-body text-muted-foreground">
               <FileSpreadsheet
                 aria-hidden="true"
@@ -272,6 +311,9 @@ export function AssetRegisterForm() {
                 ` · 머리글 ${loaded.parsed.headerRow}행 · 데이터 ${rows.toLocaleString("ko-KR")}행`}
             </p>
           </div>
+          <p className="text-caption text-muted-foreground">
+            {REGISTER_KINDS.find((k) => k.value === loaded.kind)?.hint}
+          </p>
           {loaded.parseError && <ErrorAlert>{loaded.parseError}</ErrorAlert>}
           {loaded.parsed && (
             <p className="text-caption text-muted-foreground">

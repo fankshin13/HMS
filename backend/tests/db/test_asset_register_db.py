@@ -45,11 +45,15 @@ ROWS: list[dict[str, Any]] = [
 
 
 def _import(
-    db: psycopg.Connection, tenant: uuid.UUID, rows: list[dict[str, Any]], apply: bool
+    db: psycopg.Connection,
+    tenant: uuid.UUID,
+    rows: list[dict[str, Any]],
+    apply: bool,
+    kind: str = "pc",
 ) -> dict[str, Any]:
     row = db.execute(
-        "select public.import_asset_register(%s, 'windows_pc', %s::jsonb, %s, 'list.xlsx', '7.PC')",
-        (tenant, json.dumps(rows), apply),
+        "select public.import_asset_register(%s, %s, %s::jsonb, %s, 'list.xlsx', '7.PC')",
+        (tenant, kind, json.dumps(rows), apply),
     ).fetchone()
     assert row is not None
     result: dict[str, Any] = row[0]
@@ -129,6 +133,82 @@ def test_other_os_type_with_same_hostname_is_skipped(db: psycopg.Connection, tea
     ).fetchone()
     assert row == ("aws", None, None, None)
     assert db.execute("select count(*) from asset_contacts").fetchone() == (0,)
+
+
+def test_server_sheet_picks_os_per_row(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    db.execute(
+        "insert into assets (tenant_id, hostname, os_type) values "
+        "(%s, 'web-01', 'linux'), (%s, 'SHARED-01', 'windows_pc')",
+        (tenant, tenant),
+    )
+    rows: list[dict[str, Any]] = [
+        {"row": 6, "hostname": "web-01", "os_version": "Rocky Linux 9.6", "department": "IT"},
+        {"row": 7, "hostname": "erp-db", "os_version": "Windows Server 2019", "c": 3},
+        {"row": 8, "hostname": "k8s-node", "os_version": "Kubernetes 1.28"},
+        {"row": 9, "hostname": "unix-01", "os_version": "AIX 7.2"},
+        {"row": 10, "hostname": "shared-01", "os_version": "Windows Server 2016"},
+    ]
+    with as_role(db, "authenticated", owner):
+        result = _import(db, tenant, rows, True, "server")
+    assert (result["inserted"], result["updated"]) == (3, 1)
+    assert [s["reason"] for s in result["skipped"]] == [
+        "다른 종류(windows_pc) 자산과 호스트명 중복"
+    ]
+    got = db.execute(
+        "select hostname, os_type::text, department from assets "
+        "where registered_at is not null order by hostname"
+    ).fetchall()
+    assert got == [
+        ("ERP-DB", "windows", None),
+        ("k8s-node", "linux", None),
+        ("unix-01", "aix", None),
+        ("web-01", "linux", "IT"),
+    ]
+    # 담당자가 없는 대장 행은 빈 담당자 행을 만들지 않는다
+    assert db.execute("select count(*) from asset_contacts").fetchone() == (0,)
+    log = db.execute("select kind, os_type from asset_register_imports").fetchone()
+    assert log == ("server", None)
+
+
+def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    db.execute(
+        "insert into assets (tenant_id, hostname, os_type, os_version) values "
+        "(%s, 'prod@db-01.corp.local', 'mariadb', 'MariaDB 10.11'), "
+        "(%s, 'stage@db-01', 'mysql', 'MySQL 8.0'), "
+        "(%s, 'db-01', 'linux', 'Rocky 9')",
+        (tenant, tenant, tenant),
+    )
+    rows: list[dict[str, Any]] = [
+        {"row": 6, "hostname": "db-01", "os_version": "Rocky 9", "department": "IT", "c": 3},
+        {"row": 7, "hostname": "db-99", "department": "IT"},
+    ]
+    with as_role(db, "authenticated", owner):
+        preview = _import(db, tenant, rows, False, "dbms")
+        result = _import(db, tenant, rows, True, "dbms")
+    for r in (preview, result):
+        assert (r["inserted"], r["updated"]) == (0, 2)
+        assert [s["reason"] for s in r["skipped"]] == ["점검 결과로 등록된 DBMS 자산 없음"]
+    got = db.execute(
+        "select hostname, os_version, department, confidentiality_score from assets "
+        "order by hostname"
+    ).fetchall()
+    assert got == [
+        ("db-01", "Rocky 9", None, 2),
+        ("prod@db-01.corp.local", "MariaDB 10.11", "IT", 3),
+        ("stage@db-01", "MySQL 8.0", "IT", 3),
+    ]
+    assert db.execute("select kind from asset_register_imports").fetchone() == ("dbms",)
+
+
+def test_unknown_kind_is_rejected(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    with as_role(db, "authenticated", owner):
+        db.execute("savepoint s")
+        with pytest.raises(psycopg.errors.InvalidParameterValue):
+            _import(db, tenant, ROWS[:1], False, "network")
+        db.execute("rollback to savepoint s")
 
 
 def test_permissions_and_contact_visibility(db: psycopg.Connection, team: Team) -> None:

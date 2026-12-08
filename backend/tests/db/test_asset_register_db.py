@@ -112,6 +112,25 @@ def test_reimport_matches_case_insensitively_and_reports_changes(
     assert db.execute("select user_name from asset_contacts").fetchone() == ("김철수",)
 
 
+def test_other_os_type_with_same_hostname_is_skipped(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    # 클라우드 진단으로 먼저 생긴 자산이 PC 대장의 호스트명과 같은 경우
+    db.execute(
+        "insert into assets (tenant_id, hostname, os_type, os_version) "
+        "values (%s, 'DESKTOP-A01', 'aws', 'AWS account')",
+        (tenant,),
+    )
+    with as_role(db, "authenticated", owner):
+        result = _import(db, tenant, ROWS[:1], True)
+    assert (result["inserted"], result["updated"]) == (0, 0)
+    assert [s["reason"] for s in result["skipped"]] == ["다른 종류(aws) 자산과 호스트명 중복"]
+    row = db.execute(
+        "select os_type::text, department, ip_address, registered_at from assets"
+    ).fetchone()
+    assert row == ("aws", None, None, None)
+    assert db.execute("select count(*) from asset_contacts").fetchone() == (0,)
+
+
 def test_permissions_and_contact_visibility(db: psycopg.Connection, team: Team) -> None:
     tenant, owner, operator, viewer, outsider = team
     with as_role(db, "authenticated", owner):

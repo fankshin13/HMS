@@ -47,13 +47,21 @@ function normalizeHeader(value: string): string {
   return value.replace(/\s+/g, "").toLowerCase();
 }
 
-function matchField(header: string): RegisterField | null {
-  const normalized = normalizeHeader(header);
+function findField(normalized: string): RegisterField | null {
   if (!normalized) return null;
   const field = REGISTER_FIELDS.find((f) =>
     f.headers.some((h) => h === normalized),
   );
   return field?.key ?? null;
+}
+
+/** "운영체제(OS)"처럼 괄호 보충 설명이 붙은 머리글은 괄호를 뺀 이름으로도 찾는다. */
+function matchField(header: string): RegisterField | null {
+  const normalized = normalizeHeader(header);
+  return (
+    findField(normalized) ??
+    findField(normalized.replace(/[(（][^)）]*[)）]/g, ""))
+  );
 }
 
 /**

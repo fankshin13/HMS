@@ -106,6 +106,15 @@ describe("parseRegisterSheet", () => {
     expect(parsed.missing).not.toContain("호스트명");
   });
 
+  it("matches headers with a parenthesized note", () => {
+    const parsed = parseRegisterSheet([
+      ["호스트명", "운영체제(OS)", "공인 IP / URL", "IP"],
+      ["pc-01", "Windows 11", "", "10.0.0.9"],
+    ]);
+    expect(parsed.columns).toMatchObject({ hostname: 0, os_version: 1, ip: 3 });
+    expect(parsed.rows[0]).toMatchObject({ os_version: "Windows 11" });
+  });
+
   it("requires a hostname header", () => {
     expect(() => parseRegisterSheet([["NO", "부서"]])).toThrow(/호스트명/);
   });

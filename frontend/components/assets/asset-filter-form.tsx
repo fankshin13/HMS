@@ -35,7 +35,7 @@ export function AssetFilterForm({
           maxLength={100}
           autoComplete="off"
           spellCheck={false}
-          placeholder="예: web-01, 10.0.1, 운영"
+          placeholder="예: web-01, 10.0.1, 운영, 부서"
           className={inputStyles}
         />
       </div>

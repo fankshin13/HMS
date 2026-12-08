@@ -156,6 +156,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   "access-review": "권한 검토",
   audit: "접속·작업 기록",
   isms: "ISMS-P",
+  messengers: "인가 메신저",
+  register: "자산 대장 등록",
 };
 
 // 하위 페이지가 없는 경로 구간은 링크하지 않는다.

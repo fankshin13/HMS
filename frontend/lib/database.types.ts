@@ -310,58 +310,176 @@ export type Database = {
           },
         ];
       };
+      asset_contacts: {
+        Row: {
+          asset_id: string;
+          manager_name: string | null;
+          staff_name: string | null;
+          tenant_id: string;
+          updated_at: string;
+          user_name: string | null;
+          user_title: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          asset_id: string;
+          manager_name?: string | null;
+          staff_name?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+          user_name?: string | null;
+          user_title?: string | null;
+        };
+        Update: {
+          asset_id?: string;
+          manager_name?: string | null;
+          staff_name?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+          user_name?: string | null;
+          user_title?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "asset_contacts_asset_fk";
+            columns: ["asset_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assets";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
+      asset_register_imports: {
+        Row: {
+          created_at: string;
+          file_name: string;
+          id: string;
+          imported_by: string | null;
+          inserted: number;
+          os_type: Database["public"]["Enums"]["os_family"];
+          sheet_name: string;
+          skipped: number;
+          tenant_id: string;
+          unchanged: number;
+          updated: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          file_name: string;
+          id?: string;
+          imported_by?: string | null;
+          inserted: number;
+          os_type: Database["public"]["Enums"]["os_family"];
+          sheet_name: string;
+          skipped: number;
+          tenant_id: string;
+          unchanged: number;
+          updated: number;
+        };
+        Update: {
+          created_at?: string;
+          file_name?: string;
+          id?: string;
+          imported_by?: string | null;
+          inserted?: number;
+          os_type?: Database["public"]["Enums"]["os_family"];
+          sheet_name?: string;
+          skipped?: number;
+          tenant_id?: string;
+          unchanged?: number;
+          updated?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "asset_register_imports_imported_by_fkey";
+            columns: ["imported_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "asset_register_imports_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assets: {
         Row: {
+          asset_no: string | null;
           availability_score: number;
           confidentiality_score: number;
           created_at: string;
+          department: string | null;
           hostname: string;
           id: string;
           integrity_score: number;
           ip_address: string | null;
           label: string | null;
           last_assessed_at: string | null;
+          location: string | null;
+          managing_department: string | null;
           os_type: Database["public"]["Enums"]["os_family"];
           os_version: string | null;
+          purpose: string | null;
+          registered_at: string | null;
           schedule_excluded: boolean;
           schedule_interval_months: number | null;
+          security_grade: string | null;
           tags: string[];
           tenant_id: string;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          asset_no?: string | null;
           availability_score?: number;
           confidentiality_score?: number;
           created_at?: string;
+          department?: string | null;
           hostname: string;
           id?: string;
           integrity_score?: number;
           ip_address?: string | null;
           label?: string | null;
           last_assessed_at?: string | null;
+          location?: string | null;
+          managing_department?: string | null;
           os_type: Database["public"]["Enums"]["os_family"];
           os_version?: string | null;
+          purpose?: string | null;
+          registered_at?: string | null;
           schedule_excluded?: boolean;
           schedule_interval_months?: number | null;
+          security_grade?: string | null;
           tags?: string[];
           tenant_id: string;
           updated_at?: string;
         };
         Update: {
+          asset_no?: string | null;
           availability_score?: number;
           confidentiality_score?: number;
           created_at?: string;
+          department?: string | null;
           hostname?: string;
           id?: string;
           integrity_score?: number;
           ip_address?: string | null;
           label?: string | null;
           last_assessed_at?: string | null;
+          location?: string | null;
+          managing_department?: string | null;
           os_type?: Database["public"]["Enums"]["os_family"];
           os_version?: string | null;
+          purpose?: string | null;
+          registered_at?: string | null;
           schedule_excluded?: boolean;
           schedule_interval_months?: number | null;
+          security_grade?: string | null;
           tags?: string[];
           tenant_id?: string;
           updated_at?: string;
@@ -1811,10 +1929,12 @@ export type Database = {
         Args: { p_tenant_id: string };
         Returns: {
           asset_id: string;
+          asset_no: string;
           availability_score: number;
           checks: number;
           confidentiality_score: number;
           critical: number;
+          department: string;
           hostname: string;
           integrity_score: number;
           ip_address: string;
@@ -1850,6 +1970,17 @@ export type Database = {
         }[];
       };
       get_dashboard_summary: { Args: { p_tenant_id: string }; Returns: Json };
+      import_asset_register: {
+        Args: {
+          p_apply: boolean;
+          p_file_name: string;
+          p_os_type: Database["public"]["Enums"]["os_family"];
+          p_rows: Json;
+          p_sheet_name: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
+      };
       isms_control_status: {
         Args: { p_run_id: string };
         Returns: {

@@ -45,6 +45,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // 자산 대장 등록(최대 3000행)이 서버 액션으로 전달되므로 기본 1MB 보다 조금 늘린다
+  experimental: { serverActions: { bodySizeLimit: "3mb" } },
   // 컨테이너 배포용 독립 실행 번들(.next/standalone). pnpm 작업 공간 루트 기준으로 의존성을 추적한다.
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname, ".."),

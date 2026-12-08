@@ -28,6 +28,8 @@ const assets = [
   {
     hostname: "db-01",
     ip_address: "10.0.2.7",
+    department: "정보보호팀",
+    asset_no: "SV-0007",
     os_type: "linux",
     vulnerable: 1,
     max_risk_score: "6.00",
@@ -50,6 +52,8 @@ describe("자산 필터", () => {
     expect(run({ q: "win-" })).toEqual(["WIN-MTOPSTI53EO"]);
     expect(run({ q: "10.0.2" })).toEqual(["db-01"]);
     expect(run({ q: "  " })).toEqual(assets.map((a) => a.hostname));
+    expect(run({ q: "정보보호" })).toEqual(["db-01"]);
+    expect(run({ q: "sv-0007" })).toEqual(["db-01"]);
   });
 
   it("운영체제·IP 미입력", () => {

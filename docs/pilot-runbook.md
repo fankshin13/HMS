@@ -46,11 +46,17 @@ kisa_check_windows.bat
 - 결과: 현재 폴더의 `<호스트명>_windows_<일시>.txt`
 - **실서버 실행 이력이 없으므로 1단계에서 1대로 먼저 확인**하고, 오류 메시지·실행 시간을 기록한다.
 
-### 사용자 PC (스크립트 1.0.2 이상, Windows 10·11, 관리자 PowerShell)
+### 사용자 PC (스크립트 1.1.0 이상, Windows 10·11, 관리자 PowerShell 또는 NAC·PC 관리 도구)
 
 - 점검 대상: 업무용 PC·노트북 1대씩, KISA PC-01~PC-18 (Windows Server 는 위 Windows 스크립트 사용, 서버에서 실행하면 멈춤)
 - 실행: PC 사용자가 로그온한 상태에서 `kisa_check_pc.ps1` 복사 → `Get-FileHash .\kisa_check_pc.ps1 -Algorithm SHA256` → 관리자 PowerShell 에서 `powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_pc.ps1` → 결과 `<컴퓨터이름>_pc_<일시>.txt` 업로드
   - 화면보호기(PC-16)·자동 실행(PC-17)·인터넷 옵션(PC-09)은 로그온한 사용자 설정을 읽는다. 아무도 로그온하지 않은 채(원격 일괄 실행 등) 돌리면 수동 확인으로 나온다.
+- **NAC·PC 관리 도구로 일괄 실행**(1.1.0 이상): 에이전트가 SYSTEM 계정으로 실행해도 된다.
+  - 명령: `powershell -NoProfile -ExecutionPolicy Bypass -File <스크립트 경로>\kisa_check_pc.ps1 -OutputDir <결과 폴더>`. `-OutputDir` 을 빼면 SYSTEM 실행 때 `C:\ProgramData\HMS`, 일반 실행 때 현재 폴더에 저장한다(폴더가 없으면 만든다. 공유 폴더 `\\서버\공유` 도 가능하나 SYSTEM 실행이면 컴퓨터 계정(도메인\PC이름$)에 쓰기 권한이 필요).
+  - 사용자 설정(PC-09·16·17)은 실행 계정과 관계없이 **로그온한 사용자**의 레지스트리에서 읽는다. 업무 시간(사용자 로그온 중)에 실행하도록 예약한다. 로그온한 사용자가 없으면 SYSTEM 계정 값 대신 '수동 확인'으로 나온다(결과 머리글 `RUN_AS=SYSTEM`, `LOGGED_ON_USERS=0`).
+  - 종료 코드: 0 성공, 1 관리자 권한 아님·서버 OS, 2 결과 폴더·파일 저장 실패. 도구에서 성공 여부 확인에 쓴다.
+  - 모은 `<컴퓨터이름>_pc_<일시>.txt` 를 zip 하나로 묶어(최대 500개) 신규 진단에 올린다. 같은 PC 를 여러 번 올려도 PC 현황판은 마지막 결과만 센다.
+  - Windows PowerShell 5.1(기본)과 PowerShell 7 모두에서 실행된다(1.0.x 는 PowerShell 7.3 이상에서 해석 오류).
   - 보안 정책 내보내기(secedit)·레지스트리·서비스·공유 폴더·백신·방화벽 상태·부팅 항목만 읽는다. 자동 로그인 비밀번호(DefaultPassword)는 있는지만 보고 값은 읽지 않는다. 설치 프로그램은 메신저로 보이는 이름만 남긴다.
 - 판정 기준(요약): 최대 암호 사용 기간 90일 이하(사용 중인 로컬 계정의 '암호 사용 기간 제한 없음'도 취약), 최소 8자·복잡성, 기본 공유(C$·ADMIN$)·AutoShareWks·Everyone 공유, 가이드의 불필요한 서비스 실행(실제 프린터가 있으면 Print Spooler 제외), 개인용 상용 메신저 설치, NTFS 아닌 고정 디스크, 다른 OS 부팅 항목, 임시 인터넷 파일 비우기(또는 Edge 종료 시 캐시 삭제 정책), 마지막 업데이트 90일 이내·자동 업데이트, Microsoft 수명 주기 기준 지원 중인 빌드, 자동 로그인, 백신 설치·최신·실시간 감시, 방화벽 모든 프로필(또는 다른 방화벽 제품), 화면보호기 10분 이하 그리고 암호 보호(또는 컴퓨터 비활성 한도 10분 이하), 자동 실행 끄기(모든 드라이브), 원격 지원 끔
 - 가이드와 다르게 정한 점(담당자 합의 필요):

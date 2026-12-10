@@ -164,6 +164,9 @@ def test_screen_lock_rules() -> None:
     assert _judge("PC-16", body)[0] == "vulnerable"
     status, reason = _judge("PC-16", "NO_LOGGED_ON_USER=True")
     assert status == "vulnerable" and "수동 확인" in reason
+    # 로그온한 사용자가 없으면(SYSTEM 실행) 인터넷 옵션도 수동 확인
+    status, reason = _judge("PC-09", "REG=Persistent SCOPE=HKLM_POLICY VALUE=NOT_SET")
+    assert status == "vulnerable" and "수동 확인" in reason
 
 
 def test_autorun_and_remote_assistance() -> None:
@@ -216,10 +219,15 @@ def test_pilot_calibration() -> None:
 
 def test_script_is_read_only_and_keeps_no_secrets() -> None:
     script = SCRIPT.read_text(encoding="utf-8-sig")
-    assert "$ScriptVersion = '1.0.2'" in script and "# SCRIPT_VERSION=1.0.2" in script
+    assert "$ScriptVersion = '1.1.0'" in script and "# SCRIPT_VERSION=1.1.0" in script
     assert "OS=WindowsPC" in script
     # Entra ID 계정(S-1-12-1) 하이브도 읽고, 하나도 없으면 실행한 사용자(HKCU)로 대신한다
     assert "^S-1-(5-21|12-1)-" in script and "Registry::HKEY_CURRENT_USER" in script
+    # NAC 등 SYSTEM 실행: HKCU 로 대신하지 않고, 저장 폴더를 지정할 수 있다
+    assert "$Users.Count -eq 0 -and -not $RunAsSystem" in script
+    assert "param([string]$OutputDir = '')" in script and "RUN_AS=" in script
+    # PowerShell 7.3+ 에서 'clean' 은 예약어라 함수 이름으로 쓰면 스크립트 전체가 해석되지 않는다
+    assert not re.search(r"\bClean\b(?!-)", script)
     # 설정을 바꾸는 명령을 쓰지 않는다(secedit 은 내보내기만, 임시 파일만 지운다)
     for verb in (
         "Set-ItemProperty",

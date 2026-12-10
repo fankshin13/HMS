@@ -66,7 +66,7 @@ const DEFINITIONS = [
     os: "windows_pc",
     title: "사용자 PC 점검 스크립트",
     supported:
-      "Windows 10 · 11 업무용 PC·노트북, 사용자가 로그온한 상태에서 관리자 PowerShell 로 실행(읽기만 함)",
+      "Windows 10 · 11 업무용 PC·노트북, 사용자가 로그온한 상태에서 관리자 PowerShell 또는 NAC·PC 관리 도구(SYSTEM)로 실행(읽기만 함)",
     fileName: "kisa_check_pc.ps1",
     steps: (file: string) => [
       {
@@ -76,6 +76,11 @@ const DEFINITIONS = [
       {
         label: "관리자 권한 PowerShell 에서 실행",
         command: `powershell -NoProfile -ExecutionPolicy Bypass -File .\\${file}`,
+      },
+      {
+        label:
+          "NAC·PC 관리 도구로 일괄 실행(SYSTEM 계정 가능, 결과 폴더 지정. 지정하지 않으면 C:\\ProgramData\\HMS)",
+        command: `powershell -NoProfile -ExecutionPolicy Bypass -File .\\${file} -OutputDir C:\\ProgramData\\HMS`,
       },
     ],
     notice: PILOT_UNVERIFIED,

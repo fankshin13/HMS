@@ -135,6 +135,30 @@ def test_other_os_type_with_same_hostname_is_skipped(db: psycopg.Connection, tea
     assert db.execute("select count(*) from asset_contacts").fetchone() == (0,)
 
 
+def test_hangul_hostnames_only_for_windows(db: psycopg.Connection, team: Team) -> None:
+    tenant, owner, *_ = team
+    with as_role(db, "authenticated", owner):
+        pc = _import(db, tenant, [{"row": 5, "hostname": "홍길동-pc1"}], True)
+        server = _import(
+            db,
+            tenant,
+            [
+                {"row": 6, "hostname": "웹서버", "os_version": "Rocky Linux 9"},
+                {"row": 7, "hostname": "파일서버", "os_version": "Windows Server 2019"},
+            ],
+            True,
+            kind="server",
+        )
+    assert pc["inserted"] == 1 and pc["skipped"] == []
+    assert server["inserted"] == 1
+    assert [s["reason"] for s in server["skipped"]] == ["호스트명 형식 오류(한글은 Windows만)"]
+    hosts = db.execute(
+        "select hostname, os_type::text from assets where tenant_id = %s order by hostname",
+        (tenant,),
+    ).fetchall()
+    assert hosts == [("파일서버", "windows"), ("홍길동-PC1", "windows_pc")]
+
+
 def test_server_sheet_picks_os_per_row(db: psycopg.Connection, team: Team) -> None:
     tenant, owner, *_ = team
     db.execute(

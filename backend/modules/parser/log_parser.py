@@ -66,9 +66,14 @@ OS_TYPES: dict[str, OsType] = {
     "PostgreSQL": "postgresql",
 }
 
+# Windows 컴퓨터 이름은 한글을 쓸 수 있다(예: 홍길동-PC). 다른 OS 는 영문·숫자만.
+_HOST = r"[A-Za-z0-9][A-Za-z0-9._-]{0,254}(?:@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?"
+_WINDOWS_HOST = r"[A-Za-z0-9가-힣][A-Za-z0-9가-힣._-]{0,254}"
 START = re.compile(
-    rf"^\[START\] OS=({'|'.join(map(re.escape, OS_TYPES))}) "
-    r"HOSTNAME=([A-Za-z0-9][A-Za-z0-9._-]{0,254}(?:@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?)(?:\s|$)"
+    r"^\[START\] (?:"
+    rf"OS=({'|'.join(map(re.escape, OS_TYPES))}) HOSTNAME=({_HOST})"
+    rf"|OS=(Windows|WindowsPC) HOSTNAME=({_WINDOWS_HOST})"
+    r")(?:\s|$)"
 )
 VERSION = re.compile(r"\sVERSION=(\d+(?:\.\d+){0,3})(?:\s|$)")
 INFO = re.compile(r"^\[INFO\] ([A-Z_]+)=(.*)$")
@@ -268,8 +273,8 @@ def parse_log(text: str) -> ParsedLog:
                     _error(number, "시작 표시([START])가 중복되었습니다", line)
                 )
             else:
-                parsed.os_type = OS_TYPES[start.group(1)]
-                parsed.hostname = start.group(2)
+                parsed.os_type = OS_TYPES[start.group(1) or start.group(3)]
+                parsed.hostname = start.group(2) or start.group(4)
                 collected = re.search(r"\sDATE=(\d{4}-\d{2}-\d{2})", line)
                 if collected:
                     parsed.info.setdefault("DATE", []).append(collected.group(1))

@@ -280,3 +280,12 @@ def test_authorized_consumer_messenger_and_short_names() -> None:
     assert pc06.status == "vulnerable"
     assert "Telegram" in pc06.reason and "카카오톡." in pc06.reason
     assert "상용 메신저가 설치되어 있습니다: Telegram." in pc06.reason
+
+
+def test_hangul_computer_name_is_accepted_for_windows_only() -> None:
+    text = _fixture("default").replace("HOSTNAME=DESKTOP-7Q2K9LM", "HOSTNAME=홍길동-PC1", 1)
+    log = parse_log(text)
+    assert log.hostname == "홍길동-PC1" and log.os_type == "windows_pc"
+    assert sorted(_statuses(text)) == CODES
+    linux = parse_log("[START] OS=Linux HOSTNAME=홍길동 DATE=2026-12-10\n[END]\n")
+    assert linux.hostname is None

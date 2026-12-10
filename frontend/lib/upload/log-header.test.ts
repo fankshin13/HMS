@@ -222,6 +222,19 @@ describe("스크립트 버전", () => {
     });
   });
 
+  it("accepts Hangul computer names only for Windows", () => {
+    expect(
+      parseLog(
+        "[START] OS=WindowsPC HOSTNAME=홍길동-PC1 DATE=2026-12-10 VERSION=1.1.0\n[END]",
+      ),
+    ).toMatchObject({ hostname: "홍길동-PC1", osType: "windows_pc" });
+    expect(
+      parseLog(
+        "[START] OS=Linux HOSTNAME=홍길동 DATE=2026-12-10 VERSION=1.3.0\n[END]",
+      ).problem,
+    ).toBe("invalid_hostname");
+  });
+
   it("keeps Windows server results as windows", () => {
     expect(
       parseLog(

@@ -37,13 +37,15 @@ ksh kisa_check_unix.sh
 - 시작 스크립트(U-17)는 AIX·HP-UX 관례대로 소유자 root·bin·sys 를 허용한다.
 - Solaris 는 hosts.deny 만으로는 적용되지 않으므로 `inetadm -M tcp_wrappers=TRUE` 여부까지 U-28 에서 본다.
 
-### Windows (스크립트 1.2.1 이상)
+### Windows (스크립트 1.3.0 이상)
+- 대상: Windows Server 2008 R2 · 2012 · 2012 R2 · 2016 이상. 2012 R2 이하(PowerShell 2.0~4.0)에서는 2016 전용 명령 대신 WMI·ADSI·작업 스케줄러 COM 등으로 같은 항목을 같은 형식으로 수집한다(1.2.1 이하는 2008 R2 에서 계정·공유·방화벽 등 일부 항목이 '확인 못 함'으로 나왔다).
 - 관리자 권한 명령 프롬프트에서:
 ```
 certutil -hashfile kisa_check_windows.bat SHA256
 kisa_check_windows.bat
 ```
 - 결과: 현재 폴더의 `<호스트명>_windows_<일시>.txt`
+- 결과 파일을 PowerShell `>` 등으로 다시 저장해 UTF-16 이 되었거나, 한글 Windows 기본 인코딩(CP949)으로 저장된 파일도 업로드할 때 자동으로 UTF-8 로 바꿔 읽는다. 다만 다른 도구·수동 점검 결과처럼 표준 스크립트의 `[START]` 줄이 없는 파일은 판정할 수 없으니 표준 스크립트로 다시 수집해 '추가 업로드'로 같은 차수에 넣는다.
 - **실서버 실행 이력이 없으므로 1단계에서 1대로 먼저 확인**하고, 오류 메시지·실행 시간을 기록한다.
 
 ### 사용자 PC (스크립트 1.1.0 이상, Windows 10·11, 관리자 PowerShell 또는 NAC·PC 관리 도구)

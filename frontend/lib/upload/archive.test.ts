@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { extractLogFiles, packLogFiles } from "./archive";
+import { decodeLogText, extractLogFiles, packLogFiles } from "./archive";
 import { UPLOAD_LIMITS, UploadError } from "./limits";
 import { sampleLog } from "./test-fixtures";
 
@@ -109,5 +109,56 @@ describe("packLogFiles", () => {
       "a",
       "b",
     ]);
+  });
+});
+
+function utf16(text: string, bigEndian: boolean, bom: boolean): Uint8Array {
+  const out = new Uint8Array((text.length + (bom ? 1 : 0)) * 2);
+  const view = new DataView(out.buffer);
+  let offset = 0;
+  if (bom) {
+    view.setUint16(0, 0xfeff, !bigEndian);
+    offset = 2;
+  }
+  for (let i = 0; i < text.length; i += 1)
+    view.setUint16(offset + i * 2, text.charCodeAt(i), !bigEndian);
+  return out;
+}
+
+describe("decodeLogText", () => {
+  const text = "[START] OS=Windows HOSTNAME=web-01\r\n한글 결과\r\n";
+
+  it("reads UTF-16 with a BOM (PowerShell redirect)", () => {
+    expect(decodeLogText(utf16(text, false, true))).toBe(text);
+    expect(decodeLogText(utf16(text, true, true))).toBe(text);
+  });
+
+  it("reads UTF-16 without a BOM", () => {
+    expect(decodeLogText(utf16(text, false, false))).toBe(text);
+    expect(decodeLogText(utf16(text, true, false))).toBe(text);
+  });
+
+  it("strips a UTF-8 BOM and keeps plain UTF-8", () => {
+    const bytes = strToU8(text);
+    const withBom = new Uint8Array([0xef, 0xbb, 0xbf, ...bytes]);
+    expect(decodeLogText(withBom)).toBe(text);
+    expect(decodeLogText(bytes)).toBe(text);
+  });
+
+  it("reads Korean Windows (CP949) text", () => {
+    // "한글" in CP949
+    const bytes = new Uint8Array([
+      0x5b, 0x53, 0x5d, 0x20, 0xc7, 0xd1, 0xb1, 0xdb,
+    ]);
+    expect(decodeLogText(bytes)).toBe("[S] 한글");
+  });
+
+  it("lets a UTF-16 result file pass the header check after extraction", () => {
+    const [file] = extractLogFiles(
+      "web-01.txt",
+      utf16(sampleLog(), false, true),
+    );
+    expect(file?.text.startsWith("[START]")).toBe(true);
+    expect(file?.text.includes("\u0000")).toBe(false);
   });
 });

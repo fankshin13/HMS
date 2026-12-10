@@ -300,3 +300,41 @@ def test_two_hundred_pcs_are_judged_well_within_180_seconds(conn: psycopg.Connec
         == 200 * 18
     )
     assert elapsed < 60, f"200대 판정에 {elapsed:.1f}초"
+
+
+def test_appended_logs_are_judged_without_rereading_old_ones(conn: psycopg.Connection) -> None:
+    r = make_run(conn, [("ubuntu-01", "linux", UBUNTU)])
+    source = MemorySource(r.files)
+    first = run_assessment_parsing(conn, r.run, r.tenant, source)
+    assert first.status == "completed"
+
+    # 추가 업로드(append_assessment_upload)가 하는 일: 새 로그를 붙이고 차수를 다시 대기열에
+    path = f"{r.tenant}/{r.run}/add-1/001.txt"
+    source.files[path] = HARDENED
+    asset = _one(
+        conn,
+        "insert into assets (tenant_id, hostname, os_type) values (%s, 'ubuntu-02', 'linux') "
+        "returning id",
+        (r.tenant,),
+    )
+    conn.execute(
+        "insert into diagnostic_logs (tenant_id, assessment_run_id, asset_id, file_name, "
+        "file_size_bytes, storage_path, parse_status) values (%s, %s, %s, '001.txt', 1, %s, "
+        "'success')",
+        (r.tenant, r.run, asset, path),
+    )
+    conn.execute("update assessment_runs set status = 'queued' where id = %s", (r.run,))
+
+    second = run_assessment_parsing(conn, r.run, r.tenant, source)
+    assert second.status == "completed"
+    assert second.results == first.results * 2
+    assert source.reads == [f"{r.tenant}/{r.run}/000.txt", path]
+    assert (
+        _one(
+            conn,
+            "select count(*) from diagnostic_logs where assessment_run_id = %s "
+            "and processed_at is null",
+            (r.run,),
+        )
+        == 0
+    )

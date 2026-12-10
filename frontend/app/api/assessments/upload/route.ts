@@ -22,6 +22,47 @@ const fieldsSchema = z.object({
   allowDuplicate: z.enum(["true", "false"]).optional(),
 });
 
+// 기존 진단 차수에 결과 파일 추가(진단명은 기존 차수의 것을 쓴다)
+const appendSchema = z.object({
+  runId: z.string().uuid("진단 차수가 올바르지 않습니다."),
+});
+
+type UploadTarget =
+  | { kind: "new"; title: string; allowDuplicate: boolean }
+  | { kind: "append"; runId: string };
+
+function readTarget(
+  form: FormData,
+): { ok: true; target: UploadTarget } | { ok: false; message: string } {
+  const runId = form.get("runId");
+  if (runId !== null) {
+    const parsed = appendSchema.safeParse({ runId });
+    return parsed.success
+      ? { ok: true, target: { kind: "append", runId: parsed.data.runId } }
+      : {
+          ok: false,
+          message: parsed.error.issues[0]?.message ?? "입력값을 확인해 주세요.",
+        };
+  }
+  const parsed = fieldsSchema.safeParse({
+    title: form.get("title"),
+    allowDuplicate: form.get("allowDuplicate") ?? undefined,
+  });
+  return parsed.success
+    ? {
+        ok: true,
+        target: {
+          kind: "new",
+          title: parsed.data.title,
+          allowDuplicate: parsed.data.allowDuplicate === "true",
+        },
+      }
+    : {
+        ok: false,
+        message: parsed.error.issues[0]?.message ?? "입력값을 확인해 주세요.",
+      };
+}
+
 function fail(status: number, code: string, message: string) {
   return NextResponse.json({ error: { code, message } }, { status });
 }
@@ -64,17 +105,9 @@ export async function POST(request: NextRequest) {
       "업로드 요청을 읽을 수 없습니다. 다시 시도해 주세요.",
     );
   }
-  const fields = fieldsSchema.safeParse({
-    title: form.get("title"),
-    allowDuplicate: form.get("allowDuplicate") ?? undefined,
-  });
-  if (!fields.success) {
-    return fail(
-      400,
-      "invalid_input",
-      fields.error.issues[0]?.message ?? "입력값을 확인해 주세요.",
-    );
-  }
+  const read = readTarget(form);
+  if (!read.ok) return fail(400, "invalid_input", read.message);
+  const target = read.target;
   const file = form.get("file");
   if (!(file instanceof File))
     return fail(400, "missing_file", "업로드할 파일을 선택해 주세요.");
@@ -100,8 +133,12 @@ export async function POST(request: NextRequest) {
   }
 
   const sha256 = await sha256Hex(bytes);
-  const runId = randomUUID();
-  const prefix = `${membership.tenantId}/${runId}`;
+  const runId = target.kind === "append" ? target.runId : randomUUID();
+  // 추가 업로드는 기존 차수 폴더 아래 새 하위 폴더에 저장해 기존 파일 이름과 겹치지 않게 한다
+  const prefix =
+    target.kind === "append"
+      ? `${membership.tenantId}/${runId}/add-${randomUUID()}`
+      : `${membership.tenantId}/${runId}`;
   const entries = logs.map((log, index) => {
     const parsed = parseLog(log.text);
     return {
@@ -158,16 +195,28 @@ export async function POST(request: NextRequest) {
     uploaded.push(entry.path);
   }
 
-  const { data, error } = await supabase.rpc("register_assessment_upload", {
-    p_run_id: runId,
-    p_tenant_id: membership.tenantId,
-    p_title: fields.data.title,
-    p_sha256: sha256,
-    p_logs: entries.map((entry) => entry.record),
-    p_allow_duplicate: fields.data.allowDuplicate === "true",
-  });
+  const records = entries.map((entry) => entry.record);
+  const { data, error } =
+    target.kind === "new"
+      ? await supabase.rpc("register_assessment_upload", {
+          p_run_id: runId,
+          p_tenant_id: membership.tenantId,
+          p_title: target.title,
+          p_sha256: sha256,
+          p_logs: records,
+          p_allow_duplicate: target.allowDuplicate,
+        })
+      : await supabase.rpc("append_assessment_upload", {
+          p_run_id: runId,
+          p_tenant_id: membership.tenantId,
+          p_sha256: sha256,
+          p_logs: records,
+        });
   if (error) {
     await cleanup();
+    if (error.code === "55000") return fail(409, "not_ready", error.message);
+    if (error.code === "P0002")
+      return fail(404, "not_found", "진단 차수를 찾을 수 없습니다.");
     if (error.code === "23505") {
       return fail(
         409,

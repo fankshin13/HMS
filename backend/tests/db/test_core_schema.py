@@ -33,6 +33,7 @@ CORE_TABLES = {
     "asset_contacts",
     "asset_register_imports",
     "asset_merges",
+    "assessment_run_appends",
     "authorized_messengers",
     "remediation_evidence",
     "remediation_risk_requests",

@@ -651,6 +651,7 @@ export type Database = {
           file_size_bytes: number;
           id: string;
           parse_status: Database["public"]["Enums"]["parsing_status"];
+          processed_at: string | null;
           quarantined_error_lines: number;
           script_version: string | null;
           storage_path: string | null;
@@ -666,6 +667,7 @@ export type Database = {
           file_size_bytes: number;
           id?: string;
           parse_status?: Database["public"]["Enums"]["parsing_status"];
+          processed_at?: string | null;
           quarantined_error_lines?: number;
           script_version?: string | null;
           storage_path?: string | null;
@@ -680,6 +682,7 @@ export type Database = {
           file_size_bytes?: number;
           id?: string;
           parse_status?: Database["public"]["Enums"]["parsing_status"];
+          processed_at?: string | null;
           quarantined_error_lines?: number;
           script_version?: string | null;
           storage_path?: string | null;
@@ -1891,6 +1894,15 @@ export type Database = {
       add_authorized_messenger: {
         Args: { p_name: string; p_tenant_id: string };
         Returns: string;
+      };
+      append_assessment_upload: {
+        Args: {
+          p_logs: Json;
+          p_run_id: string;
+          p_sha256: string;
+          p_tenant_id: string;
+        };
+        Returns: Json;
       };
       apply_item_override: {
         Args: {

@@ -217,6 +217,7 @@ class DiagnosticLog(Row):
         default=None, max_length=20, pattern=r"^[0-9]+(\.[0-9]+){0,3}$"
     )
     created_at: datetime
+    processed_at: datetime | None = None
 
 
 class ComplianceGuideline(Row):

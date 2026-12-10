@@ -3,6 +3,7 @@
 상태 전이: queued → parsing → scoring → completed (치명적 인프라 오류 시 failed).
 scoring 단계에서 취약 항목의 위험 점수를 계산한다(modules/compliance/risk_evaluator.py).
 이미 queued 가 아닌 차수는 아무것도 바꾸지 않는다(멱등). 로그 하나의 결함은 그 로그만 격리한다.
+기존 차수에 결과 파일을 추가하면 차수가 다시 queued 가 되고, 아직 판정하지 않은 로그만 처리한다.
 """
 
 import logging
@@ -69,8 +70,20 @@ on conflict (assessment_run_id, asset_id, item_code) do nothing
 MARK_LOG = """
 update public.diagnostic_logs
 set parse_status = %s, quarantined_error_lines = %s, error_details = %s,
-    script_version = coalesce(%s, script_version)
+    script_version = coalesce(%s, script_version), processed_at = now()
 where id = %s
+"""
+
+# 판정을 마친 로그는 건너뛴다(기존 차수에 결과 파일을 추가하면 새 로그만 판정)
+PENDING_LOGS = """
+select id, asset_id, storage_path, error_details from public.diagnostic_logs
+where assessment_run_id = %s and tenant_id = %s and processed_at is null
+order by file_name, id
+"""
+
+DONE_ASSETS = """
+select distinct asset_id from public.diagnostic_logs
+where assessment_run_id = %s and processed_at is not null and asset_id is not null
 """
 
 SUMMARY = """
@@ -177,12 +190,8 @@ def _score_results(conn: psycopg.Connection, run_id: UUID) -> None:
 def _process_logs(
     conn: psycopg.Connection, run_id: UUID, tenant_id: UUID, source: LogSource
 ) -> None:
-    logs = conn.execute(
-        "select id, asset_id, storage_path, error_details from public.diagnostic_logs "
-        "where assessment_run_id = %s and tenant_id = %s order by file_name, id",
-        (run_id, tenant_id),
-    ).fetchall()
-    seen_assets: set[UUID] = set()
+    logs = conn.execute(PENDING_LOGS, (run_id, tenant_id)).fetchall()
+    seen_assets: set[UUID] = {row[0] for row in conn.execute(DONE_ASSETS, (run_id,))}
     options = _tenant_options(conn, tenant_id)
 
     for log_id, asset_id, storage_path, upload_details in logs:

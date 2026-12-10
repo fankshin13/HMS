@@ -1,6 +1,7 @@
 import { OS_LABELS } from "@/lib/os";
 import {
   ClipboardCheck,
+  FilePlus2,
   FileText,
   GitCompareArrows,
   ListChecks,
@@ -36,6 +37,7 @@ import {
 import { formatSeoulDateTime } from "@/lib/format";
 import { latestScriptVersions } from "@/lib/scripts/catalog";
 import { versionLabel, versionState } from "@/lib/scripts/versions";
+import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "진단 결과" };
@@ -92,6 +94,8 @@ export default async function AssessmentPage({
   };
 
   const supabase = await createClient();
+  const canUpload =
+    (await getMembershipWithRole(["owner", "operator"])) !== null;
   const [
     { data: run, error: runError },
     { data: progress, error: progressError },
@@ -126,6 +130,12 @@ export default async function AssessmentPage({
             <Link href={`${base}/isms`} className={buttonStyles.secondary}>
               <ShieldCheck aria-hidden="true" className="size-4" />
               ISMS-P 현황
+            </Link>
+          )}
+          {run.status === "completed" && canUpload && (
+            <Link href={`${base}/append`} className={buttonStyles.secondary}>
+              <FilePlus2 aria-hidden="true" className="size-4" />
+              결과 파일 추가
             </Link>
           )}
           <Link href={`${base}/items`} className={buttonStyles.secondary}>

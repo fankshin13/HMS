@@ -545,7 +545,8 @@ def purge_expired(
         join public.tenants t on t.id = r.tenant_id and t.zero_retention_enabled
         join public.report_jobs j on j.assessment_run_id = r.id and j.status = 'completed'
         left join public.diagnostic_logs l on l.assessment_run_id = r.id
-        where r.raw_logs_purged_at is null and j.completed_at <= now() - %s
+        where r.raw_logs_purged_at is null and r.status = 'completed'
+          and j.completed_at <= now() - %s
         group by r.id, r.tenant_id
         """,
         (RETENTION,),

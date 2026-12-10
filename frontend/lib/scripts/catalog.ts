@@ -52,7 +52,7 @@ const DEFINITIONS = [
   {
     os: "windows",
     title: "Windows 점검 스크립트",
-    supported: "Windows Server 2016 이상",
+    supported: "Windows Server 2008 R2 이상 (PowerShell 2.0 이상)",
     fileName: "kisa_check_windows.bat",
     steps: (file: string) => [
       {

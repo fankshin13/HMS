@@ -10,8 +10,47 @@ export interface LogFile {
 
 // 결과 파일(.txt·.log)과 장비 설정 원문(.conf·.cfg·.xml, 업로드 전에 표준 형식 .txt 로 바뀜)
 const LOG_EXTENSIONS = new Set([".txt", ".log", ".conf", ".cfg", ".xml"]);
-const decoder = new TextDecoder("utf-8");
 const FIXED_MTIME = new Date("1980-01-01T00:00:00Z");
+
+/** UTF-16 (BOM 없음) 추정: 앞부분 바이트 중 짝수·홀수 위치 한쪽에만 0 이 몰려 있으면 UTF-16 으로 본다. */
+function guessUtf16(bytes: Uint8Array): "utf-16le" | "utf-16be" | null {
+  const sample = Math.min(bytes.byteLength - (bytes.byteLength % 2), 4096);
+  if (sample < 4) return null;
+  let evenZeros = 0;
+  let oddZeros = 0;
+  for (let i = 0; i < sample; i += 2) {
+    if (bytes[i] === 0) evenZeros += 1;
+    if (bytes[i + 1] === 0) oddZeros += 1;
+  }
+  const pairs = sample / 2;
+  if (oddZeros > pairs * 0.3 && evenZeros < pairs * 0.05) return "utf-16le";
+  if (evenZeros > pairs * 0.3 && oddZeros < pairs * 0.05) return "utf-16be";
+  return null;
+}
+
+/**
+ * 결과 파일 바이트를 글자로 바꾼다. PowerShell 리다이렉트(>)로 저장한 UTF-16 파일,
+ * BOM 이 붙은 UTF-8, 한글 Windows 기본 인코딩(CP949) 파일도 읽는다. 결과에서 BOM 은 뺀다.
+ */
+export function decodeLogText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe)
+    return new TextDecoder("utf-16le").decode(bytes.subarray(2));
+  if (bytes[0] === 0xfe && bytes[1] === 0xff)
+    return new TextDecoder("utf-16be").decode(bytes.subarray(2));
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf)
+    return new TextDecoder("utf-8").decode(bytes.subarray(3));
+  const utf16 = guessUtf16(bytes);
+  if (utf16) return new TextDecoder(utf16).decode(bytes);
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    try {
+      return new TextDecoder("euc-kr", { fatal: true }).decode(bytes);
+    } catch {
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+  }
+}
 
 function baseName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
@@ -30,7 +69,7 @@ export function extractLogFiles(
     return [
       {
         name: baseName(fileName),
-        text: decoder.decode(bytes),
+        text: decodeLogText(bytes),
         sizeBytes: bytes.byteLength,
       },
     ];
@@ -79,7 +118,7 @@ export function extractLogFiles(
     usedNames.add(name);
     files.push({
       name,
-      text: decoder.decode(content),
+      text: decodeLogText(content),
       sizeBytes: content.byteLength,
     });
   }

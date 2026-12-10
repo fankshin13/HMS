@@ -81,7 +81,8 @@ export default async function AssessmentReportsPage({
     <>
       {header}
       <ReportCenter
-        runId={id}
+        apiBase={`/api/assessments/${id}/reports`}
+        purgeUrl={`/api/assessments/${id}/reports/purge-raw`}
         initial={status}
         canGenerate={membership.role !== "viewer"}
       />

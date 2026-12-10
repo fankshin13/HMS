@@ -207,6 +207,85 @@ export type Database = {
           },
         ];
       };
+      assessment_bundle_runs: {
+        Row: {
+          added_at: string;
+          bundle_id: string;
+          run_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added_at?: string;
+          bundle_id: string;
+          run_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          added_at?: string;
+          bundle_id?: string;
+          run_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_bundle_runs_bundle_fk";
+            columns: ["bundle_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_bundles";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "assessment_bundle_runs_run_fk";
+            columns: ["run_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_runs";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
+      assessment_bundles: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          period_end: string;
+          period_start: string;
+          tenant_id: string;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          period_end: string;
+          period_start: string;
+          tenant_id: string;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          period_end?: string;
+          period_start?: string;
+          tenant_id?: string;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_bundles_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assessment_runs: {
         Row: {
           completed_at: string | null;
@@ -598,6 +677,99 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "tenants";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      bundle_generated_reports: {
+        Row: {
+          bundle_id: string;
+          created_at: string;
+          expires_at: string;
+          file_size_bytes: number;
+          format: Database["public"]["Enums"]["report_format"];
+          id: string;
+          report_type: Database["public"]["Enums"]["report_type"];
+          storage_path: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bundle_id: string;
+          created_at?: string;
+          expires_at: string;
+          file_size_bytes: number;
+          format: Database["public"]["Enums"]["report_format"];
+          id?: string;
+          report_type: Database["public"]["Enums"]["report_type"];
+          storage_path: string;
+          tenant_id: string;
+        };
+        Update: {
+          bundle_id?: string;
+          created_at?: string;
+          expires_at?: string;
+          file_size_bytes?: number;
+          format?: Database["public"]["Enums"]["report_format"];
+          id?: string;
+          report_type?: Database["public"]["Enums"]["report_type"];
+          storage_path?: string;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bundle_generated_reports_bundle_fk";
+            columns: ["bundle_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_bundles";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
+      bundle_report_jobs: {
+        Row: {
+          bundle_id: string;
+          completed_at: string | null;
+          current_step: string;
+          error_message: string | null;
+          progress_percentage: number;
+          requested_at: string;
+          requested_by: string | null;
+          started_at: string | null;
+          status: Database["public"]["Enums"]["report_job_status"];
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          bundle_id: string;
+          completed_at?: string | null;
+          current_step?: string;
+          error_message?: string | null;
+          progress_percentage?: number;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: Database["public"]["Enums"]["report_job_status"];
+          tenant_id: string;
+        };
+        Update: {
+          bundle_id?: string;
+          completed_at?: string | null;
+          current_step?: string;
+          error_message?: string | null;
+          progress_percentage?: number;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: Database["public"]["Enums"]["report_job_status"];
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "bundle_report_jobs_bundle_fk";
+            columns: ["bundle_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "assessment_bundles";
+            referencedColumns: ["id", "tenant_id"];
           },
         ];
       };
@@ -1912,6 +2084,99 @@ export type Database = {
           p_run_id: string;
         };
         Returns: Json;
+      };
+      bundle_assets: {
+        Args: { p_bundle_id: string };
+        Returns: {
+          asset_id: string;
+          hostname: string;
+          run_id: string;
+          run_title: string;
+        }[];
+      };
+      bundle_results: {
+        Args: { p_bundle_id: string };
+        Returns: Database["public"]["Tables"]["inspection_item_results"]["Row"][];
+        SetofOptions: {
+          from: "*";
+          to: "inspection_item_results";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
+      compare_bundle: {
+        Args: { p_bundle_id: string };
+        Returns: {
+          asset_id: string;
+          base_run_created_at: string | null;
+          base_run_id: string | null;
+          base_run_title: string | null;
+          base_score: number | null;
+          base_status: Database["public"]["Enums"]["item_status"] | null;
+          change: string;
+          hostname: string;
+          ip_address: string;
+          item_code: string;
+          item_name: string;
+          risk_level: Database["public"]["Enums"]["compliance_risk_level"];
+          target_score: number | null;
+          target_status: Database["public"]["Enums"]["item_status"] | null;
+        }[];
+      };
+      delete_assessment_bundle: {
+        Args: { p_bundle_id: string };
+        Returns: undefined;
+      };
+      get_bundle_overview: {
+        Args: { p_bundle_id: string };
+        Returns: {
+          caution_count: number;
+          critical_count: number;
+          critical_threshold: number;
+          good_count: number;
+          max_risk_score: number;
+          na_count: number;
+          quarantined_logs: number;
+          run_count: number;
+          superseded_assets: number;
+          total_assets: number;
+          total_checks: number;
+          vulnerable_count: number;
+          warning_count: number;
+          warning_threshold: number;
+        }[];
+      };
+      isms_bundle_status: {
+        Args: { p_bundle_id: string };
+        Returns: {
+          accepted_count: number;
+          control_code: string;
+          description: string;
+          domain: string;
+          good_count: number;
+          item_count: number;
+          na_count: number;
+          name: string;
+          overdue_count: number;
+          sort_order: number;
+          status: string;
+          vulnerable_count: number;
+        }[];
+      };
+      request_bundle_report_generation: {
+        Args: { p_bundle_id: string; p_force?: boolean };
+        Returns: Json;
+      };
+      save_assessment_bundle: {
+        Args: {
+          p_bundle_id: string | null;
+          p_period_end: string;
+          p_period_start: string;
+          p_run_ids: string[];
+          p_tenant_id: string;
+          p_title: string;
+        };
+        Returns: string;
       };
       cancel_risk_request: {
         Args: { p_request_id: string };

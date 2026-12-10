@@ -60,7 +60,7 @@ const fileSchema = z.object({
 });
 
 export const reportStatusSchema = z.object({
-  assessment_run_id: z.string(),
+  assessment_run_id: z.string().optional(),
   status: z.enum(["none", "queued", "rendering", "completed", "failed"]),
   progress_percentage: z.number(),
   current_step: z.string(),

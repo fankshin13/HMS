@@ -1,6 +1,7 @@
 """진단 워커 실행: uv run python -m modules.worker [--once]
 
-처리 순서: 진단 파싱·판정 대기열 → 보고서 조판 대기열 → 조치 결과 보고서 대기열
+처리 순서: 진단 파싱·판정 대기열 → 보고서 조판 대기열 → 진단 묶음 보고서 대기열
+→ 조치 결과 보고서 대기열
 → (한가할 때) 보존 기한 관리.
 필요한 환경 변수: DATABASE_URL(백엔드 전용 DB 접속), SUPABASE_URL,
 SUPABASE_SERVICE_ROLE_KEY(시크릿), REPORT_FONT_DIR(선택: Pretendard 글꼴 폴더)
@@ -68,6 +69,20 @@ def main(argv: list[str] | None = None) -> None:
                         result.files,
                         result.total_bytes,
                         result.seconds,
+                    )
+                    continue
+                bundle_job = claim_next_report_job(conn, "bundle")
+                if bundle_job is not None:
+                    done_bundle = generate_reports(
+                        conn, bundle_job[0], bundle_job[1], reports, kind="bundle"
+                    )
+                    logging.info(
+                        "진단 묶음 보고서 %s → %s (파일 %d, %d바이트, %.1f초)",
+                        done_bundle.assessment_run_id,
+                        done_bundle.status,
+                        done_bundle.files,
+                        done_bundle.total_bytes,
+                        done_bundle.seconds,
                     )
                     continue
                 quarterly = claim_next_remediation_report(conn)

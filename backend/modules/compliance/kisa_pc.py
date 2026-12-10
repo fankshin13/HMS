@@ -409,6 +409,11 @@ def pc09(section: Section, _: ParsedLog) -> Judgement:
             else "인터넷 옵션 '브라우저를 닫을 때 임시 인터넷 파일 폴더 비우기' 사용"
         )
         return good(f"{how}.{chrome}".strip())
+    if not users:
+        return vulnerable(
+            "컴퓨터 정책에 종료 시 임시 인터넷 파일 삭제 설정이 없고 로그온한 사용자가 없어 "
+            f"사용자 설정을 확인하지 못했습니다 {MANUAL}"
+        )
     off = [u.get("IE_CACHE", "") for u in users if _number(u.get("PERSISTENT")) != 0]
     who = f"(사용자 {_listing(off)})" if off else ""
     return vulnerable(

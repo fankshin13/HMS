@@ -9,17 +9,35 @@
 #
 # 실행(관리자 권한 PowerShell, PC 사용자가 로그온한 상태에서):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_pc.ps1
-# 화면보호기·자동 실행·인터넷 옵션은 로그온한 사용자 설정을 읽으므로 사용자가 로그온해 있어야 정확합니다.
+# 저장 폴더 지정(없으면 만듦, 공유 폴더 \\서버\공유 도 가능):
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_pc.ps1 -OutputDir C:\ProgramData\HMS
+# NAC·PC 관리 도구로 SYSTEM 계정 실행도 됩니다. -OutputDir 이 없으면 SYSTEM 실행 때는 C:\ProgramData\HMS 에 저장합니다.
+# 화면보호기·자동 실행·인터넷 옵션은 로그온한 사용자 설정을 읽으므로 사용자가 로그온해 있어야 정확합니다
+# (로그온한 사용자가 없으면 해당 항목은 '수동 확인'으로 표시됩니다).
+# 종료 코드: 0 성공, 1 관리자 권한 아님·서버 OS, 2 결과 파일 저장 실패
 # 파일은 UTF-8(BOM) 로 저장되어 있어 한국어 Windows PowerShell 5.1 에서도 글자가 깨지지 않습니다.
-# SCRIPT_VERSION=1.0.2
+# SCRIPT_VERSION=1.1.0
 # =============================================================================
+param([string]$OutputDir = '')
 $ErrorActionPreference = 'Continue'
-$ScriptVersion = '1.0.2'
+$ScriptVersion = '1.1.0'
 $Computer = $env:COMPUTERNAME
 $Stamp = Get-Date -Format 'yyyyMMddHHmmss'
-$OutFile = Join-Path (Get-Location) ("{0}_pc_{1}.txt" -f $Computer, $Stamp)
+$Identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+# SYSTEM(S-1-5-18) 으로 실행되면 HKEY_CURRENT_USER 가 실제 사용자 설정이 아니다
+$RunAsSystem = $Identity.User.Value -eq 'S-1-5-18'
+if (-not $OutputDir) {
+    $OutputDir = if ($RunAsSystem) { Join-Path $env:ProgramData 'HMS' } else { (Get-Location).Path }
+}
+try {
+    if (-not (Test-Path -LiteralPath $OutputDir)) { New-Item -ItemType Directory -Path $OutputDir -Force -ErrorAction Stop | Out-Null }
+} catch {
+    Write-Host "결과 폴더를 만들 수 없습니다: $OutputDir"
+    exit 2
+}
+$OutFile = Join-Path $OutputDir ("{0}_pc_{1}.txt" -f $Computer, $Stamp)
 
-$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+$principal = New-Object Security.Principal.WindowsPrincipal($Identity)
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     Write-Host '관리자 권한 PowerShell 에서 실행하세요.'
     exit 1
@@ -37,7 +55,7 @@ function Out-Line([string]$Text) { $Lines.Add($Text) }
 function Begin-Item([string]$Code) { Out-Line "==== $Code BEGIN ====" }
 function End-Item([string]$Code) { Out-Line "==== $Code END ===="; Out-Line '' }
 # 값 안의 공백은 '_' 로 바꿔 'KEY=값' 한 토큰으로 남긴다
-function Clean($Value) {
+function Clean-Text($Value) {
     if ($null -eq $Value) { return '' }
     $text = ([string]$Value).Trim() -replace '\s+', '_'
     if ($text -eq '') { return '' }
@@ -54,7 +72,7 @@ function Reg-Value([string]$Path, [string]$Name) {
 # REG=<값 이름> SCOPE=<위치> VALUE=<값 또는 NOT_SET>
 function Out-Reg([string]$Scope, [string]$Path, [string]$Name) {
     $v = Reg-Value $Path $Name
-    if ($null -eq $v) { $shown = 'NOT_SET' } else { $shown = Clean $v }
+    if ($null -eq $v) { $shown = 'NOT_SET' } else { $shown = Clean-Text $v }
     Out-Line ('REG={0} SCOPE={1} VALUE={2}' -f $Name, $Scope, $shown)
 }
 
@@ -66,11 +84,11 @@ foreach ($hive in (Get-ChildItem -LiteralPath 'Registry::HKEY_USERS' -ErrorActio
     if ($sid -notmatch '^S-1-(5-21|12-1)-[\d-]+$') { continue }
     $profilePath = Reg-Value "$CurrentVersion\ProfileList\$sid" 'ProfileImagePath'
     $name = if ($profilePath) { Split-Path -Leaf $profilePath } else { $sid }
-    $Users += [pscustomobject]@{ Sid = $sid; Name = (Clean $name); Root = "Registry::HKEY_USERS\$sid" }
+    $Users += [pscustomobject]@{ Sid = $sid; Name = (Clean-Text $name); Root = "Registry::HKEY_USERS\$sid" }
 }
-# 하이브 목록을 못 읽으면 스크립트를 실행한 사용자 설정이라도 본다
-if ($Users.Count -eq 0) {
-    $Users += [pscustomobject]@{ Sid = ''; Name = (Clean $env:USERNAME); Root = 'Registry::HKEY_CURRENT_USER' }
+# 하이브 목록을 못 읽으면 스크립트를 실행한 사용자 설정이라도 본다(SYSTEM 실행이면 사용자 설정이 아니므로 보지 않음)
+if ($Users.Count -eq 0 -and -not $RunAsSystem) {
+    $Users += [pscustomobject]@{ Sid = ''; Name = (Clean-Text $env:USERNAME); Root = 'Registry::HKEY_CURRENT_USER' }
 }
 # 정책 값이 있으면 정책, 없으면 사용자 설정(둘 다 없으면 $null)
 function User-Value($User, [string]$PolicyKey, [string]$UserKey, [string]$Name) {
@@ -79,7 +97,7 @@ function User-Value($User, [string]$PolicyKey, [string]$UserKey, [string]$Name) 
     if ($null -eq $v -and $UserKey) { $v = Reg-Value ('{0}\{1}' -f $User.Root, $UserKey) $Name }
     return $v
 }
-function Shown($Value) { if ($null -eq $Value) { 'NOT_SET' } else { Clean $Value } }
+function Shown($Value) { if ($null -eq $Value) { 'NOT_SET' } else { Clean-Text $Value } }
 
 # 보안 정책(secedit 내보내기, 비밀번호 값은 들어 있지 않음)
 $Policy = @{}
@@ -92,7 +110,7 @@ if (Test-Path -LiteralPath $cfg) {
     Remove-Item -LiteralPath $cfg -Force -ErrorAction SilentlyContinue
 }
 function Out-Policy([string]$Name) {
-    if ($Policy.ContainsKey($Name)) { Out-Line ('POLICY={0} VALUE={1}' -f $Name, (Clean $Policy[$Name])) }
+    if ($Policy.ContainsKey($Name)) { Out-Line ('POLICY={0} VALUE={1}' -f $Name, (Clean-Text $Policy[$Name])) }
     else { Out-Line ('POLICY={0} VALUE=NOT_SET' -f $Name) }
 }
 
@@ -102,7 +120,7 @@ foreach ($s in (Get-CimInstance -ClassName Win32_Service -ErrorAction SilentlyCo
 function Out-Service([string]$Name) {
     $s = $Services[$Name.ToLower()]
     if ($null -eq $s) { Out-Line ('SERVICE={0} STATUS=NotInstalled START=' -f $Name) }
-    else { Out-Line ('SERVICE={0} STATUS={1} START={2}' -f $s.Name, (Clean $s.State), (Clean $s.StartMode)) }
+    else { Out-Line ('SERVICE={0} STATUS={1} START={2}' -f $s.Name, (Clean-Text $s.State), (Clean-Text $s.StartMode)) }
 }
 
 # Windows 보안 센터에 등록된 백신·방화벽 제품(productState 는 상태 비트)
@@ -119,6 +137,7 @@ $display = if ($OsInfo.DisplayVersion) { $OsInfo.DisplayVersion } else { $OsInfo
 Out-Line ('[START] OS=WindowsPC HOSTNAME={0} DATE={1} SCRIPT=kisa_check_pc VERSION={2}' -f $Computer, (Get-Date -Format 'yyyy-MM-ddTHH:mm:ssK'), $ScriptVersion)
 Out-Line ('[INFO] DISTRO={0} {1} {2} build {3}.{4}' -f $family, $OsInfo.EditionID, $display, $build, $ubr)
 Out-Line ('[INFO] LOGGED_ON_USERS={0}' -f $Users.Count)
+Out-Line ('[INFO] RUN_AS={0}' -f $(if ($RunAsSystem) { 'SYSTEM' } else { 'USER' }))
 
 # ---------------------------------------------------------------- 1. 계정 관리
 $LocalUsers = $null
@@ -133,7 +152,7 @@ if ($null -eq $LocalUsers) { Out-Line 'UNAVAILABLE=Get-LocalUser' }
 else {
     foreach ($u in $LocalUsers) {
         $expires = if ($null -eq $u.PasswordExpires) { 'False' } else { 'True' }
-        Out-Line ('ACCOUNT={0} ENABLED={1} SOURCE={2} PASSWORD_EXPIRES={3}' -f (Clean $u.Name), $u.Enabled, (Clean $u.PrincipalSource), $expires)
+        Out-Line ('ACCOUNT={0} ENABLED={1} SOURCE={2} PASSWORD_EXPIRES={3}' -f (Clean-Text $u.Name), $u.Enabled, (Clean-Text $u.PrincipalSource), $expires)
     }
 }
 End-Item 'PC-01'
@@ -154,12 +173,12 @@ Begin-Item 'PC-04'
 Out-Line '$ Get-SmbShare·Get-SmbShareAccess·AutoShareWks'
 try {
     foreach ($share in (Get-SmbShare -ErrorAction Stop)) {
-        Out-Line ('SHARE={0} SPECIAL={1} PATH={2}' -f (Clean $share.Name), $share.Special, (Clean $share.Path))
+        Out-Line ('SHARE={0} SPECIAL={1} PATH={2}' -f (Clean-Text $share.Name), $share.Special, (Clean-Text $share.Path))
         if ($share.Name -eq 'IPC$') { continue }
         foreach ($a in (Get-SmbShareAccess -Name $share.Name -ErrorAction SilentlyContinue)) {
             $sid = ''
             try { $sid = (New-Object Security.Principal.NTAccount($a.AccountName)).Translate([Security.Principal.SecurityIdentifier]).Value } catch { $sid = '' }
-            Out-Line ('SHARE_ACCESS={0} ACCOUNT={1} SID={2} RIGHT={3} TYPE={4}' -f (Clean $share.Name), (Clean $a.AccountName), $sid, $a.AccessRight, $a.AccessControlType)
+            Out-Line ('SHARE_ACCESS={0} ACCOUNT={1} SID={2} RIGHT={3} TYPE={4}' -f (Clean-Text $share.Name), (Clean-Text $a.AccountName), $sid, $a.AccessRight, $a.AccessControlType)
         }
     }
 } catch { Out-Line 'UNAVAILABLE=Get-SmbShare' }
@@ -172,7 +191,7 @@ foreach ($name in @('Alerter', 'ClipSrv', 'Browser', 'TrkWks', 'WerSvc', 'hidser
     Out-Service $name
 }
 foreach ($p in (Get-CimInstance -ClassName Win32_Printer -ErrorAction SilentlyContinue)) {
-    Out-Line ('PRINTER={0} PORT={1}' -f (Clean $p.Name), (Clean $p.PortName))
+    Out-Line ('PRINTER={0} PORT={1}' -f (Clean-Text $p.Name), (Clean-Text $p.PortName))
 }
 End-Item 'PC-05'
 
@@ -184,18 +203,18 @@ $seen = @{}
 foreach ($root in $uninstall) {
     foreach ($k in (Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue)) {
         $n = Reg-Value $k.PSPath 'DisplayName'
-        if ($n -and $n -match $Messenger -and -not $seen.ContainsKey("m|$n")) { $seen["m|$n"] = 1; Out-Line ('APP={0} SOURCE=machine' -f (Clean $n)) }
+        if ($n -and $n -match $Messenger -and -not $seen.ContainsKey("m|$n")) { $seen["m|$n"] = 1; Out-Line ('APP={0} SOURCE=machine' -f (Clean-Text $n)) }
     }
 }
 foreach ($u in $Users) {
     foreach ($k in (Get-ChildItem -LiteralPath ('{0}\Software\Microsoft\Windows\CurrentVersion\Uninstall' -f $u.Root) -ErrorAction SilentlyContinue)) {
         $n = Reg-Value $k.PSPath 'DisplayName'
-        if ($n -and $n -match $Messenger -and -not $seen.ContainsKey("u|$n")) { $seen["u|$n"] = 1; Out-Line ('APP={0} SOURCE=user' -f (Clean $n)) }
+        if ($n -and $n -match $Messenger -and -not $seen.ContainsKey("u|$n")) { $seen["u|$n"] = 1; Out-Line ('APP={0} SOURCE=user' -f (Clean-Text $n)) }
     }
 }
 try {
     foreach ($pkg in (Get-AppxPackage -AllUsers -ErrorAction Stop)) {
-        if ($pkg.Name -match $Messenger -and -not $seen.ContainsKey("a|$($pkg.Name)")) { $seen["a|$($pkg.Name)"] = 1; Out-Line ('APP={0} SOURCE=appx' -f (Clean $pkg.Name)) }
+        if ($pkg.Name -match $Messenger -and -not $seen.ContainsKey("a|$($pkg.Name)")) { $seen["a|$($pkg.Name)"] = 1; Out-Line ('APP={0} SOURCE=appx' -f (Clean-Text $pkg.Name)) }
     }
 } catch { Out-Line 'UNAVAILABLE=Get-AppxPackage' }
 Out-Reg 'HKLM_POLICY' 'HKLM:\SOFTWARE\Policies\Microsoft\Messenger\Client' 'PreventRun'
@@ -207,17 +226,17 @@ foreach ($d in (Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=
     $fs = if ($d.FileSystem) { $d.FileSystem } else { 'UNKNOWN' }
     $bus = ''
     try { $bus = [string](Get-Partition -DriveLetter $d.DeviceID.TrimEnd(':') -ErrorAction Stop | Get-Disk -ErrorAction Stop).BusType } catch { $bus = 'UNKNOWN' }
-    Out-Line ('VOLUME={0} FS={1} BUS={2} LABEL={3}' -f $d.DeviceID, $fs, (Clean $bus), (Clean $d.VolumeName))
+    Out-Line ('VOLUME={0} FS={1} BUS={2} LABEL={3}' -f $d.DeviceID, $fs, (Clean-Text $bus), (Clean-Text $d.VolumeName))
 }
 End-Item 'PC-07'
 
 Begin-Item 'PC-08'
 Out-Line '$ bcdedit /enum osloader·bcdedit /enum firmware 설명(description)'
 foreach ($row in (& bcdedit.exe /enum osloader 2>$null)) {
-    if ($row -match '^(description|설명)\s+(.+)$') { Out-Line ('BOOT_LOADER={0}' -f (Clean $matches[2])) }
+    if ($row -match '^(description|설명)\s+(.+)$') { Out-Line ('BOOT_LOADER={0}' -f (Clean-Text $matches[2])) }
 }
 foreach ($row in (& bcdedit.exe /enum firmware 2>$null)) {
-    if ($row -match '^(description|설명)\s+(.+)$') { Out-Line ('FIRMWARE_APP={0}' -f (Clean $matches[2])) }
+    if ($row -match '^(description|설명)\s+(.+)$') { Out-Line ('FIRMWARE_APP={0}' -f (Clean-Text $matches[2])) }
 }
 End-Item 'PC-08'
 
@@ -235,7 +254,7 @@ Out-Line ('CHROME_INSTALLED={0}' -f $chrome)
 $list = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Google\Chrome\ClearBrowsingDataOnExitList' -ErrorAction SilentlyContinue
 if ($list) {
     $values = @($list.PSObject.Properties | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { $_.Value })
-    Out-Line ('CHROME_CLEAR_ON_EXIT={0}' -f (($values | ForEach-Object { Clean $_ }) -join ','))
+    Out-Line ('CHROME_CLEAR_ON_EXIT={0}' -f (($values | ForEach-Object { Clean-Text $_ }) -join ','))
 }
 End-Item 'PC-09'
 
@@ -267,7 +286,7 @@ End-Item 'PC-10'
 
 Begin-Item 'PC-11'
 Out-Line '$ HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion 빌드·에디션'
-Out-Line ('OS_BUILD={0} UBR={1} EDITION={2} DISPLAY_VERSION={3} INSTALLATION_TYPE={4}' -f $build, $ubr, (Clean $OsInfo.EditionID), (Clean $display), (Clean $OsInfo.InstallationType))
+Out-Line ('OS_BUILD={0} UBR={1} EDITION={2} DISPLAY_VERSION={3} INSTALLATION_TYPE={4}' -f $build, $ubr, (Clean-Text $OsInfo.EditionID), (Clean-Text $display), (Clean-Text $OsInfo.InstallationType))
 End-Item 'PC-11'
 
 # ---------------------------------------------------------------- 4. 보안 관리
@@ -283,10 +302,10 @@ $Defender = $null
 try { $Defender = Get-MpComputerStatus -ErrorAction Stop } catch { $Defender = $null }
 function Out-Antivirus {
     if ($Av.Count -eq 0) { Out-Line 'AV_PRODUCTS=0' }
-    foreach ($p in $Av) { Out-Line ('AV={0} STATE={1}' -f (Clean $p.displayName), $p.productState) }
+    foreach ($p in $Av) { Out-Line ('AV={0} STATE={1}' -f (Clean-Text $p.displayName), $p.productState) }
     if ($Defender) {
         $updated = if ($Defender.AntivirusSignatureLastUpdated) { $Defender.AntivirusSignatureLastUpdated.ToString('yyyy-MM-dd') } else { '' }
-        Out-Line ('DEFENDER=Microsoft_Defender AV_ENABLED={0} RTP={1} SIGNATURE_AGE={2} SIGNATURE_UPDATED={3} MODE={4}' -f $Defender.AntivirusEnabled, $Defender.RealTimeProtectionEnabled, $Defender.AntivirusSignatureAge, $updated, (Clean $Defender.AMRunningMode))
+        Out-Line ('DEFENDER=Microsoft_Defender AV_ENABLED={0} RTP={1} SIGNATURE_AGE={2} SIGNATURE_UPDATED={3} MODE={4}' -f $Defender.AntivirusEnabled, $Defender.RealTimeProtectionEnabled, $Defender.AntivirusSignatureAge, $updated, (Clean-Text $Defender.AMRunningMode))
     } else { Out-Line 'UNAVAILABLE=Get-MpComputerStatus' }
 }
 
@@ -307,7 +326,7 @@ try {
         Out-Line ('FW_PROFILE={0} ENABLED={1}' -f $fw.Name, $fw.Enabled)
     }
 } catch { Out-Line 'UNAVAILABLE=Get-NetFirewallProfile' }
-foreach ($p in (Security-Products 'FirewallProduct')) { Out-Line ('FW_PRODUCT={0} STATE={1}' -f (Clean $p.displayName), $p.productState) }
+foreach ($p in (Security-Products 'FirewallProduct')) { Out-Line ('FW_PRODUCT={0} STATE={1}' -f (Clean-Text $p.displayName), $p.productState) }
 End-Item 'PC-15'
 
 Begin-Item 'PC-16'
@@ -347,6 +366,11 @@ End-Item 'PC-18'
 Out-Line '[END]'
 
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
-[IO.File]::WriteAllLines($OutFile, $Lines, $Utf8)
+try {
+    [IO.File]::WriteAllLines($OutFile, $Lines, $Utf8)
+} catch {
+    Write-Host "결과 파일을 저장하지 못했습니다: $OutFile"
+    exit 2
+}
 Write-Host "점검이 끝났습니다. 결과 파일: $OutFile"
 Write-Host "이 파일을 웹 콘솔의 '신규 진단' 화면에 업로드하세요."

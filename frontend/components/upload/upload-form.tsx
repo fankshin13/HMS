@@ -115,12 +115,17 @@ function send(
   });
 }
 
+export type AppendTarget = { runId: string; title: string };
+
 export function UploadForm({
   defaultTitle,
   latestVersions = {},
+  appendTo,
 }: {
   defaultTitle: string;
   latestVersions?: LatestVersions;
+  /** 있으면 새 차수를 만들지 않고 이 차수에 결과 파일을 추가한다 */
+  appendTo?: AppendTarget;
 }) {
   const [title, setTitle] = useState(defaultTitle);
   const [maskSensitive, setMaskSensitive] = useState(true);
@@ -158,8 +163,12 @@ export function UploadForm({
     setError(null);
     setPhase({ kind: "uploading", prepared, percent: 0 });
     const form = new FormData();
-    form.set("title", title);
-    form.set("allowDuplicate", String(allowDuplicate));
+    if (appendTo) {
+      form.set("runId", appendTo.runId);
+    } else {
+      form.set("title", title);
+      form.set("allowDuplicate", String(allowDuplicate));
+    }
     form.set(
       "file",
       new File([new Uint8Array(prepared.payload)], prepared.payloadName),
@@ -202,7 +211,13 @@ export function UploadForm({
     if (file) void choose(file);
   }
 
-  if (phase.kind === "done") return <UploadResult response={phase.response} />;
+  if (phase.kind === "done")
+    return (
+      <UploadResult
+        response={phase.response}
+        appended={appendTo !== undefined}
+      />
+    );
 
   const prepared =
     phase.kind === "ready" ||
@@ -214,20 +229,27 @@ export function UploadForm({
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="assessment-title" className={labelStyles}>
-            진단명
-          </label>
-          <input
-            id="assessment-title"
-            value={title}
-            maxLength={200}
-            required
-            disabled={busy}
-            onChange={(event) => setTitle(event.target.value)}
-            className={inputStyles}
-          />
-        </div>
+        {appendTo ? (
+          <div className="flex flex-col gap-1">
+            <span className={labelStyles}>결과 파일을 추가할 진단 차수</span>
+            <p className="text-body font-medium">{appendTo.title}</p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="assessment-title" className={labelStyles}>
+              진단명
+            </label>
+            <input
+              id="assessment-title"
+              value={title}
+              maxLength={200}
+              required
+              disabled={busy}
+              onChange={(event) => setTitle(event.target.value)}
+              className={inputStyles}
+            />
+          </div>
+        )}
         <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-border px-3">
           <input
             type="checkbox"
@@ -372,7 +394,7 @@ export function UploadForm({
         <button
           type="button"
           className={`${buttonStyles.primary} self-start`}
-          disabled={busy || title.trim().length === 0}
+          disabled={busy || (!appendTo && title.trim().length === 0)}
           onClick={() => void upload(prepared)}
         >
           {phase.kind === "uploading" && (
@@ -383,7 +405,9 @@ export function UploadForm({
           )}
           {phase.kind === "uploading"
             ? "업로드 중…"
-            : "진단 시작 및 파일 업로드"}
+            : appendTo
+              ? "이 진단 차수에 결과 파일 추가"
+              : "진단 시작 및 파일 업로드"}
         </button>
       )}
     </div>
@@ -599,20 +623,31 @@ function AssetTable({
   );
 }
 
-function UploadResult({ response }: { response: UploadResponse }) {
+function UploadResult({
+  response,
+  appended,
+}: {
+  response: UploadResponse;
+  appended: boolean;
+}) {
   const { result } = response;
   return (
     <section aria-labelledby="result-title" className="flex flex-col gap-4">
       <div role="status" className="flex flex-col gap-1">
         <h2 id="result-title" className="text-h2">
-          업로드가 완료되었습니다
+          {appended
+            ? "진단 차수에 결과 파일을 추가했습니다"
+            : "업로드가 완료되었습니다"}
         </h2>
         <p className="text-body text-muted-foreground">
-          자산 {result.total_assets}대를 식별했습니다
+          {appended
+            ? `이 차수의 자산은 모두 ${result.total_assets}대입니다`
+            : `자산 ${result.total_assets}대를 식별했습니다`}
           {result.quarantined_files > 0
             ? `, ${result.quarantined_files}개 파일은 수동 검토로 격리되었습니다`
             : ""}
-          . 분석 대기열에 등록되었습니다.
+          . 분석 대기열에 등록되었습니다
+          {appended ? "(새로 올린 파일만 판정합니다)" : ""}.
         </p>
       </div>
       <AssetTable

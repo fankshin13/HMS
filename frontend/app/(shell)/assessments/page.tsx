@@ -1,4 +1,4 @@
-import { ClipboardList, Plus } from "lucide-react";
+import { ClipboardList, Layers, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
@@ -75,7 +75,18 @@ export default async function AssessmentsPage({
       <PageHeader
         title="진단 차수"
         description="진행 중이거나 완료된 취약점 진단 차수를 최신순으로 보여 줍니다. 보고서를 받은 차수는 골라서 원본 로그를 한 번에 파기할 수 있습니다(판정 결과와 보고서는 유지)."
-        actions={newAssessment}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/assessments/bundles"
+              className={buttonStyles.secondary}
+            >
+              <Layers aria-hidden="true" className="size-4" />
+              진단 묶음
+            </Link>
+            {newAssessment}
+          </div>
+        }
       />
       {runs.length === 0 ? (
         <EmptyState

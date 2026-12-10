@@ -244,3 +244,53 @@ def test_report_request_and_delete(db: psycopg.Connection, ws: Workspace) -> Non
 def test_anon_cannot_execute(db: psycopg.Connection, ws: Workspace) -> None:
     with as_role(db, "anon"), expect_error(db, errors.InsufficientPrivilege):
         db.execute("select public.bundle_results(%s)", (uuid.uuid4(),))
+
+
+def test_bundle_assets_lists_each_server_once_with_source_run(
+    db: psycopg.Connection, ws: Workspace
+) -> None:
+    with as_role(db, "authenticated", ws.viewer):
+        assert _count(db, "select count(*) from public.bundle_assets(%s)", (uuid.uuid4(),)) == 0
+    with as_role(db, "authenticated", ws.operator):
+        bundle = _save(db, ws, [ws.dec1, ws.dec3])
+    with as_role(db, "authenticated", ws.viewer):
+        rows = db.execute(
+            "select hostname, run_id from public.bundle_assets(%s) order by hostname", (bundle,)
+        ).fetchall()
+    assert rows == [("db-01", ws.dec1), ("web-01", ws.dec3)]
+    with as_role(db, "authenticated", ws.other_owner):
+        assert _count(db, "select count(*) from public.bundle_assets(%s)", (bundle,)) == 0
+
+
+def test_bundle_report_download_is_logged_by_tenant(db: psycopg.Connection, ws: Workspace) -> None:
+    with as_role(db, "authenticated", ws.viewer):
+        logged = _one(
+            db,
+            "select public.record_access_event('report_download', %s, null, %s)",
+            (ws.tenant, "진단 묶음 결과 보고서"),
+        )
+    assert logged == 1
+    row = db.execute(
+        "select tenant_id, run_id, detail from access_logs "
+        "where event = 'report_download' and tenant_id = %s",
+        (ws.tenant,),
+    ).fetchone()
+    assert row == (ws.tenant, None, "진단 묶음 결과 보고서")
+    # 다른 회사 이름으로는 남길 수 없다
+    with (
+        as_role(db, "authenticated", ws.other_owner),
+        expect_error(db, errors.InsufficientPrivilege),
+    ):
+        db.execute(
+            "select public.record_access_event('report_download', %s, null, 'x')", (ws.tenant,)
+        )
+    # 차수 다운로드 기록은 예전처럼 차수의 회사로
+    with as_role(db, "authenticated", ws.owner):
+        assert (
+            _one(
+                db,
+                "select public.record_access_event('report_download', null, %s, 'run')",
+                (ws.dec1,),
+            )
+            == 1
+        )

@@ -128,6 +128,25 @@ $$;
 revoke execute on function public.bundle_results(uuid) from public, anon;
 grant execute on function public.bundle_results(uuid) to authenticated, service_role;
 
+-- 묶음의 서버 목록과 각 서버 결과를 가져온 차수(항목 상세의 서버 필터·출처 표시용). 호출자 권한(RLS).
+create function public.bundle_assets(p_bundle_id uuid)
+returns table (asset_id uuid, hostname varchar, run_id uuid, run_title varchar)
+language sql
+stable
+set search_path = ''
+as $$
+  select distinct on (x.asset_id) x.asset_id, a.hostname, x.run_id, r.title
+  from (
+    select distinct i.asset_id, i.assessment_run_id as run_id
+    from public.bundle_results(p_bundle_id) i
+  ) x
+  join public.assets a on a.id = x.asset_id
+  join public.assessment_runs r on r.id = x.run_id
+  order by x.asset_id;
+$$;
+revoke execute on function public.bundle_assets(uuid) from public, anon;
+grant execute on function public.bundle_assets(uuid) to authenticated, service_role;
+
 -- ---------------------------------------------------------------------------
 -- 묶음 저장(만들기·고치기). 소유자·작업자. 차수는 분석 완료 + 기간(서울 날짜) 안에 등록된 것만.
 -- 구성이 바뀌면 만들어 둔 보고서는 바로 만료하고 조판 기록을 지운다(파일은 워커가 정리).
@@ -529,3 +548,71 @@ end;
 $$;
 revoke execute on function public.request_bundle_report_generation(uuid, boolean) from public, anon, authenticated, service_role;
 grant execute on function public.request_bundle_report_generation(uuid, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- 접속 기록: 진단 묶음 보고서 다운로드는 차수 없이 테넌트로 남긴다(구성원만).
+-- ---------------------------------------------------------------------------
+create or replace function public.record_access_event(
+  p_event text,
+  p_tenant_id uuid default null,
+  p_run_id uuid default null,
+  p_detail text default null,
+  p_ip text default null,
+  p_user_agent text default null
+)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ip text;
+  v_count int;
+  v_tenant uuid;
+begin
+  if (select auth.uid()) is null then
+    raise exception '로그인이 필요합니다' using errcode = 'insufficient_privilege';
+  end if;
+  begin
+    v_ip := host(nullif(btrim(coalesce(p_ip, '')), '')::inet);
+  exception when others then
+    v_ip := null;
+  end;
+
+  if p_event = 'login' then
+    insert into public.access_logs (tenant_id, user_id, event, detail, ip_address, user_agent)
+    select u.tenant_id, u.id, 'login', '매직 링크 로그인', v_ip, left(p_user_agent, 300)
+    from public.users u
+    where u.auth_user_id = (select auth.uid()) and u.status = 'active';
+  elsif p_event = 'report_download' then
+    if p_run_id is null then
+      v_tenant := p_tenant_id; -- 진단 묶음 보고서: 차수 없이 테넌트로 기록
+    else
+      select r.tenant_id into v_tenant from public.assessment_runs r where r.id = p_run_id;
+    end if;
+    insert into public.access_logs (tenant_id, user_id, event, run_id, detail, ip_address, user_agent)
+    select u.tenant_id, u.id, 'report_download', p_run_id, left(p_detail, 500), v_ip, left(p_user_agent, 300)
+    from public.users u
+    where v_tenant is not null and u.tenant_id = v_tenant
+      and u.auth_user_id = (select auth.uid()) and u.status = 'active';
+  elsif p_event = 'audit_export' then
+    insert into public.access_logs (tenant_id, user_id, event, detail, ip_address, user_agent)
+    select u.tenant_id, u.id, 'audit_export', left(p_detail, 500), v_ip, left(p_user_agent, 300)
+    from public.users u
+    where u.tenant_id = p_tenant_id and u.auth_user_id = (select auth.uid())
+      and u.status = 'active' and u.role = 'owner';
+  elsif p_event in ('evidence_download', 'remediation_report') then
+    insert into public.access_logs (tenant_id, user_id, event, detail, ip_address, user_agent)
+    select u.tenant_id, u.id, p_event, left(p_detail, 500), v_ip, left(p_user_agent, 300)
+    from public.users u
+    where u.tenant_id = p_tenant_id and u.auth_user_id = (select auth.uid()) and u.status = 'active';
+  else
+    raise exception '알 수 없는 기록 종류입니다' using errcode = 'invalid_parameter_value';
+  end if;
+  get diagnostics v_count = row_count;
+  if v_count = 0 and p_event <> 'login' then
+    raise exception '기록할 권한이 없습니다' using errcode = 'insufficient_privilege';
+  end if;
+  return v_count;
+end;
+$$;

@@ -32,11 +32,18 @@ async function errorMessage(response: Response, fallback: string) {
 
 /** 4종 보고서 생성·진행률·다운로드. 조판 중에는 2초마다 상태를 확인한다. */
 export function ReportCenter({
-  runId,
+  apiBase,
+  purgeUrl,
+  retentionNote,
   initial,
   canGenerate,
 }: {
-  runId: string;
+  /** 상태 조회·생성 API 경로 (예: /api/assessments/<id>/reports) */
+  apiBase: string;
+  /** 일괄 다운로드 뒤 원본 파기를 요청할 경로. 없으면 파기하지 않는다(진단 묶음). */
+  purgeUrl: string | null;
+  /** 보존 안내 문구를 바꿀 때 */
+  retentionNote?: string;
   initial: ReportStatus;
   canGenerate: boolean;
 }) {
@@ -48,14 +55,14 @@ export function ReportCenter({
   const busy = status.status === "queued" || status.status === "rendering";
 
   const refresh = useCallback(async () => {
-    const response = await fetch(`/api/assessments/${runId}/reports`, {
+    const response = await fetch(apiBase, {
       cache: "no-store",
     });
     const parsed = reportStatusSchema.safeParse(await response.json());
     if (!response.ok || !parsed.success)
       throw new Error(`status ${response.status}`);
     return parsed.data;
-  }, [runId]);
+  }, [apiBase]);
 
   useEffect(() => {
     if (!busy || pollFailed) return;
@@ -86,7 +93,7 @@ export function ReportCenter({
     setNotice("");
     try {
       const response = await fetch(
-        `/api/assessments/${runId}/reports/generate${force ? "?force=true" : ""}`,
+        `${apiBase}/generate${force ? "?force=true" : ""}`,
         { method: "POST" },
       );
       if (!response.ok) {
@@ -105,11 +112,24 @@ export function ReportCenter({
   };
 
   const purgeOnDownload =
-    canGenerate && status.zero_retention_active && !status.raw_logs_purged;
+    purgeUrl !== null &&
+    canGenerate &&
+    status.zero_retention_active &&
+    !status.raw_logs_purged;
 
   return (
     <div className="flex flex-col gap-6">
-      <RetentionBadge status={status} />
+      {retentionNote ? (
+        <p className="flex items-start gap-2 rounded-md border border-border px-3 py-2 text-body">
+          <ShieldCheck
+            aria-hidden="true"
+            className="mt-0.5 size-4 shrink-0 text-primary"
+          />
+          {retentionNote}
+        </p>
+      ) : (
+        <RetentionBadge status={status} />
+      )}
 
       {status.status === "failed" && (
         <div className="flex flex-col items-start gap-3">
@@ -170,7 +190,7 @@ export function ReportCenter({
       <div className="flex flex-wrap items-center gap-2">
         {status.status === "completed" && status.bundle_download_url ? (
           <BundleDownload
-            runId={runId}
+            purgeUrl={purgeUrl ?? ""}
             url={status.bundle_download_url}
             purgeOnDownload={purgeOnDownload}
             onPurged={(count) => {
@@ -314,13 +334,13 @@ function RetentionBadge({ status }: { status: ReportStatus }) {
 
 /** 일괄 ZIP 다운로드. 제로 리텐션이면 확인을 받고, 다운로드가 끝난 뒤 원본 파기를 요청한다. */
 function BundleDownload({
-  runId,
+  purgeUrl,
   url,
   purgeOnDownload,
   onPurged,
   onError,
 }: {
-  runId: string;
+  purgeUrl: string;
   url: string;
   purgeOnDownload: boolean;
   onPurged: (count: number) => void;
@@ -362,7 +382,7 @@ function BundleDownload({
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(href), 10_000);
 
-      const purge = await fetch(`/api/assessments/${runId}/reports/purge-raw`, {
+      const purge = await fetch(purgeUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ confirm_purge: true }),

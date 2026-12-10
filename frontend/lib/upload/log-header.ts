@@ -84,6 +84,9 @@ const START =
 // DBMS 는 "인스턴스@호스트"(예: ORCL@db-01) 형식으로 같은 서버의 OS 자산과 구분한다
 const HOSTNAME =
   /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}(@[A-Za-z0-9][A-Za-z0-9._-]{0,200})?$/;
+// Windows 컴퓨터 이름은 한글을 쓸 수 있다(예: 홍길동-PC). 다른 OS 는 영문·숫자만.
+const WINDOWS_HOSTNAME = /^[A-Za-z0-9가-힣][A-Za-z0-9가-힣._-]{0,254}$/;
+const WINDOWS_OS = new Set(["Windows", "WindowsPC"]);
 const SECTION = /^==== (\S+) (BEGIN|END) ====$/;
 
 export function parseLog(text: string): ParsedLog {
@@ -119,8 +122,10 @@ export function parseLog(text: string): ParsedLog {
   if (headerIndex === -1) return fail("missing_header", 1);
   const header = START.exec(lines[headerIndex] ?? "");
   const hostname = header?.[2] ?? "";
-  if (!HOSTNAME.test(hostname))
-    return fail("invalid_hostname", headerIndex + 1);
+  const validHost =
+    HOSTNAME.test(hostname) ||
+    (WINDOWS_OS.has(header?.[1] ?? "") && WINDOWS_HOSTNAME.test(hostname));
+  if (!validHost) return fail("invalid_hostname", headerIndex + 1);
 
   result.hostname = hostname;
   result.scriptVersion =

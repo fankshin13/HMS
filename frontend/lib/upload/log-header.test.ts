@@ -247,6 +247,19 @@ describe("스크립트 버전", () => {
     });
   });
 
+  it("identifies CUBRID results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/cubrid_hardened.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "demodb@db-cub01",
+      osType: "cubrid",
+      scriptVersion: "1.0.0",
+    });
+  });
+
   it("identifies Windows PC results from the backend fixture", async () => {
     const { readFileSync } = await import("node:fs");
     const fixtures = `${__dirname}/../../../backend/tests/fixtures`;

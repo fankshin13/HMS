@@ -51,6 +51,7 @@ class OsFamily(StrEnum):
     TIBERO = "tibero"
     ALTIBASE = "altibase"
     DB2 = "db2"
+    CUBRID = "cubrid"
 
 
 class AssessmentStatus(StrEnum):

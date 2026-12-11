@@ -211,6 +211,28 @@ describe("MaskingSession", () => {
     expect(processedText).not.toContain("APP_ADMIN");
   });
 
+  it("keeps CUBRID built-in accounts and masks object owners", () => {
+    const { processedText } = new MaskingSession(both).mask(
+      [
+        "[START] OS=CUBRID HOSTNAME=demodb@db-cub01 DATE=2026-12-11T09:00:00+0900 SCRIPT=kisa_check_cubrid VERSION=1.0.0",
+        "==== D-02 BEGIN ====",
+        "USER=APP_TEST STATUS=OPEN SYSTEM=N TESTLIKE=1",
+        "USER=DBA STATUS=OPEN SYSTEM=Y TESTLIKE=0",
+        "==== D-02 END ====",
+        "==== D-11 BEGIN ====",
+        "GRANTEE=APP_TEST OBJECT=DBA._db_class PRIV=SELECT",
+        "==== D-11 END ====",
+        "==== D-14 BEGIN ====",
+        "FILE_PERM=-rw-r----- OWNER=cubrid GROUP=cubrid PATH=/opt/cubrid/conf/cubrid.conf",
+        "==== D-14 END ====",
+      ].join("\n"),
+    );
+    expect(processedText).not.toContain("APP_TEST");
+    expect(processedText).toContain("USER=DBA STATUS=OPEN");
+    expect(processedText).toContain("OBJECT=DBA._db_class");
+    expect(processedText).toContain("OWNER=cubrid GROUP=cubrid");
+  });
+
   it("masks Remote Desktop members and Windows profile folders consistently", () => {
     const { processedText } = new MaskingSession(both).mask(
       [

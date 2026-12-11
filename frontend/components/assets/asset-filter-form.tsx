@@ -75,6 +75,7 @@ export function AssetFilterForm({
           <option value="tibero">Tibero</option>
           <option value="altibase">Altibase</option>
           <option value="db2">Db2</option>
+          <option value="cubrid">CUBRID</option>
           <option value="windows_pc">Windows PC</option>
         </select>
       </div>

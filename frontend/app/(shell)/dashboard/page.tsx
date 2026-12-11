@@ -12,6 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BarList } from "@/components/charts/bar-list";
 import { ColumnChart } from "@/components/charts/column-chart";
+import { DbmsCoverageSection } from "@/components/dashboard/dbms-coverage";
 import { RemediationOverviewSection } from "@/components/dashboard/remediation-overview";
 import {
   type ScheduleOverview,
@@ -23,6 +24,7 @@ import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
 import { CATEGORY_LABELS } from "@/lib/assessments/labels";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
+import { summarizeDbmsCoverage } from "@/lib/dashboard/dbms-coverage";
 import { complianceRate, dashboardSchema } from "@/lib/dashboard/summary";
 import { formatSeoulDateTime } from "@/lib/format";
 import { seoulToday } from "@/lib/remediation/model";
@@ -68,36 +70,42 @@ export default async function DashboardPage() {
     throw new Error("대시보드 데이터 형식이 올바르지 않습니다");
   const summary = parsed.data;
 
-  const [tasksRes, usersRes, scheduleRes, labelsRes] = await Promise.all([
-    supabase
-      .from("remediation_tasks")
-      .select("status, due_date, assignee_user_id, risk_category")
-      .eq("tenant_id", membership.tenantId),
-    supabase
-      .from("users")
-      .select("id, name")
-      .eq("tenant_id", membership.tenantId),
-    supabase.rpc("get_assessment_schedule", {
-      p_tenant_id: membership.tenantId,
-    }),
-    supabase
-      .from("assets")
-      .select("id, label")
-      .eq("tenant_id", membership.tenantId)
-      .not("label", "is", null),
-  ]);
+  const [tasksRes, usersRes, scheduleRes, labelsRes, dbmsRes] =
+    await Promise.all([
+      supabase
+        .from("remediation_tasks")
+        .select("status, due_date, assignee_user_id, risk_category")
+        .eq("tenant_id", membership.tenantId),
+      supabase
+        .from("users")
+        .select("id, name")
+        .eq("tenant_id", membership.tenantId),
+      supabase.rpc("get_assessment_schedule", {
+        p_tenant_id: membership.tenantId,
+      }),
+      supabase
+        .from("assets")
+        .select("id, label")
+        .eq("tenant_id", membership.tenantId)
+        .not("label", "is", null),
+      supabase.rpc("get_dbms_os_coverage", {
+        p_tenant_id: membership.tenantId,
+      }),
+    ]);
   if (
     tasksRes.error ||
     usersRes.error ||
     scheduleRes.error ||
-    labelsRes.error
+    labelsRes.error ||
+    dbmsRes.error
   ) {
     console.error(
       "조치 이행 현황 조회 실패",
       tasksRes.error?.code ??
         usersRes.error?.code ??
         scheduleRes.error?.code ??
-        labelsRes.error?.code,
+        labelsRes.error?.code ??
+        dbmsRes.error?.code,
     );
     throw new Error("대시보드를 불러오지 못했습니다");
   }
@@ -118,6 +126,7 @@ export default async function DashboardPage() {
     managed: scheduleRows.filter((s) => s.schedule_status !== "excluded")
       .length,
   };
+  const dbmsCoverage = summarizeDbmsCoverage(dbmsRes.data);
   const remediation = summarizeRemediation(
     tasksRes.data,
     new Map(usersRes.data.map((u) => [u.id, u.name])),
@@ -313,6 +322,8 @@ export default async function DashboardPage() {
       </div>
 
       {schedule.managed > 0 && <ScheduleOverviewSection data={schedule} />}
+
+      {dbmsCoverage.total > 0 && <DbmsCoverageSection data={dbmsCoverage} />}
 
       {remediation.total > 0 && (
         <RemediationOverviewSection data={remediation} />

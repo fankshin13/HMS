@@ -180,6 +180,7 @@ sudo bash kisa_check_postgresql.sh    # postgres OS 계정 peer 인증
 - 계정·권한·변수 조회(SELECT·SHOW)만 하고, 설정 파일 권한·구동 계정을 함께 수집한다. 비밀번호 해시는 수집하지 않는다.
 - MySQL 계열 비밀번호 입력 시 임시 접속 설정 파일(권한 600)을 만들고 종료 시 지운다.
 - 인스턴스가 여러 개면 소켓(MySQL)·포트(PostgreSQL)와 이름을 지정한다. 자산 이름은 `mysql@호스트`·`mariadb@호스트`·`postgresql@호스트`.
+- MySQL·MariaDB 스크립트 1.1.0 부터 역할(MariaDB 기본 역할 PUBLIC, MySQL CREATE ROLE)과 잠긴 계정은 계정 점검(D-01·D-06·D-08·D-10)에서 뺀다. 이전 결과의 PUBLIC 역할도 판정에서 제외한다(다시 업로드하면 반영).
 - 공용 계정(D-06)·PostgreSQL 객체 소유자(D-20)는 '취약(수동 확인)'으로 나온다. 지원 종료 계열(MySQL 8.0·MariaDB 10.6·PostgreSQL 13 이하)은 D-25 취약.
 
 ### 네트워크 장비 — Cisco IOS (네트워크 담당자, 스크립트 없음)

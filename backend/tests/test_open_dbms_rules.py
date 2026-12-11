@@ -217,3 +217,23 @@ def test_postgresql_eol_and_package_backport() -> None:
     )
     status, reason = _statuses(old)["D-25"]
     assert status == "vulnerable" and "수동 확인" in reason
+
+
+def test_mariadb_public_role_is_not_an_account() -> None:
+    # MariaDB 10.11+ 기본 역할 PUBLIC(호스트 빈칸)은 로그인할 수 없으므로 계정 판정에서 뺀다
+    role = "ACCOUNT=PUBLIC@ PLUGIN=mysql_native_password SOCKET_AUTH=0 EMPTY_PASSWORD=1 LOCKED=N"
+    text = _fixture("mariadb_hardened.txt")
+    for section in ("D-01", "D-08"):
+        text = _replace_append(text, section, role)
+    text = _replace_append(text, "D-10", "ANY_HOST=PUBLIC@")
+    text = _replace_append(text, "D-06", "USER=PUBLIC@")
+    s = _statuses(text)
+    assert s["D-01"][0] == "good" and s["D-08"][0] == "good" and s["D-10"][0] == "good"
+    assert "PUBLIC" not in s["D-06"][1]
+
+
+def _replace_append(text: str, section: str, line: str) -> str:
+    begin = f"==== {section} BEGIN ====\n"
+    head, rest = text.split(begin, 1)
+    body, tail = rest.split(f"==== {section} END ====", 1)
+    return f"{head}{begin}{body.rstrip()}\n{line}\n==== {section} END ===={tail}"

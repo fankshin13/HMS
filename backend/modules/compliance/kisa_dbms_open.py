@@ -96,7 +96,7 @@ def _masked_names(count: int) -> Judgement:
 
 
 def _manual_accounts(section: Section, _: ParsedLog) -> Judgement:
-    users = kv_rows(section, "USER")
+    users = [u for u in kv_rows(section, "USER") if u.get("USER", "") not in MARIADB_ROLES]
     return vulnerable(
         f"사용 중인 계정 {len(users)}개({names(users, 'USER')}) — 공용 계정 사용 여부는 "
         f"자동으로 판단할 수 없습니다 {MANUAL}"
@@ -135,10 +135,17 @@ def _user(account: str) -> str:
     return account.rsplit("@", 1)[0]
 
 
+# MariaDB 10.11+ 의 기본 역할 PUBLIC(호스트 빈칸)은 로그인할 수 없다.
+# 스크립트 1.1.0 부터는 역할을 빼고 출력하지만, 이전 결과 파일에도 같은 판정을 내기 위해 거른다.
+MARIADB_ROLES = {"PUBLIC@"}
+
+
 def _accounts(section: Section) -> list[dict[str, str]]:
     return [
-        a for a in kv_rows(section, "ACCOUNT") if _user(a.get("ACCOUNT", "")) not in SYSTEM_ACCOUNTS
-    ]
+        a for a in kv_rows(section, "ACCOUNT")
+        if _user(a.get("ACCOUNT", "")) not in SYSTEM_ACCOUNTS
+        and a.get("ACCOUNT", "") not in MARIADB_ROLES
+    ]  # fmt: skip
 
 
 def my01(section: Section, _: ParsedLog) -> Judgement:
@@ -245,7 +252,7 @@ def my08(section: Section, _: ParsedLog) -> Judgement:
 
 
 def my10(section: Section, _: ParsedLog) -> Judgement:
-    anywhere = kv_rows(section, "ANY_HOST")
+    anywhere = [r for r in kv_rows(section, "ANY_HOST") if r.get("ANY_HOST") not in MARIADB_ROLES]
     if anywhere:
         return vulnerable(f"모든 호스트(%)에서 접속할 수 있는 계정: {names(anywhere, 'ANY_HOST')}")
     bind = next((r.get("BIND_ADDRESS", "") for r in kv_rows(section, "BIND_ADDRESS")), "")

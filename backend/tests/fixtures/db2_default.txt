@@ -1,0 +1,150 @@
+[START] OS=DB2 HOSTNAME=SAMPLE@db-db201 DATE=2026-12-11T09:00:00+0900 SCRIPT=kisa_check_db2 VERSION=1.0.0
+[INFO] DB_VERSION=11.1.4.7
+[INFO] INSTANCE=db2inst1
+[INFO] DISTRO=Red Hat Enterprise Linux 8.10 (Ootpa)
+==== D-01 BEGIN ====
+$ Db2 설치 OS 계정(인스턴스 소유·fenced·DAS) — 비밀번호는 OS 계정으로 관리
+ACCOUNT=db2inst1 KIND=INSTANCE_OWNER
+ACCOUNT=db2fenc1 KIND=FENCED_USER
+==== D-01 END ====
+
+==== D-02 BEGIN ====
+USER=APP_TEST STATUS=OPEN SYSTEM=N TESTLIKE=1
+USER=APP_USER STATUS=OPEN SYSTEM=N TESTLIKE=0
+USER=DB2INST1 STATUS=OPEN SYSTEM=Y TESTLIKE=0
+==== D-02 END ====
+
+==== D-03 BEGIN ====
+NOT_APPLICABLE=Db2 는 비밀번호를 OS·LDAP 에서 관리 — 사용 기간·복잡도는 Unix 서버 진단(U-항목)에서 판정
+==== D-03 END ====
+
+==== D-04 BEGIN ====
+GRANTEE=APP_USER TYPE=U AUTH=DBADM,DATAACCESS,
+$ get dbm cfg (SYSADM·SYSCTRL·SYSMAINT·SYSMON 그룹)
+DBM_CFG=SYSADM_GROUP VALUE=DB2IADM1
+DBM_CFG=SYSCTRL_GROUP VALUE=
+DBM_CFG=SYSMAINT_GROUP VALUE=
+DBM_CFG=SYSMON_GROUP VALUE=
+==== D-04 END ====
+
+==== D-05 BEGIN ====
+NOT_APPLICABLE=Db2 는 비밀번호를 OS·LDAP 에서 관리 — 재사용 제한은 Unix 서버 진단(U-항목)에서 판정
+==== D-05 END ====
+
+==== D-06 BEGIN ====
+USER=APP_TEST
+USER=APP_USER
+==== D-06 END ====
+
+==== D-07 BEGIN ====
+$ ps -eo user,args (db2sysc 엔진 프로세스 구동 계정)
+PROCESS_USER=root CMD=db2sysc
+==== D-07 END ====
+
+==== D-08 BEGIN ====
+NOT_APPLICABLE=Db2 는 비밀번호를 저장하지 않음(OS·LDAP 인증) — 해시 방식은 Unix 서버 진단(U-항목)에서 판정
+==== D-08 END ====
+
+==== D-09 BEGIN ====
+NOT_APPLICABLE=Db2 는 비밀번호를 OS·LDAP 에서 관리 — 로그인 실패 잠금은 Unix 서버 진단(U-항목)에서 판정
+==== D-09 END ====
+
+==== D-10 BEGIN ====
+$ db2set DB2COMM·get dbm cfg SVCENAME (원격 접속 통신 설정)
+COMM_PROTOCOLS=TCPIP
+DBM_CFG=SVCENAME VALUE=db2c_db2inst1
+DBM_CFG=SSL_SVCENAME VALUE=
+==== D-10 END ====
+
+==== D-11 BEGIN ====
+CATALOG_PUBLIC_SELECT=412
+$ get db cfg (RESTRICT_ACCESS: RESTRICTIVE 로 만든 DB 여부)
+DB_CFG=RESTRICT_ACCESS VALUE=NO
+==== D-11 END ====
+
+==== D-12 BEGIN ====
+NOT_APPLICABLE=리스너 비밀번호는 Oracle 대상(Db2 는 인스턴스가 직접 접속을 받음)
+==== D-12 END ====
+
+==== D-13 BEGIN ====
+NOT_APPLICABLE=ODBC/OLE-DB 데이터 소스 점검은 Windows OS 대상
+==== D-13 END ====
+
+==== D-14 BEGIN ====
+$ ls -l 인스턴스 설정·접속 정보 파일
+FILE_PERM=drwxr-xr-x OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib
+FILE_PERM=-rw-r--r-- OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib/db2nodes.cfg
+FILE_PERM=-rw-r--r-- OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib/db2profile
+FILE_PERM=-rw-r--r-- OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib/userprofile
+FILE_PERM=-rw-rw-rw- OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib/cfg/db2cli.ini
+FILE_PERM=drwxr-xr-x OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib/security
+==== D-14 END ====
+
+==== D-15 BEGIN ====
+NOT_APPLICABLE=리스너 로그·trace 파일 점검은 Oracle 리스너(listener.ora) 대상
+==== D-15 END ====
+
+==== D-16 BEGIN ====
+NOT_APPLICABLE=Windows 인증 모드는 MSSQL 대상
+==== D-16 END ====
+
+==== D-17 BEGIN ====
+$ db2audit describe (감사 데이터·보관 경로) 와 ls -ld
+FILE_PERM=drwxrwxrwx OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib/security/auditdata
+==== D-17 END ====
+
+==== D-18 BEGIN ====
+PUBLIC_AUTH=BINDADD
+PUBLIC_AUTH=CONNECT
+PUBLIC_AUTH=CREATETAB
+PUBLIC_AUTH=IMPLICIT_SCHEMA
+==== D-18 END ====
+
+==== D-19 BEGIN ====
+$ get dbm cfg (AUTHENTICATION·SRVCON_AUTH·TRUST_ALLCLNTS·TRUST_CLNTAUTH)
+DBM_CFG=AUTHENTICATION VALUE=CLIENT
+DBM_CFG=TRUST_ALLCLNTS VALUE=YES
+DBM_CFG=TRUST_CLNTAUTH VALUE=CLIENT
+==== D-19 END ====
+
+==== D-20 BEGIN ====
+OWNER=APP_TEST OBJECTS=3
+OWNER=APP_USER OBJECTS=57
+==== D-20 END ====
+
+==== D-21 BEGIN ====
+GRANTEE=APP_TEST OBJECT=APP.ORDERS
+==== D-21 END ====
+
+==== D-22 BEGIN ====
+NOT_APPLICABLE=RESOURCE_LIMIT 은 Oracle 파라미터
+==== D-22 END ====
+
+==== D-23 BEGIN ====
+NOT_APPLICABLE=xp_cmdshell 은 MSSQL 대상
+==== D-23 END ====
+
+==== D-24 BEGIN ====
+NOT_APPLICABLE=Registry Procedure 는 MSSQL 대상
+==== D-24 END ====
+
+==== D-25 BEGIN ====
+SERVICE_LEVEL=DB2_v11.1.4.7 FIXPACK=7
+$ db2level
+ENGINE_LEVEL=v11.1.4.7
+==== D-25 END ====
+
+==== D-26 BEGIN ====
+AUDIT_POLICIES=0
+$ db2audit describe (인스턴스 감사 시작 여부·범주별 기록)
+AUDIT_ACTIVE=FALSE
+AUDIT_CATEGORY=AUDIT VALUE=NONE
+AUDIT_CATEGORY=CHECKING VALUE=NONE
+AUDIT_CATEGORY=OBJECT_MAINTENANCE VALUE=NONE
+AUDIT_CATEGORY=SECURITY_MAINTENANCE VALUE=NONE
+AUDIT_CATEGORY=SYSTEM_ADMINISTRATOR VALUE=NONE
+AUDIT_CATEGORY=VALIDATE VALUE=NONE
+AUDIT_CATEGORY=CONTEXT VALUE=NONE
+==== D-26 END ====
+
+[END]

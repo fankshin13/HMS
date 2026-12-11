@@ -50,6 +50,7 @@ class OsFamily(StrEnum):
     WINDOWS_PC = "windows_pc"
     TIBERO = "tibero"
     ALTIBASE = "altibase"
+    DB2 = "db2"
 
 
 class AssessmentStatus(StrEnum):

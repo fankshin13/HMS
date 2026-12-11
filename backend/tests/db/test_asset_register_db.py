@@ -253,8 +253,9 @@ def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team
         "(%s, 'stage@db-01', 'mysql', 'MySQL 8.0'), "
         "(%s, 'tibero@db-01', 'tibero', 'Tibero 7'), "
         "(%s, 'mydb@db-01', 'altibase', 'Altibase 7.3'), "
+        "(%s, 'SAMPLE@db-01', 'db2', 'Db2 11.5'), "
         "(%s, 'db-01', 'linux', 'Rocky 9')",
-        (tenant, tenant, tenant, tenant, tenant),
+        (tenant, tenant, tenant, tenant, tenant, tenant),
     )
     rows: list[dict[str, Any]] = [
         {"row": 6, "hostname": "db-01", "os_version": "Rocky 9", "department": "IT", "c": 3},
@@ -264,13 +265,14 @@ def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team
         preview = _import(db, tenant, rows, False, "dbms")
         result = _import(db, tenant, rows, True, "dbms")
     for r in (preview, result):
-        assert (r["inserted"], r["updated"]) == (0, 4)
+        assert (r["inserted"], r["updated"]) == (0, 5)
         assert [s["reason"] for s in r["skipped"]] == ["점검 결과로 등록된 DBMS 자산 없음"]
     got = db.execute(
         "select hostname, os_version, department, confidentiality_score from assets "
         "order by hostname"
     ).fetchall()
     assert got == [
+        ("SAMPLE@db-01", "Db2 11.5", "IT", 3),
         ("db-01", "Rocky 9", None, 2),
         ("mydb@db-01", "Altibase 7.3", "IT", 3),
         ("prod@db-01.corp.local", "MariaDB 10.11", "IT", 3),

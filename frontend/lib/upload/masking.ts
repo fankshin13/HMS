@@ -167,6 +167,11 @@ const SYSTEM_ACCOUNTS = new Set(
     "tibero1",
     // Altibase 시스템 계정(D-01·D-02 판정 기준)
     "system_",
+    // Db2 설치 기본 OS 계정(D-01 판정 기준)
+    "db2inst1",
+    "db2fenc1",
+    "dasusr1",
+    "db2iadm1",
     // Oracle 샘플 스키마·흔한 테스트 계정(D-02 판정 기준)
     "scott",
     "adams",

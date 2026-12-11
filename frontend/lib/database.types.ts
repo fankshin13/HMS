@@ -2633,7 +2633,8 @@ export type Database = {
         | "oci"
         | "windows_pc"
         | "tibero"
-        | "altibase";
+        | "altibase"
+        | "db2";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         | "open"
@@ -2824,6 +2825,7 @@ export const Constants = {
         "windows_pc",
         "tibero",
         "altibase",
+        "db2",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

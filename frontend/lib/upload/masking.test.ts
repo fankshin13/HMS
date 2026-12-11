@@ -189,6 +189,28 @@ describe("MaskingSession", () => {
     expect(processedText).toMatch(/OBJECT=MASKED_USER_\d+\.ORDERS/);
   });
 
+  it("keeps Db2 install accounts and masks other Db2 authorization IDs", () => {
+    const { processedText } = new MaskingSession(both).mask(
+      [
+        "[START] OS=DB2 HOSTNAME=SAMPLE@db-db201 DATE=2026-12-11T09:00:00+0900 SCRIPT=kisa_check_db2 VERSION=1.0.0",
+        "==== D-01 BEGIN ====",
+        "ACCOUNT=db2inst1 KIND=INSTANCE_OWNER",
+        "ACCOUNT=db2fenc1 KIND=FENCED_USER",
+        "==== D-01 END ====",
+        "==== D-04 BEGIN ====",
+        "GRANTEE=APP_ADMIN TYPE=U AUTH=DBADM,",
+        "==== D-04 END ====",
+        "==== D-14 BEGIN ====",
+        "FILE_PERM=-rw-r--r-- OWNER=db2inst1 GROUP=db2iadm1 PATH=/home/db2inst1/sqllib/db2nodes.cfg",
+        "==== D-14 END ====",
+      ].join("\n"),
+    );
+    expect(processedText).toContain("ACCOUNT=db2inst1 KIND=INSTANCE_OWNER");
+    expect(processedText).toContain("ACCOUNT=db2fenc1 KIND=FENCED_USER");
+    expect(processedText).toContain("PATH=/home/db2inst1/sqllib");
+    expect(processedText).not.toContain("APP_ADMIN");
+  });
+
   it("masks Remote Desktop members and Windows profile folders consistently", () => {
     const { processedText } = new MaskingSession(both).mask(
       [

@@ -81,6 +81,7 @@ OS_LABELS = {
     "oci": "OCI",
     "tibero": "Tibero",
     "altibase": "Altibase",
+    "db2": "Db2",
     "windows_pc": "Windows PC",
     "mysql": "MySQL",
     "mariadb": "MariaDB",

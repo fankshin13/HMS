@@ -208,6 +208,19 @@ describe("스크립트 버전", () => {
     });
   });
 
+  it("identifies Tibero results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/tibero_default.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "tibero@db-tb01",
+      osType: "tibero",
+      scriptVersion: "1.0.0",
+    });
+  });
+
   it("identifies Windows PC results from the backend fixture", async () => {
     const { readFileSync } = await import("node:fs");
     const fixtures = `${__dirname}/../../../backend/tests/fixtures`;

@@ -53,6 +53,7 @@ const schema = z.object({
         "azure",
         "ncp",
         "oci",
+        "tibero",
         "windows_pc",
       ])
       .optional()

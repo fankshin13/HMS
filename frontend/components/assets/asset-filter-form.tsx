@@ -72,6 +72,7 @@ export function AssetFilterForm({
           <option value="azure">Azure</option>
           <option value="ncp">NCP</option>
           <option value="oci">OCI</option>
+          <option value="tibero">Tibero</option>
           <option value="windows_pc">Windows PC</option>
         </select>
       </div>

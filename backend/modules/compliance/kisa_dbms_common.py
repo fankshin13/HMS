@@ -21,10 +21,10 @@ def names(items: list[dict[str, str]], key: str, limit: int = 8) -> str:
 
 
 def query_error(section: Section) -> Judgement | None:
-    """Oracle(ORA-·SP2-)·MSSQL(Msg n·Sqlcmd: Error) 조회 오류가 있으면 수동 확인으로 둔다."""
+    """Oracle(ORA-·SP2-)·Tibero(TBR-)·MSSQL(Msg n·Sqlcmd: Error) 조회 오류는 수동 확인으로 둔다."""
     for line in section.lines:
         text = line.strip()
-        if text.startswith(("ORA-", "SP2-", "Sqlcmd: Error", "psql:")) or re.match(
+        if text.startswith(("ORA-", "SP2-", "TBR-", "Sqlcmd: Error", "psql:")) or re.match(
             r"^(Msg \d+,|ERROR \d+ \(|ERROR:\s)", text
         ):
             return vulnerable(f"조회 오류로 판정하지 못했습니다: {text[:120]} {MANUAL}")

@@ -48,6 +48,7 @@ class OsFamily(StrEnum):
     NCP = "ncp"
     OCI = "oci"
     WINDOWS_PC = "windows_pc"
+    TIBERO = "tibero"
 
 
 class AssessmentStatus(StrEnum):

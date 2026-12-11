@@ -193,6 +193,19 @@ sudo bash kisa_check_postgresql.sh    # postgres OS 계정 peer 인증
 - MySQL·MariaDB 1.2.0·PostgreSQL 1.1.0 부터 테스트·임시 이름 계정 여부(TESTLIKE)를 업로드 전 이름 가림보다 먼저 남겨 D-02 를 자동 판정한다(이전 결과는 이름이 가려지면 수동 확인).
 - 공용 계정(D-06)·PostgreSQL 객체 소유자(D-20)는 '취약(수동 확인)'으로 나온다. 지원 종료 계열(MySQL 8.0·MariaDB 10.6·PostgreSQL 13 이하)은 D-25 취약.
 
+### Tibero (스크립트 1.0.0 이상, DBA 가 DB 서버에서 Tibero 설치 계정으로 실행)
+```
+sha256sum kisa_check_tibero.sh
+bash kisa_check_tibero.sh                  # TB_HOME·TB_SID 가 잡힌 Tibero 설치 계정에서
+TB_SID=tibero2 bash kisa_check_tibero.sh   # 인스턴스가 여러 개면 인스턴스마다
+```
+- DB 관리자 계정(기본 SYS)과 비밀번호를 한 번 묻는다. 비밀번호는 명령줄에 남지 않도록 tbsql 표준 입력으로만 넘긴다.
+- 딕셔너리 뷰(DBA_USERS·DBA_PROFILES·DBA_ROLE_PRIVS 등) 조회와 `$TB_SID.tip`·파일 권한·tbsvr 구동 계정만 확인한다. 결과: `<호스트명>_tibero_<인스턴스>_<일시>.txt`, 자산 이름은 `인스턴스@호스트`.
+- **실서버 결과로 보정하지 못한 스크립트**다. 1대로 먼저 실행하고, 결과 파일에 `TBR-` 조회 오류나 빈 구간이 있으면 알려 준다(해당 항목은 '취약(수동 확인)'으로 나온다).
+- 자동 판정: 예제 계정(TIBERO·TIBERO1) 열림, 비밀번호 정책(기본 NULL_VERIFY_FUNCTION 은 복잡도 없음), 접속 허용 IP(.tip 의 LSNR_INVITED_IP·LSNR_INVITED_IP_FILE), 감사(AUDIT_TRAIL·감사 대상) 등.
+- 수동 확인: SYS 등 기본 계정 비밀번호 변경 여부(D-01), 공용 계정(D-06), 비밀번호 해시 방식(D-08), 객체 소유자(D-20), 최신 패치(D-25, 제조사 기술지원 확인).
+- Oracle 전용 항목(리스너 비밀번호·로그, OS_ROLES, RESOURCE_LIMIT)과 MSSQL·Windows 항목은 해당없음.
+
 ### 네트워크 장비 — Cisco IOS (네트워크 담당자, 스크립트 없음)
 - 관리 PC 의 SSH 터미널에서 장비마다 아래 결과를 텍스트 파일(예: `BR-RTR-01.txt`)로 저장한다(터미널 로그 저장 기능 사용).
 ```

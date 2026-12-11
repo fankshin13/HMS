@@ -22,6 +22,7 @@ export type OsType =
   | "azure"
   | "ncp"
   | "oci"
+  | "tibero"
   | "windows_pc";
 
 export const OS_TYPES: readonly OsType[] = [
@@ -47,6 +48,7 @@ export const OS_TYPES: readonly OsType[] = [
   "azure",
   "ncp",
   "oci",
+  "tibero",
   "windows_pc",
 ];
 
@@ -73,13 +75,19 @@ export const OS_LABELS: Record<OsType, string> = {
   azure: "Azure",
   ncp: "NCP",
   oci: "OCI",
+  tibero: "Tibero",
   windows_pc: "Windows PC",
 };
 
 export function isDbms(os: string | null | undefined): boolean {
-  return ["oracle", "mssql", "mysql", "mariadb", "postgresql"].includes(
-    os ?? "",
-  );
+  return [
+    "oracle",
+    "mssql",
+    "mysql",
+    "mariadb",
+    "postgresql",
+    "tibero",
+  ].includes(os ?? "");
 }
 
 /** 표시용: "Linux Ubuntu 22.04", "Oracle 19.0.0.0.0". 버전에 이미 이름이 있으면 반복하지 않는다. */

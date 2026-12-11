@@ -189,6 +189,21 @@ const DEFINITIONS = [
     ],
   },
   {
+    os: "tibero",
+    title: "Tibero 점검 스크립트",
+    supported:
+      "Tibero 6 FS07 이상·Tibero 7 (Linux·Unix), Tibero 설치 OS 계정으로 실행(DB 관리자 비밀번호 1회 입력)",
+    fileName: "kisa_check_tibero.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "DB 서버에서 Tibero 설치 계정으로 실행(조회만)",
+        command: `bash ${file}   # 인스턴스가 여러 개면: TB_SID=tibero2 bash ${file}`,
+      },
+    ],
+    notice: PILOT_UNVERIFIED,
+  },
+  {
     os: "postgresql",
     title: "PostgreSQL 점검 스크립트",
     supported: "PostgreSQL 14 이상 (Linux), postgres OS 계정 peer 인증",

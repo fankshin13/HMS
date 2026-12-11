@@ -36,6 +36,7 @@ export const uploadResponseSchema = z.object({
             "azure",
             "ncp",
             "oci",
+            "tibero",
             "windows_pc",
           ])
           .nullable(),

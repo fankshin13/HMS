@@ -160,6 +160,11 @@ const SYSTEM_ACCOUNTS = new Set(
     "resource",
     "select_catalog_role",
     "execute_catalog_role",
+    // Tibero 시스템·예제 계정(D-01·D-02 판정 기준)
+    "syscat",
+    "sysgis",
+    "tibero",
+    "tibero1",
     // Oracle 샘플 스키마·흔한 테스트 계정(D-02 판정 기준)
     "scott",
     "adams",

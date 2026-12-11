@@ -251,8 +251,9 @@ def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team
         "insert into assets (tenant_id, hostname, os_type, os_version) values "
         "(%s, 'prod@db-01.corp.local', 'mariadb', 'MariaDB 10.11'), "
         "(%s, 'stage@db-01', 'mysql', 'MySQL 8.0'), "
+        "(%s, 'tibero@db-01', 'tibero', 'Tibero 7'), "
         "(%s, 'db-01', 'linux', 'Rocky 9')",
-        (tenant, tenant, tenant),
+        (tenant, tenant, tenant, tenant),
     )
     rows: list[dict[str, Any]] = [
         {"row": 6, "hostname": "db-01", "os_version": "Rocky 9", "department": "IT", "c": 3},
@@ -262,7 +263,7 @@ def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team
         preview = _import(db, tenant, rows, False, "dbms")
         result = _import(db, tenant, rows, True, "dbms")
     for r in (preview, result):
-        assert (r["inserted"], r["updated"]) == (0, 2)
+        assert (r["inserted"], r["updated"]) == (0, 3)
         assert [s["reason"] for s in r["skipped"]] == ["점검 결과로 등록된 DBMS 자산 없음"]
     got = db.execute(
         "select hostname, os_version, department, confidentiality_score from assets "
@@ -272,6 +273,7 @@ def test_dbms_sheet_updates_existing_instances_only(db: psycopg.Connection, team
         ("db-01", "Rocky 9", None, 2),
         ("prod@db-01.corp.local", "MariaDB 10.11", "IT", 3),
         ("stage@db-01", "MySQL 8.0", "IT", 3),
+        ("tibero@db-01", "Tibero 7", "IT", 3),
     ]
     assert db.execute("select kind from asset_register_imports").fetchone() == ("dbms",)
 

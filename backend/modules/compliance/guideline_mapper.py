@@ -13,6 +13,7 @@ from modules.compliance.kisa_cloud_oci import OCI_RULES
 from modules.compliance.kisa_dbms_mssql import MSSQL_RULES
 from modules.compliance.kisa_dbms_open import MARIADB_RULES, MYSQL_RULES, POSTGRES_RULES
 from modules.compliance.kisa_dbms_oracle import ORACLE_RULES
+from modules.compliance.kisa_dbms_tibero import TIBERO_RULES
 from modules.compliance.kisa_linux import LINUX_RULES
 from modules.compliance.kisa_network_cisco import CISCO_RULES
 from modules.compliance.kisa_pc import PC_RULES, pc_rules
@@ -48,6 +49,7 @@ RULES: dict[str, list[Rule]] = {
     "azure": AZURE_RULES,
     "ncp": NCP_RULES,
     "oci": OCI_RULES,
+    "tibero": TIBERO_RULES,
     "windows_pc": PC_RULES,
 }
 

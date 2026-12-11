@@ -2631,7 +2631,8 @@ export type Database = {
         | "azure"
         | "ncp"
         | "oci"
-        | "windows_pc";
+        | "windows_pc"
+        | "tibero";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         | "open"
@@ -2820,6 +2821,7 @@ export const Constants = {
         "ncp",
         "oci",
         "windows_pc",
+        "tibero",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

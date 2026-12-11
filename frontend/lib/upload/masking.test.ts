@@ -149,6 +149,24 @@ describe("MaskingSession", () => {
     expect(processedText).toContain("USER=CORP\\MASKED_USER_002");
   });
 
+  it("keeps Tibero system accounts and the TESTLIKE flag while masking users", () => {
+    const session = new MaskingSession(both);
+    const { processedText } = session.mask(
+      [
+        "[START] OS=Tibero HOSTNAME=tibero@db-tb01 DATE=2026-12-11T09:00:00+0900 SCRIPT=kisa_check_tibero VERSION=1.0.0",
+        "==== D-02 BEGIN ====",
+        "USER=APP_TEST STATUS=OPEN CREATED=2024-05-11 SYSTEM=N TESTLIKE=1",
+        "USER=TIBERO STATUS=LOCKED CREATED=2023-01-10 SYSTEM=Y TESTLIKE=0",
+        "USER=SYSCAT STATUS=OPEN CREATED=2023-01-10 SYSTEM=Y TESTLIKE=0",
+        "==== D-02 END ====",
+      ].join("\n"),
+    );
+    expect(processedText).not.toContain("APP_TEST");
+    expect(processedText).toContain("SYSTEM=N TESTLIKE=1");
+    expect(processedText).toContain("USER=TIBERO STATUS=LOCKED");
+    expect(processedText).toContain("USER=SYSCAT STATUS=OPEN");
+  });
+
   it("masks Remote Desktop members and Windows profile folders consistently", () => {
     const { processedText } = new MaskingSession(both).mask(
       [

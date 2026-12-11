@@ -107,3 +107,26 @@ def test_rest_computed_column_and_task_label(db: psycopg.Connection, ctx: Ctx) -
     )
     label = str(_one(db, "select private.remediation_task_label(%s)", (task,)))
     assert label.startswith("IT-0001 / PC-01") and "홍길동" not in label
+
+
+def test_asset_overview_skips_deleted_runs(db: psycopg.Connection, ctx: Ctx) -> None:
+    newer = _new_id(
+        db,
+        "insert into assessment_runs (tenant_id, title, status, created_at) "
+        "values (%s, 'PC 재진단', 'completed', now() + interval '1 minute') returning id",
+        (ctx.tenant,),
+    )
+    db.execute(
+        "insert into inspection_item_results (tenant_id, assessment_run_id, asset_id, "
+        "item_code, auto_status, final_status, calculated_risk_score) "
+        "values (%s, %s, %s, 'PC-01', 'good', 'good', 0)",
+        (ctx.tenant, newer, ctx.pc),
+    )
+    query = (
+        "select latest_run_id, vulnerable from public.get_asset_overview(%s) where asset_id = %s"
+    )
+    with as_role(db, "authenticated", ctx.owner):
+        assert db.execute(query, (ctx.tenant, ctx.pc)).fetchone() == (newer, 0)
+    db.execute("update assessment_runs set deleted_at = now() where id = %s", (newer,))
+    with as_role(db, "authenticated", ctx.owner):
+        assert db.execute(query, (ctx.tenant, ctx.pc)).fetchone() == (ctx.run, 1)

@@ -206,6 +206,19 @@ TB_SID=tibero2 bash kisa_check_tibero.sh   # 인스턴스가 여러 개면 인�
 - 수동 확인: SYS 등 기본 계정 비밀번호 변경 여부(D-01), 공용 계정(D-06), 비밀번호 해시 방식(D-08), 객체 소유자(D-20), 최신 패치(D-25, 제조사 기술지원 확인).
 - Oracle 전용 항목(리스너 비밀번호·로그, OS_ROLES, RESOURCE_LIMIT)과 MSSQL·Windows 항목은 해당없음.
 
+### Altibase (스크립트 1.0.0 이상, DBA 가 DB 서버에서 Altibase 설치 계정으로 실행)
+```
+sha256sum kisa_check_altibase.sh
+bash kisa_check_altibase.sh                          # ALTIBASE_HOME 이 잡힌 설치 계정에서
+ALTIBASE_PORT_NO=20300 bash kisa_check_altibase.sh   # 포트가 기본값이 아니면
+```
+- DB 관리자 계정(기본 SYS)과 비밀번호를 한 번 묻는다. iSQL 을 `/NOLOG` 로 띄우고 비밀번호는 표준 입력의 CONNECT 문으로만 넘긴다(명령줄·ps 에 남지 않음).
+- 메타 테이블(SYSTEM_.SYS_USERS_·SYS_GRANT_*·SYS_AUDIT_*)·V$VERSION 조회와 `altibase.properties`·파일 권한·altibase 구동 계정만 확인한다. 결과: `<호스트명>_altibase_<DB이름>_<일시>.txt`, 자산 이름은 `DB이름@호스트`.
+- **실서버 결과로 보정하지 못한 스크립트**다. 1대로 먼저 실행하고, 결과 파일에 `[ERR-` 조회 오류나 빈 구간이 있으면 알려 준다(해당 항목은 '취약(수동 확인)'으로 나온다).
+- 자동 판정: 계정별 비밀번호 정책(PASSWORD_LIMIT_FLAG·사용 기간·검증 함수·재사용·실패 잠금), 관리자급 시스템 권한, 접속 허용 IP(ACCESS_LIST 에 허용 목록 + 마지막 전체 차단 `deny, 0.0.0.0, 0.0.0.0` 이 있어야 양호), 감사 로그 디렉터리 권한, PUBLIC 객체 권한, WITH GRANT OPTION, 감사 시작·감사 조건.
+- 수동 확인: SYS 초기 비밀번호(MANAGER) 변경 여부(D-01), 공용 계정(D-06), 비밀번호 해시 방식(D-08), 객체 소유자(D-20), 최신 패치(D-25, 7.1 미만은 취약).
+- Oracle 전용 항목(리스너 비밀번호·로그, OS_ROLES, RESOURCE_LIMIT)과 MSSQL·Windows 항목은 해당없음.
+
 ### 네트워크 장비 — Cisco IOS (네트워크 담당자, 스크립트 없음)
 - 관리 PC 의 SSH 터미널에서 장비마다 아래 결과를 텍스트 파일(예: `BR-RTR-01.txt`)로 저장한다(터미널 로그 저장 기능 사용).
 ```

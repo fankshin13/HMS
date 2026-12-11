@@ -80,6 +80,7 @@ OS_LABELS = {
     "ncp": "NCP",
     "oci": "OCI",
     "tibero": "Tibero",
+    "altibase": "Altibase",
     "windows_pc": "Windows PC",
     "mysql": "MySQL",
     "mariadb": "MariaDB",

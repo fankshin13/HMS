@@ -32,6 +32,7 @@ OsType = Literal[
     "mariadb",
     "postgresql",
     "tibero",
+    "altibase",
     "aix",
     "hpux",
     "solaris",
@@ -66,6 +67,7 @@ OS_TYPES: dict[str, OsType] = {
     "MariaDB": "mariadb",
     "PostgreSQL": "postgresql",
     "Tibero": "tibero",
+    "Altibase": "altibase",
 }
 
 # Windows 컴퓨터 이름은 한글을 쓸 수 있다(예: 홍길동-PC). 다른 OS 는 영문·숫자만.

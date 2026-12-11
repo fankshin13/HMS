@@ -37,6 +37,7 @@ export const uploadResponseSchema = z.object({
             "ncp",
             "oci",
             "tibero",
+            "altibase",
             "windows_pc",
           ])
           .nullable(),

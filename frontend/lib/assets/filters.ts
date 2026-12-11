@@ -54,6 +54,7 @@ const schema = z.object({
         "ncp",
         "oci",
         "tibero",
+        "altibase",
         "windows_pc",
       ])
       .optional()

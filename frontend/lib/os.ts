@@ -23,6 +23,7 @@ export type OsType =
   | "ncp"
   | "oci"
   | "tibero"
+  | "altibase"
   | "windows_pc";
 
 export const OS_TYPES: readonly OsType[] = [
@@ -49,6 +50,7 @@ export const OS_TYPES: readonly OsType[] = [
   "ncp",
   "oci",
   "tibero",
+  "altibase",
   "windows_pc",
 ];
 
@@ -76,6 +78,7 @@ export const OS_LABELS: Record<OsType, string> = {
   ncp: "NCP",
   oci: "OCI",
   tibero: "Tibero",
+  altibase: "Altibase",
   windows_pc: "Windows PC",
 };
 
@@ -87,6 +90,7 @@ export function isDbms(os: string | null | undefined): boolean {
     "mariadb",
     "postgresql",
     "tibero",
+    "altibase",
   ].includes(os ?? "");
 }
 

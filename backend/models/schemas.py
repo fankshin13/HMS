@@ -49,6 +49,7 @@ class OsFamily(StrEnum):
     OCI = "oci"
     WINDOWS_PC = "windows_pc"
     TIBERO = "tibero"
+    ALTIBASE = "altibase"
 
 
 class AssessmentStatus(StrEnum):

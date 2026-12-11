@@ -558,6 +558,7 @@ export type Database = {
       };
       assets: {
         Row: {
+          asset_display_name: string;
           asset_no: string | null;
           availability_score: number;
           confidentiality_score: number;
@@ -2071,6 +2072,10 @@ export type Database = {
       };
       add_authorized_messenger: {
         Args: { p_name: string; p_tenant_id: string };
+        Returns: string;
+      };
+      asset_display_name: {
+        Args: { a: Database["public"]["Tables"]["assets"]["Row"] };
         Returns: string;
       };
       append_assessment_upload: {

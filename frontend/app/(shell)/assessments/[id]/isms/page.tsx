@@ -85,7 +85,7 @@ export default async function IsmsStatusPage({
     }),
     supabase
       .from("inspection_item_results")
-      .select("item_code, assets(hostname)")
+      .select("item_code, assets(hostname:asset_display_name)")
       .eq("assessment_run_id", run.id)
       .eq("final_status", "vulnerable")
       .order("item_code")

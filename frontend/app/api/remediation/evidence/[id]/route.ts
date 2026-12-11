@@ -55,7 +55,7 @@ export async function GET(
   if (task) {
     const { data: asset } = await supabase
       .from("assets")
-      .select("hostname")
+      .select("hostname:asset_display_name")
       .eq("id", task.asset_id)
       .maybeSingle();
     host = asset?.hostname ?? "";

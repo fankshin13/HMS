@@ -191,7 +191,7 @@ where b.id = %(scope)s and b.tenant_id = %(tenant)s
 
 ITEMS = """
 select a.id,
-  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  coalesce(a.label || ' (' || public.asset_display_name(a) || ')', public.asset_display_name(a)),
   a.os_type::text, a.os_version,
   a.confidentiality_score, a.integrity_score, a.availability_score,
   i.item_code, g.name, g.category::text, g.risk_level::text,
@@ -203,7 +203,7 @@ select a.id,
 from {results} i
 join public.assets a on a.id = i.asset_id
 join public.compliance_guidelines g on g.item_code = i.item_code
-order by a.hostname, a.id, i.item_code
+order by public.asset_display_name(a), a.id, i.item_code
 """
 
 ASSET_ERRORS = """
@@ -215,7 +215,7 @@ group by l.asset_id
 
 OVERRIDES = """
 select o.created_at,
-  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  coalesce(a.label || ' (' || public.asset_display_name(a) || ')', public.asset_display_name(a)),
   i.item_code, g.name, o.previous_status::text,
   o.new_status::text, o.override_reason, u.name, u.email
 from public.override_audit_logs o
@@ -228,7 +228,7 @@ order by o.created_at, a.hostname, i.item_code
 
 QUARANTINED = """
 select l.file_name,
-  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  coalesce(a.label || ' (' || public.asset_display_name(a) || ')', public.asset_display_name(a)),
   l.quarantined_error_lines, l.error_details
 from {logs} l
 left join public.assets a on a.id = l.asset_id
@@ -282,7 +282,7 @@ group by m.control_code
 
 ISMS_FINDINGS = """
 select m.control_code,
-  coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+  coalesce(a.label || ' (' || public.asset_display_name(a) || ')', public.asset_display_name(a)),
   r.item_code, g.name, t.status::text, t.due_date,
   coalesce(t.status in ('open', 'in_progress')
     and t.due_date < (now() at time zone 'Asia/Seoul')::date, false)
@@ -298,7 +298,8 @@ order by m.control_code, a.hostname, r.item_code
 """
 
 ISMS_OVERDUE = """
-select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+select coalesce(a.label || ' (' || public.asset_display_name(a) || ')',
+  public.asset_display_name(a)),
   r.item_code, g.name, t.status::text, t.due_date
 from {results} r
 join public.assets a on a.id = r.asset_id

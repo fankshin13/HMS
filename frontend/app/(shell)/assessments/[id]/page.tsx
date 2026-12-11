@@ -45,7 +45,7 @@ export const metadata: Metadata = { title: "진단 결과" };
 
 // 타입 추론을 위해 하나의 문자열 리터럴로 둔다
 const ITEM_SELECT =
-  "id, item_code, final_status, stdout_snippet, raw_log_start_line, raw_log_end_line, assets(hostname), compliance_guidelines!inner(name, category, risk_level, good_condition, vulnerable_condition, remediation_guide)";
+  "id, item_code, final_status, stdout_snippet, raw_log_start_line, raw_log_end_line, assets(hostname:asset_display_name), compliance_guidelines!inner(name, category, risk_level, good_condition, vulnerable_condition, remediation_guide)";
 
 const tabSchema = z.enum(["items", "quarantine"]).catch("items");
 
@@ -197,7 +197,7 @@ export default async function AssessmentPage({
   const { data: logs, error: logsError } = await supabase
     .from("diagnostic_logs")
     .select(
-      "id, file_name, asset_id, parse_status, quarantined_error_lines, error_details, script_version, assets(hostname, os_type)",
+      "id, file_name, asset_id, parse_status, quarantined_error_lines, error_details, script_version, assets(hostname:asset_display_name, os_type)",
     )
     .eq("assessment_run_id", id)
     .order("file_name");

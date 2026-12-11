@@ -60,7 +60,7 @@ export default async function AssetsPage({
     }),
     supabase
       .from("assets")
-      .select("id, schedule_interval_months, schedule_excluded")
+      .select("id, hostname, schedule_interval_months, schedule_excluded")
       .eq("tenant_id", membership.tenantId),
   ]);
   if (assets.error || policy.error || schedule.error || overrides.error) {
@@ -81,10 +81,18 @@ export default async function AssetsPage({
   const isOwner = membership.role === "owner";
   const scheduleById = new Map(schedule.data.map((s) => [s.asset_id, s]));
   const overrideById = new Map(overrides.data.map((o) => [o.id, o]));
-  const rows = assets.data.map((a) => ({
-    ...a,
-    schedule_status: scheduleById.get(a.asset_id)?.schedule_status,
-  }));
+  // PC 는 자산번호로 표시하고, 실제 컴퓨터 이름은 소유자·작업자에게만 보조로 보인다(실명 포함 가능)
+  const rows = assets.data.map((a) => {
+    const computerName = overrideById.get(a.asset_id)?.hostname;
+    return {
+      ...a,
+      computer_name:
+        canEdit && computerName && computerName !== a.hostname
+          ? computerName
+          : null,
+      schedule_status: scheduleById.get(a.asset_id)?.schedule_status,
+    };
+  });
   const filters = parseAssetFilters(await searchParams);
   const filtered = filterAssets(rows, filters, thresholds);
   const { items: pageItems, page, pages } = paginate(filtered, filters.page);
@@ -183,6 +191,11 @@ export default async function AssetsPage({
                         >
                           {asset.hostname}
                         </span>
+                        {asset.computer_name && (
+                          <span className="ml-2 text-caption font-normal text-muted-foreground">
+                            컴퓨터 이름 {asset.computer_name}
+                          </span>
+                        )}
                         <span
                           className={`ml-2 text-body font-normal text-muted-foreground ${asset.ip_address ? "font-mono" : ""}`}
                         >

@@ -77,7 +77,7 @@ export default async function RemediationPage({
       .eq("tenant_id", membership.tenantId),
     supabase
       .from("assets")
-      .select("id, hostname, ip_address, department")
+      .select("id, hostname:asset_display_name, ip_address, department")
       .eq("tenant_id", membership.tenantId),
     supabase
       .from("remediation_tasks")

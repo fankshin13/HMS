@@ -87,6 +87,8 @@ export type FilterableAsset = {
   tags?: string[];
   department?: string | null;
   asset_no?: string | null;
+  /** 실제 컴퓨터 이름(표시 이름과 다를 때, 소유자·작업자 화면에서만 채움) */
+  computer_name?: string | null;
   os_type: string;
   vulnerable: number;
   max_risk_score: number | string;
@@ -148,6 +150,7 @@ export function filterAssets<T extends FilterableAsset>(
         asset.label ?? "",
         asset.department ?? "",
         asset.asset_no ?? "",
+        asset.computer_name ?? "",
         ...(asset.tags ?? []),
       ].some((value) => value.toLowerCase().includes(q))
     )

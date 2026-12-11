@@ -222,11 +222,11 @@ def test_report_data_uses_report_settings(conn: psycopg.Connection) -> None:
     PILImage.new("RGB", (300, 80), (10, 10, 10)).save(logo, format="JPEG")
     conn.execute(
         "insert into report_settings (tenant_id, company_name, classification, logo, "
-        "logo_content_type) values (%s, '교촌에프앤비', '', %s, 'image/jpeg')",
+        "logo_content_type) values (%s, '한빛상사', '', %s, 'image/jpeg')",
         (run.tenant, logo.getvalue()),
     )
     data = load_report_data(conn, run.run, run.tenant, NOW)
-    assert (data.organization, data.classification) == ("교촌에프앤비", "")
+    assert (data.organization, data.classification) == ("한빛상사", "")
     assert data.logo_png and data.logo_png.startswith(b"\x89PNG")
 
 

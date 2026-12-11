@@ -57,7 +57,7 @@ export const WINDOWS_PROFILE_REGEX =
 export const PC_PROFILE_REGEX =
   /\b((?:SCREENSAVER|AUTOPLAY|IE_CACHE)=)([A-Za-z0-9_.$#가-힣-]+)/g;
 
-// 한글 실명(2~4글자)은 가명 대신 가운데 글자만 가린다(신현민 → 신*민, 남궁민수 → 남**수)
+// 한글 실명(2~4글자)은 가명 대신 가운데 글자만 가린다(홍길동 → 홍*동, 남궁민수 → 남**수)
 const HANGUL_NAME = /^[가-힣]{2,4}$/;
 
 export function maskKoreanName(name: string): string {

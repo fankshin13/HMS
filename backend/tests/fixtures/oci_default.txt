@@ -1,5 +1,5 @@
-[START] OS=OCI HOSTNAME=oci-kyochon DATE=2026-12-04T05:33:22+0000 SCRIPT=kisa_check_oci VERSION=1.0.1
-[INFO] DISTRO=OCI tenancy kyochon home ap-seoul-1 regions 2 compartments 3
+[START] OS=OCI HOSTNAME=oci-example DATE=2026-12-04T05:33:22+0000 SCRIPT=kisa_check_oci VERSION=1.0.1
+[INFO] DISTRO=OCI tenancy example home ap-seoul-1 regions 2 compartments 3
 
 ==== CA-01 BEGIN ====
 $ oci identity-domains users list / oci iam user list (미사용 기준 90일)

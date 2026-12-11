@@ -261,29 +261,29 @@ def _footer_xml(docx: bytes) -> str:
 def test_branding_on_cover_header_and_footer() -> None:
     data = replace(
         sample(2),
-        organization="교촌에프앤비",
+        organization="한빛상사",
         classification="대외비",
         logo_png=normalize_logo(_logo_png()),
     )
     for kind in REPORT_TYPES:
         doc = BUILDERS[kind](data)
-        assert doc.header == "교촌에프앤비 · 2026 하반기 정기 진단"
-        assert doc.footer == "교촌에프앤비 · 대외비"
+        assert doc.header == "한빛상사 · 2026 하반기 정기 진단"
+        assert doc.footer == "한빛상사 · 대외비"
         docx = build_docx(doc)
         footer = _footer_xml(docx)
-        assert "교촌에프앤비 · 대외비 · " in footer and "NUMPAGES" in footer
+        assert "한빛상사 · 대외비 · " in footer and "NUMPAGES" in footer
         with zipfile.ZipFile(io.BytesIO(docx)) as archive:
             assert any(n.startswith("word/media/") for n in archive.namelist())
-        assert ("회사", "교촌에프앤비") in next(b for b in doc.blocks if isinstance(b, Cover)).meta
+        assert ("회사", "한빛상사") in next(b for b in doc.blocks if isinstance(b, Cover)).meta
     html = to_html(detailed(data))
-    assert 'content: "교촌에프앤비 · 대외비 · " counter(page)' in html
+    assert 'content: "한빛상사 · 대외비 · " counter(page)' in html
     assert '<div class="mark">대외비</div>' in html and 'class="logo"' in html
 
 
 def test_empty_classification_is_omitted() -> None:
-    data = replace(sample(2), organization="교촌", classification="")
+    data = replace(sample(2), organization="한빛", classification="")
     doc = summary(data)
-    assert doc.footer == "교촌"
+    assert doc.footer == "한빛"
     cover = next(b for b in doc.blocks if isinstance(b, Cover))
     assert cover.classification == "" and cover.logo_png is None
     assert 'class="mark"' not in to_html(doc)
@@ -309,7 +309,7 @@ def test_normalize_logo_rejects_bad_images_and_shrinks_big_ones() -> None:
 
 
 def test_pdf_with_logo_is_generated() -> None:
-    data = replace(sample(2), organization="교촌에프앤비", logo_png=normalize_logo(_logo_png()))
+    data = replace(sample(2), organization="한빛상사", logo_png=normalize_logo(_logo_png()))
     assert build_pdf(summary(data)).startswith(b"%PDF")
 
 

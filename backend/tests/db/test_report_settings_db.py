@@ -32,17 +32,15 @@ def test_owner_saves_name_and_classification(
     tenant, owner, operator, _ = team
     with as_role(db, "authenticated", owner):
         db.execute(
-            "select public.save_report_settings(%s, %s, %s)", (tenant, "  교촌에프앤비  ", "대외비")
+            "select public.save_report_settings(%s, %s, %s)", (tenant, "  한빛상사  ", "대외비")
         )
         db.execute("select public.save_report_settings(%s, %s, %s)", (tenant, "", ""))
-        db.execute(
-            "select public.save_report_settings(%s, %s, %s)", (tenant, "교촌에프앤비", "내부용")
-        )
+        db.execute("select public.save_report_settings(%s, %s, %s)", (tenant, "한빛상사", "내부용"))
     with as_role(db, "authenticated", operator):
         row = db.execute(
             "select company_name, classification, updated_by is not null from report_settings"
         ).fetchone()
-    assert row == ("교촌에프앤비", "내부용", True)
+    assert row == ("한빛상사", "내부용", True)
 
 
 def test_non_owner_cannot_change(db: psycopg.Connection, team: tuple[uuid.UUID, ...]) -> None:

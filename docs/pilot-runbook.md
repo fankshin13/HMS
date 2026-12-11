@@ -219,6 +219,17 @@ ALTIBASE_PORT_NO=20300 bash kisa_check_altibase.sh   # 포트가 기본값이 �
 - 수동 확인: SYS 초기 비밀번호(MANAGER) 변경 여부(D-01), 공용 계정(D-06), 비밀번호 해시 방식(D-08), 객체 소유자(D-20), 최신 패치(D-25, 7.1 미만은 취약).
 - Oracle 전용 항목(리스너 비밀번호·로그, OS_ROLES, RESOURCE_LIMIT)과 MSSQL·Windows 항목은 해당없음.
 
+### Db2 (스크립트 1.0.0 이상, DBA 가 DB 서버에서 인스턴스 소유 계정으로 실행)
+```
+sha256sum kisa_check_db2.sh
+bash kisa_check_db2.sh SAMPLE      # 인스턴스 소유 계정(예: db2inst1)에서, DB 마다 실행
+```
+- 비밀번호를 묻지 않는다. 인스턴스 소유 계정의 로컬 접속(암묵적 인증)으로 `SYSCAT` 카탈로그·`get dbm/db cfg`·`db2audit describe` 를 조회하고 `~/sqllib` 파일 권한·db2sysc 구동 계정을 확인한다. 결과: `<호스트명>_db2_<DB이름>_<일시>.txt`, 자산 이름은 `DB이름@호스트`.
+- **실서버 결과로 보정하지 못한 스크립트**다. 1대로 먼저 실행하고, 결과 파일에 `SQLnnnnN` 오류나 빈 구간이 있으면 알려 준다(해당 항목은 '취약(수동 확인)'으로 나온다).
+- Db2 는 비밀번호를 OS·LDAP 에서 관리하므로 비밀번호 정책·해시·실패 잠금(D-03·05·08·09)은 '해당없음'이며 같은 서버의 Unix 진단(U-항목) 결과로 판정한다.
+- 자동 판정: 테스트 계정 권한, DBADM·SECADM 등 관리 권한, 카탈로그 PUBLIC 조회(RESTRICTIVE 미사용 DB 기본값), PUBLIC 의 CREATETAB·BINDADD·IMPLICIT_SCHEMA, 클라이언트 인증(AUTHENTICATION=CLIENT), 감사 시작·범주·정책, 감사 디렉터리·설정 파일 권한, GRANT OPTION.
+- 수동 확인: 설치 OS 계정 비밀번호(D-01), 공용 계정(D-06), 접속 IP 제한(D-10, Db2 자체 기능 없음 — 방화벽 확인), 객체 소유자(D-20), 최신 Mod Pack(D-25, 11.1 이하는 취약).
+
 ### 네트워크 장비 — Cisco IOS (네트워크 담당자, 스크립트 없음)
 - 관리 PC 의 SSH 터미널에서 장비마다 아래 결과를 텍스트 파일(예: `BR-RTR-01.txt`)로 저장한다(터미널 로그 저장 기능 사용).
 ```

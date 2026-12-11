@@ -219,6 +219,21 @@ const DEFINITIONS = [
     notice: PILOT_UNVERIFIED,
   },
   {
+    os: "db2",
+    title: "Db2 점검 스크립트",
+    supported:
+      "Db2 11.5·12.1 (Linux·Unix), 인스턴스 소유 OS 계정으로 실행(비밀번호 입력 없음, DB 마다 1회)",
+    fileName: "kisa_check_db2.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "DB 서버에서 인스턴스 소유 계정(예: db2inst1)으로 실행(조회만)",
+        command: `bash ${file} SAMPLE   # SAMPLE 대신 점검할 DB 이름`,
+      },
+    ],
+    notice: PILOT_UNVERIFIED,
+  },
+  {
     os: "postgresql",
     title: "PostgreSQL 점검 스크립트",
     supported: "PostgreSQL 14 이상 (Linux), postgres OS 계정 peer 인증",

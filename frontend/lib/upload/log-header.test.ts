@@ -234,6 +234,19 @@ describe("스크립트 버전", () => {
     });
   });
 
+  it("identifies Db2 results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/db2_hardened.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "SAMPLE@db-db201",
+      osType: "db2",
+      scriptVersion: "1.0.0",
+    });
+  });
+
   it("identifies Windows PC results from the backend fixture", async () => {
     const { readFileSync } = await import("node:fs");
     const fixtures = `${__dirname}/../../../backend/tests/fixtures`;

@@ -21,7 +21,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata: Metadata = { title: "접속·작업 기록" };
 
 const DESCRIPTION =
-  "로그인, 보고서 다운로드, 원본 파기, 판정 변경, 조치 과제 변경 기록을 최신순으로 보여 줍니다. 기록은 수정·삭제할 수 없으며 자동으로 지우지 않습니다. 감사 대응용으로 CSV(엑셀) 파일로 내려받을 수 있고, 내려받은 기록도 남습니다.";
+  "로그인, 보고서 다운로드, 원본 파기, 판정 변경, 조치 과제 변경, 진단 차수 삭제, 자산 합치기, 추가 업로드, 자산 대장 가져오기 기록을 최신순으로 보여 줍니다. 기록은 수정·삭제할 수 없으며 자동으로 지우지 않습니다. 감사 대응용으로 CSV(엑셀) 파일로 내려받을 수 있고, 내려받은 기록도 남습니다.";
 
 const PERIOD_LABELS: Record<string, string> = {
   "7": "최근 7일",

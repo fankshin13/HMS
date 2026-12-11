@@ -1,4 +1,4 @@
-import { ClipboardList, Layers, Plus } from "lucide-react";
+import { ClipboardList, Layers, Plus, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { z } from "zod";
@@ -83,6 +83,13 @@ export default async function AssessmentsPage({
             >
               <Layers aria-hidden="true" className="size-4" />
               진단 묶음
+            </Link>
+            <Link
+              href="/assessments/deleted"
+              className={buttonStyles.secondary}
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+              삭제된 차수
             </Link>
             {newAssessment}
           </div>

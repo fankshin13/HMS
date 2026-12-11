@@ -2388,6 +2388,22 @@ export type Database = {
           user_id: string;
         }[];
       };
+      list_deleted_runs: {
+        Args: { p_limit?: number; p_offset?: number; p_tenant_id: string };
+        Returns: {
+          deleted_at: string;
+          deleted_by_name: string;
+          log_count: number;
+          reason: string;
+          removed_bundle_count: number;
+          repointed_task_count: number;
+          result_count: number;
+          run_created_at: string;
+          run_id: string;
+          title: string;
+          total: number;
+        }[];
+      };
       merge_assets: {
         Args: {
           p_apply: boolean;

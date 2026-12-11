@@ -159,3 +159,92 @@ def test_access_logs_are_append_only(db: psycopg.Connection, ws: Ws) -> None:
         )
     with as_role(db, "authenticated", ws.operator):
         assert _one(db, "select count(*) from access_logs") == 0  # 소유자만 조회
+
+
+def test_trail_includes_run_delete_merge_append_and_import(db: psycopg.Connection, ws: Ws) -> None:
+    op_user = _one(db, "select id from users where auth_user_id = %s", (ws.operator,))
+    asset = _new_id(
+        db,
+        "insert into assets (tenant_id, hostname, os_type) values (%s, 'web-02', 'linux') "
+        "returning id",
+        (ws.tenant,),
+    )
+    db.execute(
+        "insert into assessment_run_deletions (tenant_id, assessment_run_id, actor_user_id, "
+        "reason, result_count, log_count, repointed_task_count, removed_bundle_count) "
+        "values (%s, %s, %s, '중복 업로드', 18, 1, 7, 0)",
+        (ws.tenant, ws.run, op_user),
+    )
+    db.execute(
+        "insert into asset_merges (tenant_id, merged_by, source_hostname, source_os_type, "
+        "target_asset_id, target_hostname, results_moved, logs_moved, tasks_moved, tasks_merged) "
+        "values (%s, %s, 'WEB-02', 'linux', %s, 'web-02', 5, 1, 2, 1)",
+        (ws.tenant, op_user, asset),
+    )
+    db.execute(
+        "insert into assessment_run_appends (tenant_id, assessment_run_id, uploaded_by, "
+        "file_sha256, log_count, asset_count) values (%s, %s, %s, %s, 3, 2)",
+        (ws.tenant, ws.run, op_user, "a" * 64),
+    )
+    db.execute(
+        "insert into asset_register_imports (tenant_id, imported_by, file_name, sheet_name, kind, "
+        "inserted, updated, unchanged, skipped) values (%s, %s, '대장.xlsx', '서버', 'server', "
+        "4, 3, 2, 1)",
+        (ws.tenant, op_user),
+    )
+    categories = {r[1]: (r[2], r[3], r[4]) for r in _trail(db, ws)}
+    assert categories["run_delete"] == (
+        "operator 사용자",
+        "정기 진단",
+        "판정 18건·결과 파일 1개 제외, 조치 과제 7건 재반영, 묶음 0개에서 빠짐 / 사유: 중복 업로드",
+    )
+    assert categories["asset_merge"] == (
+        "operator 사용자",
+        "WEB-02 → web-02",
+        "판정 5건·결과 파일 1개 이동, 조치 과제 2건 이동·1건 합침",
+    )
+    assert categories["run_append"] == (
+        "operator 사용자",
+        "정기 진단",
+        "결과 파일 3개(자산 2대) 추가",
+    )
+    assert categories["asset_import"] == (
+        "operator 사용자",
+        "대장.xlsx [서버]",
+        "서버 대장: 새로 4건, 변경 3건, 그대로 2건, 건너뜀 1건",
+    )
+    only = _trail(db, ws, "run_delete")
+    assert len(only) == 1 and only[0][6] == 1
+
+
+DELETED = (
+    "select title, deleted_by_name, reason, result_count, repointed_task_count, total "
+    "from public.list_deleted_runs(%s)"
+)
+
+
+@pytest.mark.parametrize("actor", ["owner", "operator", "viewer"])
+def test_members_list_deleted_runs(db: psycopg.Connection, ws: Ws, actor: str) -> None:
+    op_user = _one(db, "select id from users where auth_user_id = %s", (ws.operator,))
+    db.execute(
+        "insert into assessment_run_deletions (tenant_id, assessment_run_id, actor_user_id, "
+        "reason, result_count, log_count, repointed_task_count, removed_bundle_count) "
+        "values (%s, %s, %s, '잘못 올림', 4, 1, 0, 0)",
+        (ws.tenant, ws.run, op_user),
+    )
+    db.execute(
+        "update assessment_runs set deleted_at = now(), deleted_by = %s where id = %s",
+        (op_user, ws.run),
+    )
+    with as_role(db, "authenticated", getattr(ws, actor)):
+        assert db.execute("select count(*) from assessment_runs").fetchone() == (0,)
+        rows = db.execute(DELETED, (ws.tenant,)).fetchall()
+    assert rows == [("정기 진단", "operator 사용자", "잘못 올림", 4, 0, 1)]
+
+
+def test_outsider_cannot_list_deleted_runs(db: psycopg.Connection, ws: Ws) -> None:
+    with (
+        as_role(db, "authenticated", ws.outsider),
+        expect_error(db, errors.InsufficientPrivilege),
+    ):
+        db.execute(DELETED, (ws.tenant,))

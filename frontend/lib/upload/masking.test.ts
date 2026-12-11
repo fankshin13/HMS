@@ -167,6 +167,28 @@ describe("MaskingSession", () => {
     expect(processedText).toContain("USER=SYSCAT STATUS=OPEN");
   });
 
+  it("keeps Altibase system accounts and masks object owners", () => {
+    const { processedText } = new MaskingSession(both).mask(
+      [
+        "[START] OS=Altibase HOSTNAME=mydb@db-alt01 DATE=2026-12-11T09:00:00+0900 SCRIPT=kisa_check_altibase VERSION=1.0.0",
+        "==== D-02 BEGIN ====",
+        "USER=APP_TEST STATUS=OPEN CREATED=2024-05-11 SYSTEM=N TESTLIKE=1",
+        "USER=SYSTEM_ STATUS=OPEN CREATED=2023-01-10 SYSTEM=Y TESTLIKE=0",
+        "==== D-02 END ====",
+        "==== D-18 BEGIN ====",
+        "PUBLIC_GRANT=1 OBJECT=APP_OWNER.ORDERS PRIV=SELECT",
+        "==== D-18 END ====",
+        "==== D-21 BEGIN ====",
+        "GRANTEE=APP_TEST OBJECT=APP_OWNER.ORDERS PRIV=SELECT",
+        "==== D-21 END ====",
+      ].join("\n"),
+    );
+    expect(processedText).not.toMatch(/APP_TEST|APP_OWNER/);
+    expect(processedText).toContain("SYSTEM=N TESTLIKE=1");
+    expect(processedText).toContain("USER=SYSTEM_ STATUS=OPEN");
+    expect(processedText).toMatch(/OBJECT=MASKED_USER_\d+\.ORDERS/);
+  });
+
   it("masks Remote Desktop members and Windows profile folders consistently", () => {
     const { processedText } = new MaskingSession(both).mask(
       [

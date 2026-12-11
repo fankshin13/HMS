@@ -221,6 +221,19 @@ describe("스크립트 버전", () => {
     });
   });
 
+  it("identifies Altibase results from the backend fixture", async () => {
+    const { readFileSync } = await import("node:fs");
+    const fixtures = `${__dirname}/../../../backend/tests/fixtures`;
+    expect(
+      parseLog(readFileSync(`${fixtures}/altibase_default.txt`, "utf-8")),
+    ).toMatchObject({
+      parseStatus: "success",
+      hostname: "mydb@db-alt01",
+      osType: "altibase",
+      scriptVersion: "1.0.0",
+    });
+  });
+
   it("identifies Windows PC results from the backend fixture", async () => {
     const { readFileSync } = await import("node:fs");
     const fixtures = `${__dirname}/../../../backend/tests/fixtures`;

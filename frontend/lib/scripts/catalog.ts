@@ -204,6 +204,21 @@ const DEFINITIONS = [
     notice: PILOT_UNVERIFIED,
   },
   {
+    os: "altibase",
+    title: "Altibase 점검 스크립트",
+    supported:
+      "Altibase 7.1 이상 (Linux·Unix), Altibase 설치 OS 계정으로 실행(DB 관리자 비밀번호 1회 입력)",
+    fileName: "kisa_check_altibase.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "DB 서버에서 Altibase 설치 계정으로 실행(조회만)",
+        command: `bash ${file}   # 포트가 기본값이 아니면: ALTIBASE_PORT_NO=20300 bash ${file}`,
+      },
+    ],
+    notice: PILOT_UNVERIFIED,
+  },
+  {
     os: "postgresql",
     title: "PostgreSQL 점검 스크립트",
     supported: "PostgreSQL 14 이상 (Linux), postgres OS 계정 peer 인증",

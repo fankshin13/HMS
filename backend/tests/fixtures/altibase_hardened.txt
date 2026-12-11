@@ -1,0 +1,122 @@
+[START] OS=Altibase HOSTNAME=mydb@db-alt01 DATE=2026-12-11T09:00:00+0900 SCRIPT=kisa_check_altibase VERSION=1.0.0
+[INFO] DB_VERSION=7.3.0.0.5
+[INFO] INSTANCE=mydb
+[INFO] DISTRO=Rocky Linux 9.4 (Blue Onyx)
+==== D-01 BEGIN ====
+DEFAULT_USER=SYS STATUS=OPEN
+DEFAULT_USER=SYSTEM_ STATUS=OPEN
+PROPERTY=REMOTE_SYSDBA_ENABLE VALUE=0
+==== D-01 END ====
+
+==== D-02 BEGIN ====
+USER=APP_USER STATUS=OPEN CREATED=2023-02-01 SYSTEM=N TESTLIKE=0
+USER=SYS STATUS=OPEN CREATED=2023-01-10 SYSTEM=Y TESTLIKE=0
+USER=SYSTEM_ STATUS=OPEN CREATED=2023-01-10 SYSTEM=Y TESTLIKE=0
+==== D-02 END ====
+
+==== D-03 BEGIN ====
+USER=APP_USER LIMIT_FLAG=T LIFE_TIME=90 VERIFY=PW_VERIFY
+==== D-03 END ====
+
+==== D-04 BEGIN ====
+==== D-04 END ====
+
+==== D-05 BEGIN ====
+USER=APP_USER LIMIT_FLAG=T REUSE_TIME=365 REUSE_MAX=10
+==== D-05 END ====
+
+==== D-06 BEGIN ====
+USER=APP_USER
+==== D-06 END ====
+
+==== D-07 BEGIN ====
+$ ps -eo user,args (altibase 서버 프로세스 구동 계정)
+PROCESS_USER=nobody CMD=altibase
+==== D-07 END ====
+
+==== D-08 BEGIN ====
+$ altibase -v (비밀번호 해시 방식은 제품 버전으로 판단)
+==== D-08 END ====
+
+==== D-09 BEGIN ====
+USER=APP_USER LIMIT_FLAG=T FAILED_LOGIN_ATTEMPTS=5
+==== D-09 END ====
+
+==== D-10 BEGIN ====
+$ altibase.properties (ACCESS_LIST·ACCESS_LIST_FILE)
+PROPERTIES_FILE=FOUND
+ACCESS_LIST=permit,10.10.20.0,255.255.255.0
+ACCESS_LIST=permit,10.10.30.15,255.255.255.255
+ACCESS_LIST=deny,0.0.0.0,0.0.0.0
+==== D-10 END ====
+
+==== D-11 BEGIN ====
+==== D-11 END ====
+
+==== D-12 BEGIN ====
+NOT_APPLICABLE=리스너 비밀번호는 Oracle 대상(Altibase 는 리스너가 서버 프로세스에 포함)
+==== D-12 END ====
+
+==== D-13 BEGIN ====
+NOT_APPLICABLE=ODBC/OLE-DB 데이터 소스 점검은 Windows OS 대상
+==== D-13 END ====
+
+==== D-14 BEGIN ====
+$ ls -l 주요 설정·접속 정보 파일
+FILE_PERM=-rw------- OWNER=altibase GROUP=dba PATH=/opt/altibase/conf/altibase.properties
+FILE_PERM=drwxr-x--- OWNER=altibase GROUP=dba PATH=/opt/altibase/conf
+FILE_PERM=-rwxr-xr-x OWNER=altibase GROUP=dba PATH=/opt/altibase/bin/altibase
+FILE_PERM=-rwxr-xr-x OWNER=altibase GROUP=dba PATH=/opt/altibase/bin/isql
+==== D-14 END ====
+
+==== D-15 BEGIN ====
+NOT_APPLICABLE=리스너 로그·trace 파일 점검은 Oracle 리스너(listener.ora) 대상
+==== D-15 END ====
+
+==== D-16 BEGIN ====
+NOT_APPLICABLE=Windows 인증 모드는 MSSQL 대상
+==== D-16 END ====
+
+==== D-17 BEGIN ====
+$ ls -ld 감사 로그 디렉터리(AUDIT_LOG_DIR)
+FILE_PERM=drwxr-x--- OWNER=altibase GROUP=dba PATH=/opt/altibase/audit
+==== D-17 END ====
+
+==== D-18 BEGIN ====
+==== D-18 END ====
+
+==== D-19 BEGIN ====
+NOT_APPLICABLE=OS_ROLES·REMOTE_OS_AUTHENT·REMOTE_OS_ROLES 는 Oracle 파라미터(Altibase 는 OS 인증 없음)
+==== D-19 END ====
+
+==== D-20 BEGIN ====
+OWNER=APP_USER OBJECTS=42
+==== D-20 END ====
+
+==== D-21 BEGIN ====
+==== D-21 END ====
+
+==== D-22 BEGIN ====
+NOT_APPLICABLE=RESOURCE_LIMIT 은 Oracle 파라미터
+==== D-22 END ====
+
+==== D-23 BEGIN ====
+NOT_APPLICABLE=xp_cmdshell 은 MSSQL 대상
+==== D-23 END ====
+
+==== D-24 BEGIN ====
+NOT_APPLICABLE=Registry Procedure 는 MSSQL 대상
+==== D-24 END ====
+
+==== D-25 BEGIN ====
+PRODUCT_VERSION=7.3.0.0.5 PRODUCT_TIME=2025-09-30
+==== D-25 END ====
+
+==== D-26 BEGIN ====
+AUDIT_STARTED=1
+AUDIT_OPTIONS=4
+$ altibase.properties (AUDIT_OUTPUT_METHOD·AUDIT_LOG_DIR)
+PROPERTY=AUDIT_OUTPUT_METHOD VALUE=0
+==== D-26 END ====
+
+[END]

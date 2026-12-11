@@ -2632,7 +2632,8 @@ export type Database = {
         | "ncp"
         | "oci"
         | "windows_pc"
-        | "tibero";
+        | "tibero"
+        | "altibase";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         | "open"
@@ -2822,6 +2823,7 @@ export const Constants = {
         "oci",
         "windows_pc",
         "tibero",
+        "altibase",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

@@ -261,13 +261,13 @@ def test_operator_sets_label_and_tags(db: psycopg.Connection, ws: Ws) -> None:
     """라벨은 공백을 정리하고, 태그는 공백 정리·대소문자 무시 중복 제거·입력 순서를 지킨다."""
     tags = ["  csp:aws ", "env:prd", "CSP:AWS", "", "부서:IT  운영"]
     with as_role(db, "authenticated", ws.operator):
-        result = _one(db, LABEL, (ws.asset, "  교촌 운영 AWS  ", tags))
+        result = _one(db, LABEL, (ws.asset, "  본사 운영 AWS  ", tags))
         rows = db.execute(
             "select label, tags from get_asset_overview(%s) where asset_id = %s",
             (ws.tenant, ws.asset),
         ).fetchall()
-    assert isinstance(result, dict) and result["label"] == "교촌 운영 AWS"
-    assert rows == [("교촌 운영 AWS", ["csp:aws", "env:prd", "부서:IT 운영"])]
+    assert isinstance(result, dict) and result["label"] == "본사 운영 AWS"
+    assert rows == [("본사 운영 AWS", ["csp:aws", "env:prd", "부서:IT 운영"])]
     with as_role(db, "authenticated", ws.operator):
         _one(db, LABEL, (ws.asset, "", []))
         cleared = db.execute("select label, tags from assets where id = %s", (ws.asset,)).fetchone()

@@ -15,10 +15,10 @@ describe("reportSettingsSchema", () => {
   it("trims and accepts blank values", () => {
     expect(
       reportSettingsSchema.parse({
-        companyName: "  교촌에프앤비 ",
+        companyName: "  한빛상사 ",
         classification: "",
       }),
-    ).toEqual({ companyName: "교촌에프앤비", classification: "" });
+    ).toEqual({ companyName: "한빛상사", classification: "" });
   });
   it("rejects control characters and long values", () => {
     expect(
@@ -69,8 +69,8 @@ describe("previewLines", () => {
     expect(previewLines("", "", "HMS R&D센터").footer).toBe(
       "HMS R&D센터 · 3 / 27",
     );
-    expect(previewLines("교촌에프앤비", "대외비", "HMS").footer).toBe(
-      "교촌에프앤비 · 대외비 · 3 / 27",
+    expect(previewLines("한빛상사", "대외비", "HMS").footer).toBe(
+      "한빛상사 · 대외비 · 3 / 27",
     );
   });
 });

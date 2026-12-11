@@ -39,7 +39,7 @@ BASE = TaskRow(
 
 def sample() -> RemediationReportData:
     return RemediationReportData(
-        organization="교촌에프앤비(주)",
+        organization="한빛상사(주)",
         classification="대외비",
         period_start=date(2026, 10, 1),
         period_end=date(2026, 12, 31),
@@ -115,7 +115,7 @@ def sample() -> RemediationReportData:
                 "레거시 장비",
                 "접근 제한",
                 "김민지담당",
-                "신현민",
+                "홍길동",
                 datetime(2026, 11, 2, 1, tzinfo=UTC),
                 date(2027, 11, 1),
                 True,
@@ -140,7 +140,7 @@ def test_document_sections() -> None:
     cover = doc.blocks[0]
     assert isinstance(cover, Cover) and cover.classification == "대외비"
     assert cover.subtitle == "2026년 4분기 조치 실적과 현황"
-    assert doc.footer == "교촌에프앤비(주) · 대외비"
+    assert doc.footer == "한빛상사(주) · 대외비"
     tables = [b for b in doc.blocks if isinstance(b, Table)]
     headers = [t.headers[0] for t in tables]
     assert headers[:2] == ["위험 등급", "서버"]
@@ -178,7 +178,7 @@ def test_access_review_section() -> None:
     review = AccessReviewSummary(
         status="completed",
         completed_at=datetime(2026, 12, 10, 1, tzinfo=UTC),
-        completed_by="신현민",
+        completed_by="홍길동",
         note="이상 없음",
         items=[
             ReviewItemRow(
@@ -190,7 +190,7 @@ def test_access_review_section() -> None:
                 "keep",
                 None,
                 None,
-                "신현민",
+                "홍길동",
             ),
             ReviewItemRow(
                 "퇴사자",
@@ -201,7 +201,7 @@ def test_access_review_section() -> None:
                 "deactivate",
                 None,
                 "퇴사",
-                "신현민",
+                "홍길동",
             ),
             ReviewItemRow(
                 "이열람",
@@ -212,14 +212,14 @@ def test_access_review_section() -> None:
                 "change_role",
                 "viewer",
                 "업무 변경",
-                "신현민",
+                "홍길동",
             ),
         ],
     )
     html = to_html(build(replace(sample(), access_review=review)))
     for text in (
         "9. 사용자 권한 검토",
-        "완료 (2026-12-10 10:00, 신현민)",
+        "완료 (2026-12-10 10:00, 홍길동)",
         "3명 (장기 미사용 1명)",
         "유지 1 · 역할 변경 1 · 비활성화 1",
         "역할 변경 → 열람자",

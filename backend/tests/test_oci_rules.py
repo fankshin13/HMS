@@ -33,9 +33,9 @@ def _replace_section(text: str, code: str, body: str) -> str:
 def test_header_and_all_sections() -> None:
     text = _fixture("default")
     log = parse_log(text)
-    assert text.startswith("[START] OS=OCI HOSTNAME=oci-kyochon ")
+    assert text.startswith("[START] OS=OCI HOSTNAME=oci-example ")
     assert log.os_type == "oci" and log.has_end and log.error_lines == []
-    assert log.info["DISTRO"] == ["OCI tenancy kyochon home ap-seoul-1 regions 2 compartments 3"]
+    assert log.info["DISTRO"] == ["OCI tenancy example home ap-seoul-1 regions 2 compartments 3"]
     assert sorted(_statuses(text)) == CODES
     assert parse_log(_fixture("hardened")).hostname == "kc-oci-prod"
 

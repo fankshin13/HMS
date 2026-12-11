@@ -45,7 +45,7 @@ export function LabelForm({
             defaultValue={label ?? ""}
             autoComplete="off"
             maxLength={100}
-            placeholder="예: 교촌 운영 AWS"
+            placeholder="예: 본사 운영 AWS"
             className="min-h-11 w-48 rounded-md border border-muted-foreground bg-background px-2 text-body text-foreground"
           />
         </label>

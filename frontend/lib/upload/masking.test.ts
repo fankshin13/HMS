@@ -297,21 +297,21 @@ describe("MaskingSession", () => {
   it("masks only the middle of Korean names in PC results and keeps ASCII aliases", () => {
     const { processedText, maskedUserCount } = new MaskingSession(both).mask(
       [
-        "ACCOUNT=신현민 ENABLED=True SOURCE=Local PASSWORD_EXPIRES=False",
+        "ACCOUNT=홍길동 ENABLED=True SOURCE=Local PASSWORD_EXPIRES=False",
         "ACCOUNT=pcuser ENABLED=True SOURCE=Local PASSWORD_EXPIRES=False",
-        "SHARE=문서 SPECIAL=False PATH=C:\\Users\\신현민\\Documents",
-        "IE_CACHE=신현민 PERSISTENT=1",
-        "SCREENSAVER=신현민 ACTIVE=1 SECURE=1 TIMEOUT=600 EXE=True",
+        "SHARE=문서 SPECIAL=False PATH=C:\\Users\\홍길동\\Documents",
+        "IE_CACHE=홍길동 PERSISTENT=1",
+        "SCREENSAVER=홍길동 ACTIVE=1 SECURE=1 TIMEOUT=600 EXE=True",
         "AUTOPLAY=남궁민수 NO_DRIVE_TYPE_AUTORUN=NOT_SET DISABLE_AUTOPLAY=0",
         "AUTOPLAY=김민 NO_DRIVE_TYPE_AUTORUN=NOT_SET DISABLE_AUTOPLAY=0",
         "SCREENSAVER=pcuser ACTIVE=1 SECURE=1 TIMEOUT=600 EXE=True",
       ].join("\n"),
     );
-    expect(processedText).not.toMatch(/신현민|남궁민수|pcuser/);
-    expect(processedText).toContain("ACCOUNT=신*민 ENABLED");
-    expect(processedText).toContain("C:\\Users\\신*민\\Documents");
-    expect(processedText).toContain("IE_CACHE=신*민 PERSISTENT");
-    expect(processedText).toContain("SCREENSAVER=신*민 ACTIVE");
+    expect(processedText).not.toMatch(/홍길동|남궁민수|pcuser/);
+    expect(processedText).toContain("ACCOUNT=홍*동 ENABLED");
+    expect(processedText).toContain("C:\\Users\\홍*동\\Documents");
+    expect(processedText).toContain("IE_CACHE=홍*동 PERSISTENT");
+    expect(processedText).toContain("SCREENSAVER=홍*동 ACTIVE");
     expect(processedText).toContain("AUTOPLAY=남**수 NO_DRIVE");
     expect(processedText).toContain("AUTOPLAY=김* NO_DRIVE");
     // 영문 계정은 예전처럼 가명으로, 같은 이름은 같은 가명으로

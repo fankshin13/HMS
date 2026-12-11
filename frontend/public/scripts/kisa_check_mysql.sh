@@ -12,12 +12,12 @@
 #   root 의 소켓(OS) 인증으로 접속하고, 안 되면 DB 관리자 계정 비밀번호를 한 번 묻습니다
 #   (임시 접속 설정 파일은 권한 600 으로 만들고 끝나면 지웁니다).
 #   인스턴스가 여러 개면 소켓과 이름을 지정합니다: sudo bash kisa_check_mysql.sh /run/mysqld/mysqld2.sock db2
-# SCRIPT_VERSION=1.0.0
+# SCRIPT_VERSION=1.1.0
 # =============================================================================
 set -u
 export LC_ALL=C
 
-SCRIPT_VERSION="1.0.0"
+SCRIPT_VERSION="1.1.0"
 HOST="$(hostname 2>/dev/null || uname -n)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 SOCKET="${1:-}"
@@ -79,8 +79,9 @@ if [ "$FLAVOR" = "MariaDB" ]; then
     ' SOCKET_AUTH=', IF(Priv LIKE '%unix_socket%', 1, 0),
     ' EMPTY_PASSWORD=', IF(IFNULL(JSON_VALUE(Priv, '$.authentication_string'), '') = '' AND Priv NOT LIKE '%unix_socket%', 1, 0),
     ' LOCKED=', IF(IFNULL(JSON_VALUE(Priv, '$.account_locked'), 'false') = 'true', 'Y', 'N'))
-  FROM mysql.global_priv ORDER BY User, Host"
-  ACTIVE="IFNULL(JSON_VALUE(Priv, '$.account_locked'), 'false') <> 'true'"
+  FROM mysql.global_priv WHERE IFNULL(JSON_VALUE(Priv, '$.is_role'), 'false') <> 'true' ORDER BY User, Host"
+  # 역할(PUBLIC 등, 10.11+)은 로그인할 수 없으므로 계정 점검에서 뺀다
+  ACTIVE="IFNULL(JSON_VALUE(Priv, '$.account_locked'), 'false') <> 'true' AND IFNULL(JSON_VALUE(Priv, '$.is_role'), 'false') <> 'true'"
   ACTIVE_FROM="mysql.global_priv"
 else
   ACCOUNTS="SELECT CONCAT('ACCOUNT=', IF(user = '', '(anonymous)', user), '@', host,
@@ -89,6 +90,7 @@ else
     ' EMPTY_PASSWORD=', IF(IFNULL(authentication_string, '') = '' AND IFNULL(plugin, '') <> 'auth_socket', 1, 0),
     ' LOCKED=', IFNULL(account_locked, 'N'))
   FROM mysql.user ORDER BY user, host"
+  # MySQL 역할(CREATE ROLE)은 잠긴 계정으로 만들어지므로 잠금 여부로 뺀다
   ACTIVE="IFNULL(account_locked, 'N') <> 'Y'"
   ACTIVE_FROM="mysql.user"
 fi
@@ -154,7 +156,8 @@ collect() {
 
   begin "D-10" # 원격 접속 제한
   printf '$ 모든 호스트(%%) 허용 계정, bind_address\n'
-  q "SELECT CONCAT('ANY_HOST=', IF(user='', '(anonymous)', user), '@', host) FROM mysql.user WHERE host IN ('%', '', '%.%', '%.%.%.%')"
+  q "SELECT CONCAT('ANY_HOST=', IF(User='', '(anonymous)', User), '@', Host) FROM $ACTIVE_FROM
+     WHERE Host IN ('%', '', '%.%', '%.%.%.%') AND $ACTIVE"
   q "SELECT CONCAT('BIND_ADDRESS=', IFNULL(@@bind_address, '*'))" 2>/dev/null | grep '^BIND' || true
   q "SELECT CONCAT('SKIP_NETWORKING=', @@skip_networking)" 2>/dev/null | grep '^SKIP' || true
   end "D-10"

@@ -34,6 +34,7 @@ CORE_TABLES = {
     "asset_register_imports",
     "asset_merges",
     "assessment_run_appends",
+    "assessment_run_deletions",
     "assessment_bundles",
     "assessment_bundle_runs",
     "bundle_report_jobs",

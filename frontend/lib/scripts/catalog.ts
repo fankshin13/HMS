@@ -234,6 +234,21 @@ const DEFINITIONS = [
     notice: PILOT_UNVERIFIED,
   },
   {
+    os: "cubrid",
+    title: "CUBRID 점검 스크립트",
+    supported:
+      "CUBRID 10.2·11.x (Linux), CUBRID 설치 OS 계정으로 실행(DBA 비밀번호 1회 입력, DB 마다 1회)",
+    fileName: "kisa_check_cubrid.sh",
+    steps: (file: string) => [
+      { label: "체크섬 확인", command: `sha256sum ${file}` },
+      {
+        label: "DB 서버에서 CUBRID 설치 계정으로 실행(조회만)",
+        command: `bash ${file} demodb   # demodb 대신 점검할 DB 이름`,
+      },
+    ],
+    notice: PILOT_UNVERIFIED,
+  },
+  {
     os: "postgresql",
     title: "PostgreSQL 점검 스크립트",
     supported: "PostgreSQL 14 이상 (Linux), postgres OS 계정 peer 인증",

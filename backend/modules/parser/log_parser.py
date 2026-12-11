@@ -34,6 +34,7 @@ OsType = Literal[
     "tibero",
     "altibase",
     "db2",
+    "cubrid",
     "aix",
     "hpux",
     "solaris",
@@ -70,6 +71,7 @@ OS_TYPES: dict[str, OsType] = {
     "Tibero": "tibero",
     "Altibase": "altibase",
     "DB2": "db2",
+    "CUBRID": "cubrid",
 }
 
 # Windows 컴퓨터 이름은 한글을 쓸 수 있다(예: 홍길동-PC). 다른 OS 는 영문·숫자만.

@@ -25,6 +25,7 @@ export type OsType =
   | "tibero"
   | "altibase"
   | "db2"
+  | "cubrid"
   | "windows_pc";
 
 export const OS_TYPES: readonly OsType[] = [
@@ -53,6 +54,7 @@ export const OS_TYPES: readonly OsType[] = [
   "tibero",
   "altibase",
   "db2",
+  "cubrid",
   "windows_pc",
 ];
 
@@ -82,6 +84,7 @@ export const OS_LABELS: Record<OsType, string> = {
   tibero: "Tibero",
   altibase: "Altibase",
   db2: "Db2",
+  cubrid: "CUBRID",
   windows_pc: "Windows PC",
 };
 
@@ -95,6 +98,7 @@ export function isDbms(os: string | null | undefined): boolean {
     "tibero",
     "altibase",
     "db2",
+    "cubrid",
   ].includes(os ?? "");
 }
 

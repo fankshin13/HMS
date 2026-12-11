@@ -230,6 +230,18 @@ bash kisa_check_db2.sh SAMPLE      # 인스턴스 소유 계정(예: db2inst1)�
 - 자동 판정: 테스트 계정 권한, DBADM·SECADM 등 관리 권한, 카탈로그 PUBLIC 조회(RESTRICTIVE 미사용 DB 기본값), PUBLIC 의 CREATETAB·BINDADD·IMPLICIT_SCHEMA, 클라이언트 인증(AUTHENTICATION=CLIENT), 감사 시작·범주·정책, 감사 디렉터리·설정 파일 권한, GRANT OPTION.
 - 수동 확인: 설치 OS 계정 비밀번호(D-01), 공용 계정(D-06), 접속 IP 제한(D-10, Db2 자체 기능 없음 — 방화벽 확인), 객체 소유자(D-20), 최신 Mod Pack(D-25, 11.1 이하는 취약).
 
+### CUBRID (스크립트 1.0.0 이상, DBA 가 DB 서버에서 CUBRID 설치 계정으로 실행)
+```
+sha256sum kisa_check_cubrid.sh
+bash kisa_check_cubrid.sh demodb      # CUBRID·CUBRID_DATABASES 가 잡힌 설치 계정에서, DB 마다 실행
+```
+- 먼저 DBA 가 빈 비밀번호로 접속되는지 한 번 확인하고(D-01), 막혀 있으면 DBA 비밀번호를 한 번 묻는다.
+- csql 은 일괄 실행에서 비밀번호를 `-p` 옵션으로만 받으므로, 점검이 도는 몇 초 동안 같은 서버의 다른 OS 사용자가 `ps` 로 볼 수 있다. 다른 사용자가 접속하지 않은 시간에 실행하고, 필요하면 점검 직후 DBA 비밀번호를 바꾼다.
+- 카탈로그 뷰(db_user·db_auth·db_class) 조회와 `cubrid.conf`(access_ip_control)·`cubrid_broker.conf`(ACCESS_CONTROL·SQL_LOG)·파일 권한·cub_server 구동 계정만 확인한다. 결과: `<호스트명>_cubrid_<DB이름>_<일시>.txt`, 자산 이름은 `DB이름@호스트`.
+- **실서버 결과로 보정하지 못한 스크립트**다. 1대로 먼저 실행하고, 결과 파일에 `ERROR:` 조회 오류나 빈 구간이 있으면 알려 준다.
+- 자동 판정: DBA 빈 비밀번호, 테스트 계정, DBA 그룹 구성원, 접속 IP 제한(서버 access_ip_control 또는 브로커 ACCESS_CONTROL), 시스템 테이블 권한, PUBLIC 객체 권한, GRANT OPTION, SQL 로그(감사 대신)와 그 디렉터리 권한, 설정 파일 권한.
+- 수동 확인: 비밀번호 사용 기간·복잡도·재사용·실패 잠금(D-03·05·09, 제품에 기능 없음 — 접근제어 솔루션 등 별도 통제 확인), 공용 계정(D-06), 해시 방식(D-08), 객체 소유자(D-20), 최신 패치(D-25, 9.x 이하는 취약).
+
 ### 네트워크 장비 — Cisco IOS (네트워크 담당자, 스크립트 없음)
 - 관리 PC 의 SSH 터미널에서 장비마다 아래 결과를 텍스트 파일(예: `BR-RTR-01.txt`)로 저장한다(터미널 로그 저장 기능 사용).
 ```

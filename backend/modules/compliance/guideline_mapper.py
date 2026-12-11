@@ -11,6 +11,7 @@ from modules.compliance.kisa_cloud_azure import AZURE_RULES
 from modules.compliance.kisa_cloud_ncp import NCP_RULES
 from modules.compliance.kisa_cloud_oci import OCI_RULES
 from modules.compliance.kisa_dbms_altibase import ALTIBASE_RULES
+from modules.compliance.kisa_dbms_cubrid import CUBRID_RULES
 from modules.compliance.kisa_dbms_db2 import DB2_RULES
 from modules.compliance.kisa_dbms_mssql import MSSQL_RULES
 from modules.compliance.kisa_dbms_open import MARIADB_RULES, MYSQL_RULES, POSTGRES_RULES
@@ -54,6 +55,7 @@ RULES: dict[str, list[Rule]] = {
     "tibero": TIBERO_RULES,
     "altibase": ALTIBASE_RULES,
     "db2": DB2_RULES,
+    "cubrid": CUBRID_RULES,
     "windows_pc": PC_RULES,
 }
 

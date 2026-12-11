@@ -14,6 +14,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ItemEvidence } from "@/components/assessment/item-evidence";
+import { DeleteRunButton } from "@/components/assessments/delete-run-button";
 import { ItemFilterForm } from "@/components/assessment/item-filter-form";
 import { ItemStatusBadge } from "@/components/assessment/item-status-badge";
 import { ParsingProgress } from "@/components/assessment/parsing-progress";
@@ -146,6 +147,9 @@ export default async function AssessmentPage({
             <FileText aria-hidden="true" className="size-4" />
             4종 보고서 생성·다운로드
           </Link>
+          {canUpload && !isInProgress(run.status) && (
+            <DeleteRunButton runId={id} title={run.title} />
+          )}
         </>
       }
     />

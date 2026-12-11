@@ -198,6 +198,8 @@ class AssessmentRun(Row):
     started_at: datetime | None
     completed_at: datetime | None
     raw_logs_purged_at: datetime | None = None
+    deleted_at: datetime | None = None
+    deleted_by: UUID | None = None
     created_at: datetime
     updated_at: datetime
 

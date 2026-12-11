@@ -290,6 +290,8 @@ export type Database = {
         Row: {
           completed_at: string | null;
           created_at: string;
+          deleted_at: string | null;
+          deleted_by: string | null;
           id: string;
           raw_archive_sha256: string | null;
           raw_logs_purged_at: string | null;
@@ -305,6 +307,8 @@ export type Database = {
         Insert: {
           completed_at?: string | null;
           created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
           id?: string;
           raw_archive_sha256?: string | null;
           raw_logs_purged_at?: string | null;
@@ -319,6 +323,8 @@ export type Database = {
         Update: {
           completed_at?: string | null;
           created_at?: string;
+          deleted_at?: string | null;
+          deleted_by?: string | null;
           id?: string;
           raw_archive_sha256?: string | null;
           raw_logs_purged_at?: string | null;
@@ -2127,6 +2133,10 @@ export type Database = {
         Args: { p_bundle_id: string };
         Returns: undefined;
       };
+      delete_assessment_run: {
+        Args: { p_reason: string; p_run_id: string };
+        Returns: Json;
+      };
       get_bundle_overview: {
         Args: { p_bundle_id: string };
         Returns: {
@@ -2321,6 +2331,7 @@ export type Database = {
         }[];
       };
       get_dashboard_summary: { Args: { p_tenant_id: string }; Returns: Json };
+      get_run_delete_check: { Args: { p_run_id: string }; Returns: Json };
       get_pc_overview: {
         Args: {
           p_department?: string;

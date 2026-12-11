@@ -55,7 +55,7 @@ RUNS = """
 select count(distinct r.id), count(distinct i.asset_id)
 from public.assessment_runs r
 join public.inspection_item_results i on i.assessment_run_id = r.id
-where r.tenant_id = %s and r.status = 'completed'
+where r.tenant_id = %s and r.status = 'completed' and r.deleted_at is null
   and (r.created_at at time zone 'Asia/Seoul')::date between %s and %s
 """
 

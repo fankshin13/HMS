@@ -402,10 +402,7 @@ export default async function PcOverviewPage({
                         사용부서
                       </th>
                       <th scope="col" className="px-3 py-2">
-                        호스트명
-                      </th>
-                      <th scope="col" className="px-3 py-2">
-                        자산번호
+                        자산번호(없으면 컴퓨터 이름)
                       </th>
                       {membership.role !== "viewer" && (
                         <th scope="col" className="px-3 py-2">
@@ -421,7 +418,6 @@ export default async function PcOverviewPage({
                           {departmentLabel(m.department)}
                         </td>
                         <td className="px-3 py-2 font-mono">{m.hostname}</td>
-                        <td className="px-3 py-2">{m.asset_no ?? "-"}</td>
                         {membership.role !== "viewer" && (
                           <td className="px-3 py-2">{m.user_name ?? "-"}</td>
                         )}

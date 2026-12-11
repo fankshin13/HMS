@@ -32,7 +32,7 @@ export const metadata: Metadata = { title: "진단 묶음 점검 항목" };
 
 // 타입 추론을 위해 하나의 문자열 리터럴로 둔다
 const ITEM_SELECT =
-  "id, assessment_run_id, asset_id, item_code, auto_status, final_status, calculated_risk_score, stdout_snippet, raw_log_start_line, raw_log_end_line, assets(hostname, confidentiality_score, integrity_score, availability_score), compliance_guidelines!inner(name, category, risk_level, good_condition, vulnerable_condition, remediation_guide)";
+  "id, assessment_run_id, asset_id, item_code, auto_status, final_status, calculated_risk_score, stdout_snippet, raw_log_start_line, raw_log_end_line, assets(hostname:asset_display_name, confidentiality_score, integrity_score, availability_score), compliance_guidelines!inner(name, category, risk_level, good_condition, vulnerable_condition, remediation_guide)";
 
 export default async function BundleItemsPage({
   params,

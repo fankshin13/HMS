@@ -50,7 +50,7 @@ export default async function BundleIsmsPage({
     }),
     supabase
       .rpc("bundle_results", { p_bundle_id: bundle.id })
-      .select("item_code, assets(hostname)")
+      .select("item_code, assets(hostname:asset_display_name)")
       .eq("final_status", "vulnerable")
       .order("item_code")
       .limit(MAX_VULNERABLE_ROWS),

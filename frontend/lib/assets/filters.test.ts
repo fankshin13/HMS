@@ -163,3 +163,22 @@ describe("asset labels and tags", () => {
     expect(assetsHref({ ...byTag, page: 1 }, 1)).toContain("tag=csp%3Aaws");
   });
 });
+
+describe("PC 표시 이름 검색", () => {
+  it("자산번호로 표시된 PC 를 실제 컴퓨터 이름으로도 찾는다(소유자·작업자 화면)", () => {
+    const pcs = [
+      {
+        hostname: "IT-0001",
+        computer_name: "OFFICE-PC",
+        ip_address: null,
+        os_type: "windows_pc",
+        vulnerable: 0,
+        max_risk_score: 0,
+      },
+    ];
+    for (const q of ["office", "it-0001"])
+      expect(
+        filterAssets(pcs, parseAssetFilters({ q }), thresholds),
+      ).toHaveLength(1);
+  });
+});

@@ -60,7 +60,8 @@ where r.tenant_id = %s and r.status = 'completed' and r.deleted_at is null
 """
 
 TASKS = """
-select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+select coalesce(a.label || ' (' || public.asset_display_name(a) || ')',
+  public.asset_display_name(a)),
   a.ip_address, t.item_code, g.name, t.risk_category, t.risk_score,
   t.status::text, t.due_date, (t.created_at at time zone 'Asia/Seoul')::date,
   (t.verified_at at time zone 'Asia/Seoul')::date, vr.title, u.name, t.risk_expires_on,
@@ -72,11 +73,12 @@ join public.compliance_guidelines g on g.item_code = t.item_code
 left join public.assessment_runs vr on vr.id = t.verified_run_id
 left join public.users u on u.id = t.assignee_user_id
 where t.tenant_id = %s and t.status <> 'merged'
-order by a.hostname, t.item_code
+order by public.asset_display_name(a), t.item_code
 """
 
 EVIDENCE = """
-select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+select coalesce(a.label || ' (' || public.asset_display_name(a) || ')',
+  public.asset_display_name(a)),
   t.item_code, e.file_name, e.size_bytes, e.sha256, e.note, u.name,
   e.created_at, e.voided_at, e.void_reason
 from public.remediation_evidence e
@@ -89,7 +91,8 @@ order by e.created_at
 
 # 작성일 현재 수용 중이거나 대상 기간에 승인된 위험 수용
 ACCEPTANCES = """
-select coalesce(a.label || ' (' || a.hostname || ')', a.hostname),
+select coalesce(a.label || ' (' || public.asset_display_name(a) || ')',
+  public.asset_display_name(a)),
   t.item_code, g.name, t.risk_category, r.status, r.reason,
   r.compensating_control, rq.name, ap.name, r.decided_at, r.expires_on, r.self_approved
 from public.remediation_risk_requests r

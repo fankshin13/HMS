@@ -2336,6 +2336,20 @@ export type Database = {
         }[];
       };
       get_dashboard_summary: { Args: { p_tenant_id: string }; Returns: Json };
+      get_dbms_os_coverage: {
+        Args: { p_tenant_id: string };
+        Returns: {
+          asset_id: string;
+          coverage_status: string;
+          hostname: string;
+          ip_address: string | null;
+          os_asset_id: string | null;
+          os_hostname: string | null;
+          os_last_assessed_at: string | null;
+          os_type: string;
+          os_type_matched: string | null;
+        }[];
+      };
       get_run_delete_check: { Args: { p_run_id: string }; Returns: Json };
       get_pc_overview: {
         Args: {

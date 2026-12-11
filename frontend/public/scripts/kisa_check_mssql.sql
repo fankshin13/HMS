@@ -7,13 +7,15 @@
 -- 임시 테이블 #loginconfig 만 만들었다 지웁니다).
 -- 비밀번호·해시는 수집하지 않습니다(sa 빈 비밀번호 여부만 PWDCOMPARE 로 참·거짓 확인).
 --
--- 실행(sysadmin 권한의 Windows 계정으로, 결과를 UTF-8 파일로 저장):
+-- 권장: 같은 내용을 담은 kisa_check_mssql.ps1 을 DB 서버의 관리자 PowerShell 에서 실행하면
+--       Windows 방화벽 허용 IP(D-10)·ODBC 데이터 원본(D-13)까지 함께 모아 자동 판정됩니다.
+-- 이 파일만 실행(sysadmin 권한의 Windows 계정으로, 결과를 UTF-8 파일로 저장):
 --   sqlcmd -S . -E -f 65001 -h -1 -W -i kisa_check_mssql.sql -o MSSQL_%COMPUTERNAME%.txt
 -- 이름 있는 인스턴스는 -S .\인스턴스명 으로 인스턴스마다 실행합니다.
 -- 반드시 sqlcmd 로 실행해 결과 파일을 업로드합니다(DBeaver·SSMS 결과 창 복사는 형식이 달라 판정할 수 없음).
 -- 서버·DB 데이터 정렬(Korean_Wansung 등)이 달라도 동작하도록 문자열 열에 COLLATE DATABASE_DEFAULT 를 붙였고,
 -- 구간마다 GO 로 배치를 나눠 한 구간 오류가 다른 구간 수집을 막지 않습니다.
--- SCRIPT_VERSION=1.0.3
+-- SCRIPT_VERSION=1.1.0
 -- =============================================================================
 SET NOCOUNT ON;
 GO
@@ -21,7 +23,7 @@ GO
 SELECT '[START] OS=MSSQL HOSTNAME='
   + CAST(ISNULL(SERVERPROPERTY('InstanceName'), 'MSSQLSERVER') AS nvarchar(128)) + '@'
   + CAST(SERVERPROPERTY('MachineName') AS nvarchar(128))
-  + ' DATE=' + CONVERT(char(19), GETDATE(), 126) + ' SCRIPT=kisa_check_mssql.sql VERSION=1.0.3';
+  + ' DATE=' + CONVERT(char(19), GETDATE(), 126) + ' SCRIPT=kisa_check_mssql.sql VERSION=1.1.0';
 SELECT '[INFO] DB_VERSION=' + CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64));
 SELECT '[INFO] EDITION=' + REPLACE(CAST(SERVERPROPERTY('Edition') AS nvarchar(128)), ' ', '_');
 
@@ -39,6 +41,11 @@ PRINT '==== D-02 BEGIN ====';
 PRINT '$ sys.server_principals (사용 중인 로그인)';
 SELECT 'LOGIN=' + REPLACE(name COLLATE DATABASE_DEFAULT, ' ', '_') + ' TYPE=' + type COLLATE DATABASE_DEFAULT + ' DISABLED=' + CAST(is_disabled AS varchar(1))
   + ' CREATED=' + CONVERT(char(10), create_date, 23)
+  -- 업로드 전 비식별화로 이름이 가려져도 판정할 수 있게 테스트·임시 이름 여부를 미리 표시한다
+  + ' TESTLIKE=' + CASE WHEN EXISTS (
+      SELECT 1 FROM (VALUES ('test'), ('temp'), ('tmp'), ('sample'), ('demo')) w(word)
+      WHERE LOWER(name COLLATE DATABASE_DEFAULT) LIKE w.word + '%'
+         OR LOWER(name COLLATE DATABASE_DEFAULT) LIKE '%[-_.\]' + w.word + '%') THEN '1' ELSE '0' END
 FROM sys.server_principals
 WHERE type IN ('S', 'U', 'G') AND name NOT LIKE '##%' AND name NOT LIKE 'NT SERVICE\%'
   AND name NOT LIKE 'NT AUTHORITY\%'
@@ -133,7 +140,7 @@ PRINT '==== D-12 END ====';
 GO
 
 PRINT '==== D-13 BEGIN ====';
-PRINT 'MANUAL=ODBC/OLE-DB 데이터 소스는 Windows [ODBC 데이터 원본 관리자]에서 확인';
+PRINT 'MANUAL=ODBC/OLE-DB 데이터 소스는 Windows [ODBC 데이터 원본 관리자]에서 확인(kisa_check_mssql.ps1 로 실행하면 자동 수집)';
 PRINT '==== D-13 END ====';
 GO
 

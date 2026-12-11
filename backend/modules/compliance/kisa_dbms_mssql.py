@@ -2,8 +2,9 @@
 
 표준 스크립트 kisa_check_mssql.sql(sqlcmd) 출력 기준. 줄은 'KEY=값 KEY=값' 형식.
 - 가이드 점검 대상에 MSSQL 이 없는 항목은 '해당없음'.
-- Windows OS 에서 확인해야 하는 항목(D-10 허용 IP, D-13 ODBC)과 공용 계정(D-06)은
-  '취약(수동 확인 필요)'으로 두고 담당자가 판정 변경으로 확정한다.
+- kisa_check_mssql.ps1(권장)로 실행하면 Windows 방화벽(D-10)·ODBC 데이터 원본(D-13)을 함께 모아
+  자동 판정한다. .sql 만 실행한 결과와 공용 계정(D-06)은 '취약(수동 확인 필요)'으로 두고
+  담당자가 판정 변경으로 확정한다.
 """
 
 import re
@@ -11,7 +12,14 @@ from collections.abc import Callable
 from datetime import date
 
 from modules.compliance.judgement import Judgement, Rule, good, na, vulnerable
-from modules.compliance.kisa_dbms_common import MANUAL, kv_rows, names, query_error
+from modules.compliance.kisa_dbms_common import (
+    MANUAL,
+    flag_test_named,
+    kv_rows,
+    names,
+    names_unjudgeable,
+    query_error,
+)
 from modules.parser.log_parser import ParsedLog, Section
 
 DEFAULT_ADMINS = {"sa"}
@@ -59,12 +67,12 @@ def d02(section: Section, _: ParsedLog) -> Judgement:
     logins = [r for r in kv_rows(section, "LOGIN") if r.get("DISABLED") == "0"]
     if not logins:
         return vulnerable(f"로그인 목록을 확인하지 못했습니다 {MANUAL}")
-    suspicious = [r for r in logins if _TEST_NAME.search(r.get("LOGIN", ""))]
+    suspicious = flag_test_named(logins, "LOGIN", _TEST_NAME)
     if suspicious:
         return vulnerable(
             f"테스트·임시로 보이는 로그인이 활성화되어 있습니다: {names(suspicious, 'LOGIN')}"
         )
-    if any(r.get("LOGIN", "").split("\\")[-1].startswith("MASKED_USER") for r in logins):
+    if names_unjudgeable(logins, "LOGIN"):
         # 업로드 전 비식별화로 이름이 가려지면 이름 기준 판단을 할 수 없다
         return vulnerable(
             f"활성 로그인 {len(logins)}개의 이름이 비식별화되어 테스트·임시 계정 여부를 "
@@ -111,13 +119,59 @@ def d08(_section: Section, log: ParsedLog) -> Judgement:
     return vulnerable("SQL Server 2008 R2 이하: SHA-1 해시를 사용합니다")
 
 
+def _os_collected(section: Section, *prefixes: str) -> bool:
+    """kisa_check_mssql.ps1 로 실행해 Windows 설정을 함께 모았는지."""
+    return any(line.startswith(prefixes) for line in section.lines)
+
+
+def _rule_label(rule: dict[str, str]) -> str:
+    return rule.get("NAME") or f"규칙 {rule.get('FW_RULE', '?')}"
+
+
 def d10(section: Section, _: ParsedLog) -> Judgement:
     clients = kv_rows(section, "CLIENT_IP")
     seen = f" 최근 접속 IP: {names(clients, 'CLIENT_IP')}" if clients else ""
-    return vulnerable(
-        "DB 접속 허용 IP 는 Windows 방화벽(인바운드 1433 규칙의 원격 IP 범위)에서 확인해야 합니다."
-        f"{seen} {MANUAL}"
-    )
+    if not _os_collected(section, "SQL_TCP=", "FW_PROFILE=", "FW_ERROR="):
+        return vulnerable(
+            "DB 접속 허용 IP 는 Windows 방화벽(인바운드 1433 규칙의 원격 IP 범위)에서 확인해야 "
+            f"합니다(kisa_check_mssql.ps1 로 실행하면 자동 판정).{seen} {MANUAL}"
+        )
+    tcp = next(iter(kv_rows(section, "SQL_TCP")), {})
+    if tcp.get("SQL_TCP") == "0":
+        return good("SQL Server 의 TCP/IP 프로토콜이 꺼져 있어 원격에서 접속할 수 없습니다")
+    ports = tcp.get("PORTS") or "1433"
+    errors = kv_rows(section, "FW_ERROR")
+    profiles = kv_rows(section, "FW_PROFILE")
+    if errors or not profiles:
+        return vulnerable(f"Windows 방화벽 설정을 읽지 못했습니다.{seen} {MANUAL}")
+    off = [p for p in profiles if p.get("ENABLED") != "1"]
+    allow_all = [
+        p for p in profiles if p.get("ENABLED") == "1" and p.get("DEFAULT_INBOUND") == "Allow"
+    ]
+    rules = kv_rows(section, "FW_RULE")
+    any_ip = [r for r in rules if r.get("REMOTE", "Any").lower() in ("any", "*", "")]
+    problems = []
+    if off:
+        problems.append(f"방화벽이 꺼진 프로필: {names(off, 'FW_PROFILE')}")
+    if allow_all:
+        problems.append(f"기본 인바운드가 '허용'인 프로필: {names(allow_all, 'FW_PROFILE')}")
+    if any_ip:
+        labels = ", ".join(_rule_label(r) for r in any_ip[:5])
+        problems.append(f"SQL 포트({ports})를 모든 IP 에 여는 인바운드 규칙: {labels}")
+    if problems:
+        note = (
+            " — 네트워크 방화벽 등 다른 수단으로 접속 IP 를 제한한다면 증빙 후 판정 변경"
+            if off or allow_all
+            else ""
+        )
+        return vulnerable("; ".join(problems) + note + "." + seen)
+    if rules:
+        remotes = sorted({ip for r in rules for ip in r.get("REMOTE", "").split(",") if ip})
+        shown = ", ".join(remotes[:6]) + (f" 외 {len(remotes) - 6}개" if len(remotes) > 6 else "")
+        return good(
+            f"SQL 포트({ports}) 허용 규칙 {len(rules)}개가 모두 원격 IP 를 제한합니다: {shown}"
+        )
+    return good(f"방화벽이 켜져 있고 SQL 포트({ports})를 여는 인바운드 허용 규칙이 없습니다")
 
 
 def d11(section: Section, _: ParsedLog) -> Judgement:
@@ -130,10 +184,30 @@ def d11(section: Section, _: ParsedLog) -> Judgement:
     return good("시스템 객체·서버 수준 민감 권한이 sysadmin·기본 계정에만 있습니다")
 
 
-def d13(_section: Section, _log: ParsedLog) -> Judgement:
+# 파일형 드라이버(Access·Excel·텍스트·dBASE 등)는 DB 서버에서 쓸 일이 거의 없는 샘플성 원본이다
+_FILE_DRIVER = re.compile(r"access|excel|text|dbase|foxpro|paradox|\*\.(mdb|xls|txt|csv|dbf)", re.I)
+
+
+def d13(section: Section, _log: ParsedLog) -> Judgement:
+    if not _os_collected(section, "ODBC_CHECKED="):
+        return vulnerable(
+            "ODBC/OLE-DB 데이터 소스는 Windows [ODBC 데이터 원본 관리자](odbcad32)의 "
+            "시스템 DSN 에서 불필요한 항목이 없는지 확인해야 합니다"
+            f"(kisa_check_mssql.ps1 로 실행하면 자동 수집) {MANUAL}"
+        )
+    dsns = kv_rows(section, "DSN")
+    if not dsns:
+        return good("등록된 시스템 ODBC 데이터 원본(DSN)이 없습니다")
+    file_based = [d for d in dsns if _FILE_DRIVER.search(d.get("DRIVER", ""))]
+    if file_based:
+        return vulnerable(
+            "DB 서버에 불필요한 파일형(Access·Excel·텍스트 등) ODBC 데이터 원본이 있습니다: "
+            f"{names(file_based, 'DSN')}"
+        )
+    detail = ", ".join(f"{d.get('DSN')}({d.get('DRIVER', '')})" for d in dsns[:6])
     return vulnerable(
-        "ODBC/OLE-DB 데이터 소스는 Windows [ODBC 데이터 원본 관리자](odbcad32)의 시스템 DSN 에서 "
-        f"불필요한 항목이 없는지 확인해야 합니다 {MANUAL}"
+        f"시스템 ODBC 데이터 원본 {len(dsns)}개({detail}) — 응용 프로그램이 실제로 쓰는지 "
+        f"확인해야 합니다 {MANUAL}"
     )
 
 

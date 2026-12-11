@@ -12,12 +12,12 @@
 #   root 의 소켓(OS) 인증으로 접속하고, 안 되면 DB 관리자 계정 비밀번호를 한 번 묻습니다
 #   (임시 접속 설정 파일은 권한 600 으로 만들고 끝나면 지웁니다).
 #   인스턴스가 여러 개면 소켓과 이름을 지정합니다: sudo bash kisa_check_mysql.sh /run/mysqld/mysqld2.sock db2
-# SCRIPT_VERSION=1.1.0
+# SCRIPT_VERSION=1.2.0
 # =============================================================================
 set -u
 export LC_ALL=C
 
-SCRIPT_VERSION="1.1.0"
+SCRIPT_VERSION="1.2.0"
 HOST="$(hostname 2>/dev/null || uname -n)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 SOCKET="${1:-}"
@@ -72,13 +72,15 @@ na() { printf 'NOT_APPLICABLE=%s\n' "$1"; }
 begin() { printf '==== %s BEGIN ====\n' "$1"; }
 end() { printf '==== %s END ====\n\n' "$1"; }
 
-# 계정 목록: 비밀번호 해시 대신 비어 있음 여부만. MariaDB 10.4+ 는 계정 속성이 mysql.global_priv(JSON)에 있다.
+# 계정 목록: 비밀번호 해시 대신 비어 있음 여부만. TESTLIKE 는 업로드 전 이름을 가려도 테스트·임시 계정을
+# 판정할 수 있게 남기는 표시다. MariaDB 10.4+ 는 계정 속성이 mysql.global_priv(JSON)에 있다.
 if [ "$FLAVOR" = "MariaDB" ]; then
   ACCOUNTS="SELECT CONCAT('ACCOUNT=', IF(User = '', '(anonymous)', User), '@', Host,
     ' PLUGIN=', IFNULL(JSON_VALUE(Priv, '$.plugin'), 'mysql_native_password'),
     ' SOCKET_AUTH=', IF(Priv LIKE '%unix_socket%', 1, 0),
     ' EMPTY_PASSWORD=', IF(IFNULL(JSON_VALUE(Priv, '$.authentication_string'), '') = '' AND Priv NOT LIKE '%unix_socket%', 1, 0),
-    ' LOCKED=', IF(IFNULL(JSON_VALUE(Priv, '$.account_locked'), 'false') = 'true', 'Y', 'N'))
+    ' LOCKED=', IF(IFNULL(JSON_VALUE(Priv, '$.account_locked'), 'false') = 'true', 'Y', 'N'),
+    ' TESTLIKE=', IF(LOWER(User) REGEXP '(^|[-_.])(test|temp|tmp|sample|demo)', 1, 0))
   FROM mysql.global_priv WHERE IFNULL(JSON_VALUE(Priv, '$.is_role'), 'false') <> 'true' ORDER BY User, Host"
   # 역할(PUBLIC 등, 10.11+)은 로그인할 수 없으므로 계정 점검에서 뺀다
   ACTIVE="IFNULL(JSON_VALUE(Priv, '$.account_locked'), 'false') <> 'true' AND IFNULL(JSON_VALUE(Priv, '$.is_role'), 'false') <> 'true'"
@@ -88,7 +90,8 @@ else
     ' PLUGIN=', IFNULL(plugin, ''),
     ' SOCKET_AUTH=', IF(plugin = 'auth_socket', 1, 0),
     ' EMPTY_PASSWORD=', IF(IFNULL(authentication_string, '') = '' AND IFNULL(plugin, '') <> 'auth_socket', 1, 0),
-    ' LOCKED=', IFNULL(account_locked, 'N'))
+    ' LOCKED=', IFNULL(account_locked, 'N'),
+    ' TESTLIKE=', IF(LOWER(user) REGEXP '(^|[-_.])(test|temp|tmp|sample|demo)', 1, 0))
   FROM mysql.user ORDER BY user, host"
   # MySQL 역할(CREATE ROLE)은 잠긴 계정으로 만들어지므로 잠금 여부로 뺀다
   ACTIVE="IFNULL(account_locked, 'N') <> 'Y'"

@@ -29,3 +29,15 @@ def query_error(section: Section) -> Judgement | None:
         ):
             return vulnerable(f"조회 오류로 판정하지 못했습니다: {text[:120]} {MANUAL}")
     return None
+
+
+def flag_test_named(
+    rows: list[dict[str, str]], key: str, pattern: re.Pattern[str]
+) -> list[dict[str, str]]:
+    """테스트·임시 계정: 스크립트가 남긴 TESTLIKE=1 표시(이름이 가려져도 유효) 또는 이름 패턴."""
+    return [r for r in rows if r.get("TESTLIKE") == "1" or pattern.search(r.get(key, ""))]
+
+
+def names_unjudgeable(rows: list[dict[str, str]], key: str) -> bool:
+    """이름이 비식별화됐고 TESTLIKE 표시가 없는(이전 스크립트) 결과면 이름으로 판단할 수 없다."""
+    return any("MASKED_USER" in r.get(key, "") and "TESTLIKE" not in r for r in rows)

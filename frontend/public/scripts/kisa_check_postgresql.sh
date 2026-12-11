@@ -11,12 +11,12 @@
 # 실행(DB 서버에서): sudo bash kisa_check_postgresql.sh
 #   postgres OS 계정의 peer 인증으로 접속합니다(비밀번호 불필요).
 #   포트가 다르거나 인스턴스가 여러 개면 포트와 이름을 지정합니다: sudo bash kisa_check_postgresql.sh 5433 pg2
-# SCRIPT_VERSION=1.0.0
+# SCRIPT_VERSION=1.1.0
 # =============================================================================
 set -u
 export LC_ALL=C
 
-SCRIPT_VERSION="1.0.0"
+SCRIPT_VERSION="1.1.0"
 HOST="$(hostname 2>/dev/null || uname -n)"
 STAMP="$(date +%Y%m%d%H%M%S)"
 PORT="${1:-5432}"
@@ -91,7 +91,9 @@ collect() {
 
   begin "D-02" # 불필요 계정
   printf '$ 로그인 가능한 역할\n'
+  # TESTLIKE: 업로드 전 이름을 가려도 테스트·임시 역할을 판정할 수 있게 남기는 표시
   q "SELECT 'LOGIN_ROLE=' || rolname || ' VALID_UNTIL=' || COALESCE(to_char(rolvaliduntil, 'YYYY-MM-DD'), 'NONE')
+            || ' TESTLIKE=' || (rolname ~* '(^|[-_.])(test|temp|tmp|sample|demo)')::int
      FROM pg_roles WHERE rolcanlogin ORDER BY rolname"
   end "D-02"
 

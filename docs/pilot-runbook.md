@@ -118,16 +118,25 @@ sqlplus -S "/ as sysdba" @kisa_check_oracle.sql > ORACLE_$(hostname)_$(date +%Y%
 - 인스턴스마다 `ORACLE_SID` 를 바꿔 실행한다. 자산 이름은 `인스턴스@호스트`(예: `ORCL@db-01`)로 등록되어 같은 서버의 Linux 자산과 구분된다.
 - 공용 계정(D-06)·객체 소유자(D-20)는 자동 판정이 불가해 '취약(수동 확인)'으로 나온다. DBA 확인 후 판정 변경으로 확정한다.
 
-### MSSQL (스크립트 1.0.0 이상, DBA 가 실행)
-- sysadmin 권한 Windows 계정의 명령 프롬프트에서(조회만, 임시 테이블 1개 생성·삭제):
+### MSSQL (스크립트 1.1.0 이상, DBA 가 DB 서버에서 실행)
+- **권장**: DB 서버의 관리자 권한 PowerShell 에서, sysadmin 권한 Windows 계정으로(조회만, 임시 테이블 1개 생성·삭제):
+```
+Get-FileHash .\kisa_check_mssql.ps1 -Algorithm SHA256
+powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_mssql.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_mssql.ps1 -Instance 인스턴스명   # 이름 있는 인스턴스
+```
+- ps1 안에 kisa_check_mssql.sql 과 같은 SQL 이 들어 있어 파일 하나만 옮기면 된다(sqlcmd 필요). 결과: `MSSQL_<컴퓨터이름>_<인스턴스>_<일시>.txt`.
+- ps1 은 SQL 결과에 Windows 설정을 더해 **허용 IP(D-10)·ODBC(D-13)를 자동 판정**한다.
+  - D-10: SQL Server TCP 포트(레지스트리)와 Windows 방화벽 인바운드 허용 규칙. TCP 꺼짐·허용 규칙 없음·모든 규칙이 원격 IP 제한이면 양호, 방화벽 꺼진 프로필·기본 인바운드 허용·원격 IP 'Any' 규칙이 있으면 취약. 네트워크 방화벽으로 제한하는 경우 증빙 후 판정 변경.
+  - D-13: 시스템 DSN(64·32비트). 없으면 양호, Access·Excel·텍스트 등 파일형이면 취약, 그 밖의 DSN 은 사용 여부 수동 확인.
+- PowerShell 을 쓸 수 없을 때만 SQL 파일을 직접 실행한다(이때 D-10·D-13 은 수동 확인으로 남음):
 ```
 certutil -hashfile kisa_check_mssql.sql SHA256
 sqlcmd -S . -E -f 65001 -h -1 -W -i kisa_check_mssql.sql -o MSSQL_%COMPUTERNAME%.txt
 ```
-- 이름 있는 인스턴스는 `-S .\인스턴스명` 으로 인스턴스마다 실행한다(결과 파일 이름도 구분).
-- **반드시 sqlcmd 로 실행**한다. DBeaver·SSMS 결과 창을 복사하면 형식이 달라 판정할 수 없다.
-- 1.0.3 이상을 쓴다. 1.0.1 부터 서버·DB 데이터 정렬이 다른 환경(Korean_Wansung 등)과 한국어 서버 언어에서도 오류 없이 수집된다.
-- 허용 IP(D-10, Windows 방화벽)·ODBC(D-13)·공용 계정(D-06)은 '취약(수동 확인)'으로 나온다. 확인 후 판정 변경으로 확정한다.
+- **반드시 sqlcmd(또는 ps1)로 실행**한다. DBeaver·SSMS 결과 창을 복사하면 형식이 달라 판정할 수 없다.
+- 1.1.0 부터 테스트·임시 이름 로그인 여부(TESTLIKE)를 업로드 전 이름 가림보다 먼저 남겨 **D-02 도 자동 판정**한다(이전 결과는 수동 확인).
+- 공용 계정(D-06)은 '취약(수동 확인)'으로 나온다. 확인 후 판정 변경으로 확정한다.
 
 ### Apache (스크립트 1.0.0 이상, 서버 담당자가 root 로 실행)
 ```
@@ -181,6 +190,7 @@ sudo bash kisa_check_postgresql.sh    # postgres OS 계정 peer 인증
 - MySQL 계열 비밀번호 입력 시 임시 접속 설정 파일(권한 600)을 만들고 종료 시 지운다.
 - 인스턴스가 여러 개면 소켓(MySQL)·포트(PostgreSQL)와 이름을 지정한다. 자산 이름은 `mysql@호스트`·`mariadb@호스트`·`postgresql@호스트`.
 - MySQL·MariaDB 스크립트 1.1.0 부터 역할(MariaDB 기본 역할 PUBLIC, MySQL CREATE ROLE)과 잠긴 계정은 계정 점검(D-01·D-06·D-08·D-10)에서 뺀다. 이전 결과의 PUBLIC 역할도 판정에서 제외한다(다시 업로드하면 반영).
+- MySQL·MariaDB 1.2.0·PostgreSQL 1.1.0 부터 테스트·임시 이름 계정 여부(TESTLIKE)를 업로드 전 이름 가림보다 먼저 남겨 D-02 를 자동 판정한다(이전 결과는 이름이 가려지면 수동 확인).
 - 공용 계정(D-06)·PostgreSQL 객체 소유자(D-20)는 '취약(수동 확인)'으로 나온다. 지원 종료 계열(MySQL 8.0·MariaDB 10.6·PostgreSQL 13 이하)은 D-25 취약.
 
 ### 네트워크 장비 — Cisco IOS (네트워크 담당자, 스크립트 없음)

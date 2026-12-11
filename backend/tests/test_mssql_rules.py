@@ -108,3 +108,103 @@ def test_windows_bom_and_crlf_are_accepted() -> None:
     log = parse_log("﻿" + text.replace("\n", "\r\n"))
     assert (log.os_type, log.hostname) == ("mssql", "ERP@DBWIN-02")
     assert len(map_log(log).results) == 26
+
+
+# --- kisa_check_mssql.ps1(DB 서버 실행)로 모은 Windows 설정: D-10 방화벽·D-13 ODBC ---------------
+FW_ON = (
+    "SQL_TCP=1 PORTS=1433\n"
+    "FW_PROFILE=Domain ENABLED=1 DEFAULT_INBOUND=Block\n"
+    "FW_PROFILE=Private ENABLED=1 DEFAULT_INBOUND=Block\n"
+    "FW_PROFILE=Public ENABLED=1 DEFAULT_INBOUND=Block"
+)
+
+
+@pytest.mark.parametrize(
+    ("body", "expected", "phrase"),
+    [
+        (
+            FW_ON + "\nFW_RULE=1 PROFILE=Domain PROTOCOL=TCP PORTS=1433 PROGRAM=Any "
+            "REMOTE=10.10.1.0/255.255.255.0,10.10.2.5 NAME=SQL_1433",
+            "good",
+            "10.10.1.0/255.255.255.0",
+        ),
+        (FW_ON, "good", "허용 규칙이 없습니다"),
+        ("SQL_TCP=0 PORTS=1433", "good", "TCP/IP"),
+        (
+            FW_ON + "\nFW_RULE=1 PROFILE=Any PROTOCOL=TCP PORTS=1433 PROGRAM=Any REMOTE=Any "
+            "NAME=SQL_open",
+            "vulnerable",
+            "SQL_open",
+        ),
+        (
+            FW_ON.replace("Public ENABLED=1", "Public ENABLED=0"),
+            "vulnerable",
+            "꺼진 프로필: Public",
+        ),
+        (
+            FW_ON.replace(
+                "Domain ENABLED=1 DEFAULT_INBOUND=Block", "Domain ENABLED=1 DEFAULT_INBOUND=Allow"
+            ),
+            "vulnerable",
+            "기본 인바운드",
+        ),
+        ("SQL_TCP=1 PORTS=1433\nFW_ERROR=Access_denied", "vulnerable", "수동 확인"),
+    ],
+)
+def test_d10_windows_firewall(body: str, expected: str, phrase: str) -> None:
+    log = parse_log(_replace("mssql_2019_hardened.txt", "D-10", f"CLIENT_IP=10.10.1.25\n{body}"))
+    result = {r.item_code: r for r in map_log(log).results}["D-10"]
+    assert result.status == expected and phrase in result.reason
+    if expected == "good":
+        assert "수동 확인" not in result.reason
+
+
+@pytest.mark.parametrize(
+    ("body", "expected", "phrase"),
+    [
+        ("ODBC_CHECKED=1", "good", "없습니다"),
+        (
+            "ODBC_CHECKED=1\nDSN=Excel_Files DRIVER=Microsoft_Excel_Driver_(*.xls) BITS=32",
+            "vulnerable",
+            "Excel_Files",
+        ),
+        (
+            "ODBC_CHECKED=1\nDSN=ERP_LINK DRIVER=ODBC_Driver_17_for_SQL_Server BITS=64",
+            "vulnerable",
+            "수동 확인",
+        ),
+        ("MANUAL=ODBC", "vulnerable", "kisa_check_mssql.ps1"),
+    ],
+)
+def test_d13_odbc_data_sources(body: str, expected: str, phrase: str) -> None:
+    log = parse_log(_replace("mssql_2019_hardened.txt", "D-13", body))
+    result = {r.item_code: r for r in map_log(log).results}["D-13"]
+    assert result.status == expected and phrase in result.reason
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        # 스크립트 1.1.0 은 이름을 가리기 전에 테스트·임시 이름 여부를 TESTLIKE 로 남긴다
+        ("LOGIN=MASKED_USER_001 TYPE=S DISABLED=0 CREATED=2024-03-02 TESTLIKE=1", "vulnerable"),
+        ("LOGIN=MASKED_USER_001 TYPE=S DISABLED=0 CREATED=2024-03-02 TESTLIKE=0", "good"),
+        ("LOGIN=CORP\\MASKED_USER_002 TYPE=U DISABLED=0 CREATED=2024-03-02 TESTLIKE=0", "good"),
+    ],
+)
+def test_d02_testlike_flag_survives_masking(body: str, expected: str) -> None:
+    log = parse_log(_replace("mssql_2019_hardened.txt", "D-02", body))
+    result = {r.item_code: r for r in map_log(log).results}["D-02"]
+    assert result.status == expected and "수동 확인" not in result.reason
+
+
+def test_wrapper_embeds_the_same_sql() -> None:
+    scripts = Path(__file__).parents[2] / "frontend" / "public" / "scripts"
+    ps1 = (scripts / "kisa_check_mssql.ps1").read_text(encoding="utf-8-sig")
+    sql = (scripts / "kisa_check_mssql.sql").read_text(encoding="utf-8")
+    embedded = ps1.split("$Sql = @'\n", 1)[1].split("\n'@", 1)[0]
+    assert embedded == sql.rstrip("\n"), (
+        "kisa_check_mssql.ps1 안의 SQL 을 .sql 파일과 같게 맞추세요"
+    )
+    version = sql.split("SCRIPT_VERSION=", 1)[1].split()[0]
+    assert f"SCRIPT_VERSION={version}" in ps1
+    assert (scripts / "kisa_check_mssql.ps1").read_bytes().startswith(b"\xef\xbb\xbf")

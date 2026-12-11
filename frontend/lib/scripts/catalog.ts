@@ -277,17 +277,23 @@ const DEFINITIONS = [
     os: "mssql",
     title: "MSSQL 점검 스크립트",
     supported:
-      "SQL Server 2016 이상(2019 권장), DB 서버에서 sqlcmd 로 인스턴스마다 실행",
-    fileName: "kisa_check_mssql.sql",
+      "SQL Server 2016 이상(2019 권장), DB 서버의 관리자 PowerShell 에서 인스턴스마다 실행(sqlcmd 필요). Windows 방화벽 허용 IP·ODBC 데이터 원본까지 함께 모아 자동 판정",
+    fileName: "kisa_check_mssql.ps1",
     steps: (file: string) => [
       {
-        label: "체크섬 확인 (명령 프롬프트)",
-        command: `certutil -hashfile ${file} SHA256`,
+        label: "체크섬 확인 (PowerShell)",
+        command: `Get-FileHash .\\${file} -Algorithm SHA256`,
       },
       {
         label:
-          "sysadmin 권한 Windows 계정으로 실행(조회만, 이름 있는 인스턴스는 -S .\\인스턴스명)",
-        command: `sqlcmd -S . -E -f 65001 -h -1 -W -i ${file} -o MSSQL_%COMPUTERNAME%.txt`,
+          "sysadmin 권한 Windows 계정의 관리자 PowerShell 에서 실행(조회만, 이름 있는 인스턴스는 -Instance 인스턴스명)",
+        command: `powershell -NoProfile -ExecutionPolicy Bypass -File .\\${file}`,
+      },
+      {
+        label:
+          "PowerShell 을 쓸 수 없을 때만: SQL 파일(/scripts/kisa_check_mssql.sql)을 sqlcmd 로 실행(방화벽·ODBC 는 수동 확인으로 남음)",
+        command:
+          "sqlcmd -S . -E -f 65001 -h -1 -W -i kisa_check_mssql.sql -o MSSQL_%COMPUTERNAME%.txt",
       },
     ],
   },

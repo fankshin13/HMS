@@ -11,7 +11,14 @@ import re
 from collections.abc import Callable
 
 from modules.compliance.judgement import Judgement, Rule, good, na, vulnerable
-from modules.compliance.kisa_dbms_common import MANUAL, kv_rows, names, query_error
+from modules.compliance.kisa_dbms_common import (
+    MANUAL,
+    flag_test_named,
+    kv_rows,
+    names,
+    names_unjudgeable,
+    query_error,
+)
 from modules.parser.log_parser import ParsedLog, Section
 
 Judge = Callable[[Section, ParsedLog], Judgement]
@@ -166,7 +173,10 @@ def my01(section: Section, _: ParsedLog) -> Judgement:
 def my02(section: Section, _: ParsedLog) -> Judgement:
     accounts = _accounts(section)
     anonymous = [a for a in accounts if a.get("ACCOUNT", "").startswith("(anonymous)")]
-    tests = [a for a in accounts if _TEST_NAME.search(_user(a.get("ACCOUNT", "")))]
+    tests = [
+        a for a in accounts
+        if a.get("TESTLIKE") == "1" or _TEST_NAME.search(_user(a.get("ACCOUNT", "")))
+    ]  # fmt: skip
     databases = [r.get("TEST_DATABASE", "") for r in kv_rows(section, "TEST_DATABASE")]
     problems = []
     if anonymous:
@@ -177,7 +187,7 @@ def my02(section: Section, _: ParsedLog) -> Judgement:
         problems.append(f"테스트 DB {', '.join(databases)}")
     if problems:
         return vulnerable(f"불필요한 계정·DB 가 있습니다: {'; '.join(problems)}")
-    if any("MASKED_USER" in a.get("ACCOUNT", "") for a in accounts):
+    if names_unjudgeable(accounts, "ACCOUNT"):
         return _masked_names(len(accounts))
     return good(f"계정 {len(accounts)}개 중 익명·테스트 계정이 없습니다(용도는 담당자 확인)")
 
@@ -357,10 +367,10 @@ def pg01(section: Section, _: ParsedLog) -> Judgement:
 
 def pg02(section: Section, _: ParsedLog) -> Judgement:
     roles = kv_rows(section, "LOGIN_ROLE")
-    tests = [r for r in roles if _TEST_NAME.search(r.get("LOGIN_ROLE", ""))]
+    tests = flag_test_named(roles, "LOGIN_ROLE", _TEST_NAME)
     if tests:
         return vulnerable(f"테스트·임시로 보이는 로그인 역할: {names(tests, 'LOGIN_ROLE')}")
-    if any("MASKED_USER" in r.get("LOGIN_ROLE", "") for r in roles):
+    if names_unjudgeable(roles, "LOGIN_ROLE"):
         return _masked_names(len(roles))
     return good(f"로그인 역할 {len(roles)}개 중 테스트·임시 역할이 없습니다(용도는 담당자 확인)")
 

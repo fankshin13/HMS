@@ -160,6 +160,33 @@ def test_postgresql_default_and_hardened() -> None:
             "EMPTY_PASSWORD=0 LOCKED=N",
             "vulnerable",
         ),
+        # 스크립트가 이름을 가리기 전에 남긴 TESTLIKE 표시로는 자동 판정한다
+        (
+            "postgresql_hardened.txt",
+            "D-02",
+            "LOGIN_ROLE=MASKED_USER_001 VALID_UNTIL=NONE TESTLIKE=1",
+            "vulnerable",
+        ),
+        (
+            "postgresql_hardened.txt",
+            "D-02",
+            "LOGIN_ROLE=MASKED_USER_001 VALID_UNTIL=NONE TESTLIKE=0",
+            "good",
+        ),
+        (
+            "mariadb_hardened.txt",
+            "D-02",
+            "ACCOUNT=MASKED_USER_001@10.20.% PLUGIN=ed25519 SOCKET_AUTH=0 "
+            "EMPTY_PASSWORD=0 LOCKED=N TESTLIKE=0",
+            "good",
+        ),
+        (
+            "mariadb_hardened.txt",
+            "D-02",
+            "ACCOUNT=MASKED_USER_001@10.20.% PLUGIN=ed25519 SOCKET_AUTH=0 "
+            "EMPTY_PASSWORD=0 LOCKED=N TESTLIKE=1",
+            "vulnerable",
+        ),
         (
             "postgresql_hardened.txt",
             "D-11",

@@ -50,3 +50,60 @@
 - Fly.io: `fly secrets set -c deploy/fly/web.toml ALLOWED_CLIENT_CIDRS="203.0.113.0/24"` (접속 IP는 Fly 앞단이 넣는 `Fly-Client-IP` 로 판단).
 - 사내 VM 이관 시: 앞단 Nginx/L7 이 `X-Forwarded-For` 를 **덮어쓰도록**(클라이언트 값 무시) 설정해야 IP 제한을 우회할 수 없다.
 - 요청 횟수 제한은 웹 서버 메모리 기준(인스턴스 1대). 여러 대로 늘리면 각 대마다 따로 센다.
+
+## 5. 관리자 권한 실행 함수 점검표 (2026-12-12)
+
+Supabase 보안 점검의 `authenticated_security_definer_function_executable` 경고 38건을 함수마다 확인했다.
+관리자 권한(SECURITY DEFINER)으로 실행되는 함수는 RLS 를 건너뛰므로, 함수 안에서 직접 권한을 확인해야 한다.
+
+**공통 확인 결과(38개 모두)**
+- 검색 경로 고정(`search_path=''`) — 다른 스키마의 같은 이름 객체로 바꿔치기할 수 없다.
+- 비로그인(anon) 실행 불가. 로그인 사용자는 `users` 표에서 **같은 회사·활성 상태·허용 역할**을 확인한 뒤에만 실행된다.
+- 차수·자산·과제·묶음·증빙 ID 를 받는 함수는 **그 객체의 회사**로 권한을 확인한다(다른 회사 ID 를 넣어도 "없거나 권한 없음").
+- 서버 전용 함수 14개(계정 관리 `account_*`, `get_accounts`, 로그인 기록·조회, 비밀번호 이력)는 로그인 사용자가 실행할 수 없다(service_role 만).
+
+| 구분 | 함수 | 허용 역할 | 회사 확인 기준 | 기록(감사 로그) |
+|---|---|---|---|---|
+| 업로드 | register_assessment_upload | 소유자·작업자 | 입력 회사 | 차수·로그 행 자체 |
+| 업로드 | append_assessment_upload | 소유자·작업자 | 차수의 회사 | assessment_run_appends |
+| 판정 | apply_item_override | 소유자·작업자 | 결과의 회사 | override_audit_logs |
+| 차수 | delete_assessment_run | 소유자·작업자 | 차수의 회사 | assessment_run_deletions, purge_audit_logs, remediation_events |
+| 차수 | get_run_delete_check | 소유자·작업자 | 차수의 회사 | 조회 |
+| 차수 | list_deleted_runs | 구성원 | 입력 회사 | 조회 |
+| 차수 | purge_raw_diagnostic_data | 소유자·작업자 | 차수의 회사 | purge_audit_logs |
+| 보고서 | request_report_generation | 소유자·작업자 | 차수의 회사 | 작업 행(requested_by) |
+| 보고서 | request_bundle_report_generation | 소유자·작업자 | 묶음의 회사 | 작업 행(requested_by) |
+| 보고서 | request_remediation_report | 소유자·작업자 | 입력 회사 | 작업 행(requested_by) |
+| 묶음 | save_assessment_bundle | 소유자·작업자 | 입력 회사(차수도 같은 회사만) | **없음**(created_by 만) |
+| 묶음 | delete_assessment_bundle | 소유자·작업자 | 묶음의 회사 | **없음** |
+| 자산 | import_asset_register | 소유자 | 입력 회사 | asset_register_imports |
+| 자산 | merge_assets | 소유자 | 입력 회사(두 자산 모두) | asset_merges, remediation_events |
+| 자산 | update_asset_importance | 소유자·작업자 | 자산의 회사 | **없음** |
+| 자산 | update_asset_ip | 소유자·작업자 | 자산의 회사 | **없음** |
+| 자산 | update_asset_label | 소유자·작업자 | 자산의 회사 | **없음** |
+| 자산 | set_asset_schedule | 소유자 | 자산의 회사 | **없음** |
+| 자산 | get_asset_overview, get_pc_overview | 구성원 | 입력 회사 | 조회 |
+| 조치 | update_remediation_task | 소유자·작업자(담당자도 같은 회사만) | 과제의 회사 | remediation_events |
+| 조치 | register_remediation_evidence | 소유자·작업자(저장 경로가 회사/과제와 일치) | 과제의 회사 | remediation_events |
+| 조치 | void_remediation_evidence | 소유자 또는 올린 작업자 | 증빙의 회사 | remediation_events |
+| 위험 수용 | request_risk_acceptance | 소유자·작업자 | 과제의 회사 | remediation_events |
+| 위험 수용 | decide_risk_acceptance | 소유자(본인 요청은 다른 소유자) | 요청의 회사 | remediation_events |
+| 위험 수용 | cancel_risk_request | 소유자 또는 요청한 작업자 | 요청의 회사 | remediation_events |
+| 권한 검토 | start_access_review | 소유자 | 입력 회사 | 검토 행(started_by) |
+| 권한 검토 | decide_access_review_item | 소유자(본인 계정은 다른 소유자, 마지막 소유자 보호) | 항목의 회사 | access_logs |
+| 권한 검토 | complete_access_review | 소유자 | 검토의 회사 | access_logs |
+| 정책·설정 | save_risk_policy | 소유자 | 입력 회사 | **없음** |
+| 정책·설정 | save_schedule_policy | 소유자 | 입력 회사 | **없음** |
+| 정책·설정 | set_isms_mapping | 소유자 | 입력 회사 | isms_mapping_events |
+| 정책·설정 | save_report_settings, set_report_logo | 소유자 | 입력 회사 | **없음**(updated_by 만) |
+| 정책·설정 | add_authorized_messenger | 소유자 | 입력 회사 | **없음**(created_by 만) |
+| 정책·설정 | remove_authorized_messenger | 소유자 | 입력 회사 | **없음** |
+| 기록 | get_audit_trail | 소유자 | 입력 회사 | 조회 |
+| 기록 | record_access_event | 본인(종류별: 구성원 또는 소유자) | 본인 소속 회사 | access_logs |
+
+**판단**: 권한 확인이 빠진 함수는 없다. 경고는 의도된 구조이며 유지한다.
+
+**개선 후보(미조치)**
+1. 변경 기록 없음 12개: 묶음 저장·삭제, 자산 중요도·IP·라벨·진단 주기, 위험도 정책, 진단 주기 정책, 보고서 표기·로고, 인가 메신저 추가·삭제.
+   마지막 변경자만 남거나(updated_by) 아무것도 남지 않는다. 위험도 정책·자산 중요도는 위험 점수와 보고서를 바꾸므로 변경 전·후 값을 남기는 것이 좋다(ISMS-P 2.9.4 로그 및 접속기록 관리).
+2. `record_access_event` 의 IP·브라우저 정보는 호출하는 쪽이 넘긴다. 사용자가 함수를 직접 부르면 **본인 이름으로만** 다른 값을 남길 수 있다(남의 기록 위조·삭제는 불가).

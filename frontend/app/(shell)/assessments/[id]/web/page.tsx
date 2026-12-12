@@ -9,6 +9,7 @@ import {
   WebItemEditor,
 } from "@/components/assessments/web-item-editor";
 import { WebTargetPanel } from "@/components/assessments/web-target-panel";
+import { WebToolImport } from "@/components/assessments/web-tool-import";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
@@ -142,7 +143,7 @@ export default async function WebAssessmentInputPage({
       supabase
         .from("web_findings")
         .select(
-          "result_id, page_menu, uris, parameters, summary, remediation, note, recheck_status, rechecked_at",
+          "result_id, page_menu, uris, parameters, summary, remediation, note, recheck_status, rechecked_at, tool_names",
         )
         .in("result_id", ids),
       supabase
@@ -170,8 +171,16 @@ export default async function WebAssessmentInputPage({
         criteria: g.standard_criteria,
         vulnerableCondition: g.vulnerable_condition,
         remediationGuide: g.remediation_guide,
-        // 판정하지 않은 항목은 '양호'가 아니라 미점검(null)으로 보여 준다
-        status: r.judged_at === null ? null : r.final_status,
+        // 판정하지 않은 항목은 '양호'가 아니라 미점검(null)으로 보여 준다.
+        // 도구 결과로 채운 초안은 '취약'으로 보이되 확인 전까지 판정하지 않은 것이다.
+        status:
+          r.judged_at === null
+            ? f && r.final_status === "vulnerable"
+              ? "vulnerable"
+              : null
+            : r.final_status,
+        toolDraft: r.judged_at === null && f !== undefined,
+        toolNames: f?.tool_names ?? [],
         finding: f
           ? {
               pageMenu: f.page_menu,
@@ -226,9 +235,15 @@ export default async function WebAssessmentInputPage({
       />
       <p className="mb-4 text-body text-muted-foreground">
         {draft
-          ? "URL 마다 21개 항목의 판정을 고르고, 취약 항목은 발견 내용(내용 요약 필수)과 재현 절차·화면 캡처를 입력하세요. 모든 항목은 '미점검'으로 시작하며, 모든 URL 의 21개 항목을 빠짐없이 판정해야 '점검 완료'를 누를 수 있습니다. 완료하면 위험도를 계산하고 조치 과제를 만듭니다."
+          ? "URL 마다 21개 항목의 판정을 고르고, 취약 항목은 발견 내용(내용 요약 필수)과 재현 절차·화면 캡처를 입력하세요. 모든 항목은 '미점검'으로 시작하며(Burp Suite·ZAP 결과를 올리면 초안을 채울 수 있음), 모든 URL 의 21개 항목을 빠짐없이 판정해야 '점검 완료'를 누를 수 있습니다. 완료하면 위험도를 계산하고 조치 과제를 만듭니다."
           : "점검을 완료한 차수입니다. 발견 내용과 이행점검(조치 후 재점검) 결과를 고칠 수 있습니다. 판정은 '점검 항목 상세 열람'의 판정 변경(사유 기록)으로 바꿉니다."}
       </p>
+      {draft && canEdit && targets.length > 0 && (
+        <WebToolImport
+          runId={id}
+          targets={targets.map((t) => ({ assetId: t.assetId, url: t.url }))}
+        />
+      )}
       <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
         <WebTargetPanel
           runId={id}

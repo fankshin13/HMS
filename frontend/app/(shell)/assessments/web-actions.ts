@@ -250,3 +250,68 @@ export async function completeWebAssessment(
     value: vulnerable.success ? vulnerable.data.vulnerable_items : 0,
   };
 }
+
+const importSchema = z.object({
+  runId: z.string().uuid(),
+  tool: z.enum(["burp", "zap"]),
+  toolVersion: z.string().max(100),
+  fileName: z.string().trim().min(1).max(255),
+  fileSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  stats: z.object({
+    total: z.number().int().min(0),
+    mapped: z.number().int().min(0),
+    unmapped: z.number().int().min(0),
+    out_of_scope: z.number().int().min(0),
+    filtered: z.number().int().min(0),
+  }),
+  items: z
+    .array(
+      z.object({
+        asset_id: z.string().uuid(),
+        item_code: z.string().regex(/^WA-\d{2}$/),
+        uris: z.array(z.string().max(500)).max(21),
+        parameters: z.array(z.string().max(100)).max(50),
+        issues: z.array(z.string().min(1).max(300)).min(1).max(30),
+      }),
+    )
+    .min(1)
+    .max(4200),
+});
+
+/**
+ * Burp Suite·ZAP 결과로 판정 초안 채우기. 파일은 브라우저에서 읽고 묶은 결과만 받는다.
+ * 사람이 이미 판정한 항목은 DB 함수가 건드리지 않는다.
+ */
+export async function importWebToolFindings(
+  input: unknown,
+): Promise<Valued<{ drafted: number; skippedJudged: number }>> {
+  const parsed = importSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, message: "가져올 결과 형식이 올바르지 않습니다." };
+  const ctx = await operator();
+  if (!ctx) return { ok: false, message: DENIED };
+  const f = parsed.data;
+  const { data, error } = await ctx.supabase.rpc("import_web_tool_findings", {
+    p_run_id: f.runId,
+    p_tool: f.tool,
+    p_tool_version: f.toolVersion,
+    p_file_name: f.fileName,
+    p_file_sha256: f.fileSha256,
+    p_stats: f.stats,
+    p_items: f.items,
+  });
+  if (error) {
+    console.error("도구 결과 가져오기 실패", error.code);
+    return fail(error.code, error.message);
+  }
+  const out = z
+    .object({ drafted: z.number(), skipped_judged: z.number() })
+    .safeParse(data);
+  revalidatePath(`/assessments/${f.runId}/web`);
+  return {
+    ok: true,
+    value: out.success
+      ? { drafted: out.data.drafted, skippedJudged: out.data.skipped_judged }
+      : { drafted: 0, skippedJudged: 0 },
+  };
+}

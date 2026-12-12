@@ -2114,6 +2114,7 @@ export type Database = {
           result_id: string;
           summary: string;
           tenant_id: string;
+          tool_names: string[];
           updated_at: string;
           updated_by: string;
           uris: string;
@@ -2131,6 +2132,7 @@ export type Database = {
           result_id: string;
           summary?: string;
           tenant_id: string;
+          tool_names?: string[];
           updated_at?: string;
           updated_by: string;
           uris?: string;
@@ -2147,9 +2149,68 @@ export type Database = {
           result_id?: string;
           summary?: string;
           tenant_id?: string;
+          tool_names?: string[];
           updated_at?: string;
           updated_by?: string;
           uris?: string;
+        };
+        Relationships: [];
+      };
+      web_tool_imports: {
+        Row: {
+          assessment_run_id: string;
+          created_at: string;
+          file_name: string;
+          file_sha256: string;
+          id: string;
+          imported_by: string | null;
+          issues_filtered: number;
+          issues_mapped: number;
+          issues_out_of_scope: number;
+          issues_total: number;
+          issues_unmapped: number;
+          items_drafted: number;
+          items_skipped_judged: number;
+          tenant_id: string;
+          tool: string;
+          tool_version: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assessment_run_id: string;
+          created_at?: string;
+          file_name: string;
+          file_sha256: string;
+          id?: string;
+          imported_by?: string | null;
+          issues_filtered: number;
+          issues_mapped: number;
+          issues_out_of_scope: number;
+          issues_total: number;
+          issues_unmapped: number;
+          items_drafted: number;
+          items_skipped_judged: number;
+          tenant_id: string;
+          tool: string;
+          tool_version?: string;
+        };
+        Update: {
+          assessment_run_id?: string;
+          created_at?: string;
+          file_name?: string;
+          file_sha256?: string;
+          id?: string;
+          imported_by?: string | null;
+          issues_filtered?: number;
+          issues_mapped?: number;
+          issues_out_of_scope?: number;
+          issues_total?: number;
+          issues_unmapped?: number;
+          items_drafted?: number;
+          items_skipped_judged?: number;
+          tenant_id?: string;
+          tool?: string;
+          tool_version?: string;
         };
         Relationships: [];
       };
@@ -2500,6 +2561,18 @@ export type Database = {
           p_rows: Json;
           p_sheet_name: string;
           p_tenant_id: string;
+        };
+        Returns: Json;
+      };
+      import_web_tool_findings: {
+        Args: {
+          p_file_name: string;
+          p_file_sha256: string;
+          p_items: Json;
+          p_run_id: string;
+          p_stats: Json;
+          p_tool: string;
+          p_tool_version: string;
         };
         Returns: Json;
       };

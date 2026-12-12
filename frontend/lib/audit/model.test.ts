@@ -68,12 +68,13 @@ describe("필터", () => {
 });
 
 describe("감사 기록 추가 종류", () => {
-  it("차수 삭제·자산 합치기·추가 업로드·대장 가져오기를 고를 수 있다", () => {
+  it("차수 삭제·자산 합치기·추가 업로드·대장 가져오기·정책 변경을 고를 수 있다", () => {
     for (const category of [
       "run_delete",
       "asset_merge",
       "run_append",
       "asset_import",
+      "config_change",
     ] as const) {
       expect(parseAuditFilters({ category }).category).toBe(category);
       expect(AUDIT_CATEGORY_LABELS[category]).toBeTruthy();

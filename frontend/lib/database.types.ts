@@ -1123,6 +1123,46 @@ export type Database = {
           },
         ];
       };
+      config_change_logs: {
+        Row: {
+          action: string;
+          actor_user_id: string;
+          after_value: Json | null;
+          before_value: Json | null;
+          created_at: string;
+          id: string;
+          target: string;
+          target_id: string | null;
+          target_label: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_user_id: string;
+          after_value?: Json | null;
+          before_value?: Json | null;
+          created_at?: string;
+          id?: string;
+          target: string;
+          target_id?: string | null;
+          target_label?: string;
+          tenant_id: string;
+        };
+        Update: {
+          action?: string;
+          actor_user_id?: string;
+          after_value?: Json | null;
+          before_value?: Json | null;
+          created_at?: string;
+          id?: string;
+          target?: string;
+          target_id?: string | null;
+          target_label?: string;
+          tenant_id?: string;
+        };
+        Relationships: [];
+      };
       isms_mapping_events: {
         Row: {
           after_codes: string[];

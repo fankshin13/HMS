@@ -75,7 +75,8 @@ def make_run(conn: psycopg.Connection, logs: Sequence[tuple[str | None, str, str
             asset = _one(
                 conn,
                 "insert into assets (tenant_id, hostname, os_type) values (%s, %s, %s) "
-                "on conflict (tenant_id, hostname) do update set os_type = excluded.os_type "
+                "on conflict (tenant_id, hostname) where os_type <> 'webapp' "
+                "do update set os_type = excluded.os_type "
                 "returning id",
                 (tenant, hostname, os_type),
             )

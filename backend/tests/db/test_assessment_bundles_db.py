@@ -27,7 +27,8 @@ def _asset(db: psycopg.Connection, tenant: uuid.UUID, hostname: str) -> uuid.UUI
     return _new_id(
         db,
         "insert into assets (tenant_id, hostname, os_type) values (%s, %s, 'linux') "
-        "on conflict (tenant_id, hostname) do update set os_type = excluded.os_type returning id",
+        "on conflict (tenant_id, hostname) where os_type <> 'webapp' "
+        "do update set os_type = excluded.os_type returning id",
         (tenant, hostname),
     )
 

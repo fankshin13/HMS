@@ -51,7 +51,8 @@ def _run(
         files[path] = text
         asset = conn.execute(
             "insert into assets (tenant_id, hostname, os_type) values (%s, %s, %s) "
-            "on conflict (tenant_id, hostname) do update set os_type = excluded.os_type "
+            "on conflict (tenant_id, hostname) where os_type <> 'webapp' "
+            "do update set os_type = excluded.os_type "
             "returning id",
             (tenant, hostname, os_type),
         ).fetchone()

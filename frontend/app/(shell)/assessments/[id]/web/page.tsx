@@ -9,6 +9,10 @@ import {
   WebItemEditor,
 } from "@/components/assessments/web-item-editor";
 import { WebTargetPanel } from "@/components/assessments/web-target-panel";
+import {
+  type ScanJobRow,
+  WebScanPanel,
+} from "@/components/assessments/web-scan-panel";
 import { WebToolImport } from "@/components/assessments/web-tool-import";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
@@ -208,6 +212,45 @@ export default async function WebAssessmentInputPage({
     });
   }
 
+  // 자동 관찰 스캔 요청 이력(최근 10건). 실행기 목록은 소유자만 보이므로 소유자일 때만 '실행기 없음'을 알린다.
+  const [jobsResult, runnersResult] = await Promise.all([
+    supabase
+      .from("web_scan_jobs")
+      .select(
+        "id, status, approval_doc_no, approver_name, window_start, window_end, finished_at, error, items_drafted, items_skipped_judged",
+      )
+      .eq("assessment_run_id", id)
+      .order("created_at", { ascending: false })
+      .limit(10),
+    membership.role === "owner"
+      ? supabase
+          .from("web_scan_runners")
+          .select("id", { count: "exact", head: true })
+          .eq("tenant_id", run.tenant_id)
+          .is("revoked_at", null)
+      : Promise.resolve({ count: null, error: null }),
+  ]);
+  if (jobsResult.error || runnersResult.error) {
+    console.error(
+      "스캔 요청 조회 실패",
+      jobsResult.error?.code ?? runnersResult.error?.code,
+    );
+    throw new Error("스캔 요청을 불러오지 못했습니다");
+  }
+  const scanJobs: ScanJobRow[] = jobsResult.data.map((j) => ({
+    id: j.id,
+    status: j.status,
+    approvalDocNo: j.approval_doc_no,
+    approverName: j.approver_name,
+    windowLabel: `${formatSeoulDateTime(j.window_start)} ~ ${formatSeoulDateTime(j.window_end)}`,
+    finishedLabel: j.finished_at ? formatSeoulDateTime(j.finished_at) : null,
+    error: j.error,
+    itemsDrafted: j.items_drafted,
+    itemsSkippedJudged: j.items_skipped_judged,
+  }));
+  const hasRunner =
+    runnersResult.count === null ? true : runnersResult.count > 0;
+
   const totalVulnerable = (vulnResult.data ?? []).length;
   const totalUnchecked = (uncheckedResult.data ?? []).length;
   const base = `/assessments/${id}`;
@@ -238,6 +281,14 @@ export default async function WebAssessmentInputPage({
           ? "URL 마다 21개 항목의 판정을 고르고, 취약 항목은 발견 내용(내용 요약 필수)과 재현 절차·화면 캡처를 입력하세요. 모든 항목은 '미점검'으로 시작하며(Burp Suite·ZAP 결과를 올리면 초안을 채울 수 있음), 모든 URL 의 21개 항목을 빠짐없이 판정해야 '점검 완료'를 누를 수 있습니다. 완료하면 위험도를 계산하고 조치 과제를 만듭니다."
           : "점검을 완료한 차수입니다. 발견 내용과 이행점검(조치 후 재점검) 결과를 고칠 수 있습니다. 판정은 '점검 항목 상세 열람'의 판정 변경(사유 기록)으로 바꿉니다."}
       </p>
+      {((draft && canEdit && targets.length > 0) || scanJobs.length > 0) && (
+        <WebScanPanel
+          runId={id}
+          jobs={scanJobs}
+          editable={draft && canEdit}
+          hasRunner={hasRunner}
+        />
+      )}
       {draft && canEdit && targets.length > 0 && (
         <WebToolImport
           runId={id}

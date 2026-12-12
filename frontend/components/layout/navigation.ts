@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   MessageSquareLock,
+  Radar,
   Server,
   ShieldCheck,
   SlidersHorizontal,
@@ -100,6 +101,12 @@ export const NAVIGATION: NavigationGroup[] = [
         title: "인가 메신저",
         href: "/settings/messengers",
         icon: MessageSquareLock,
+        roles: ["owner"],
+      },
+      {
+        title: "스캔 실행기",
+        href: "/settings/scan-runners",
+        icon: Radar,
         roles: ["owner"],
       },
       {

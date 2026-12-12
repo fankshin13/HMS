@@ -19,6 +19,7 @@ describe("NAVIGATION", () => {
         "/settings/messengers",
         "/settings/report",
         "/settings/risk-policy",
+        "/settings/scan-runners",
         "/settings/schedule",
         "/settings/accounts",
       ].sort(),

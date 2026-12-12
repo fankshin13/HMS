@@ -2156,6 +2156,116 @@ export type Database = {
         };
         Relationships: [];
       };
+      web_scan_jobs: {
+        Row: {
+          approval_doc_no: string;
+          approver_name: string;
+          assessment_run_id: string;
+          cancelled_by: string | null;
+          claimed_at: string | null;
+          created_at: string;
+          error: string | null;
+          finished_at: string | null;
+          id: string;
+          items_drafted: number | null;
+          items_skipped_judged: number | null;
+          mode: string;
+          requested_by: string;
+          result_sha256: string | null;
+          runner_id: string | null;
+          status: string;
+          targets: Json;
+          tenant_id: string;
+          tool_version: string | null;
+          window_end: string;
+          window_start: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approval_doc_no: string;
+          approver_name: string;
+          assessment_run_id: string;
+          cancelled_by?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          items_drafted?: number | null;
+          items_skipped_judged?: number | null;
+          mode?: string;
+          requested_by: string;
+          result_sha256?: string | null;
+          runner_id?: string | null;
+          status?: string;
+          targets: Json;
+          tenant_id: string;
+          tool_version?: string | null;
+          window_end: string;
+          window_start: string;
+        };
+        Update: {
+          approval_doc_no?: string;
+          approver_name?: string;
+          assessment_run_id?: string;
+          cancelled_by?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          error?: string | null;
+          finished_at?: string | null;
+          id?: string;
+          items_drafted?: number | null;
+          items_skipped_judged?: number | null;
+          mode?: string;
+          requested_by?: string;
+          result_sha256?: string | null;
+          runner_id?: string | null;
+          status?: string;
+          targets?: Json;
+          tenant_id?: string;
+          tool_version?: string | null;
+          window_end?: string;
+          window_start?: string;
+        };
+        Relationships: [];
+      };
+      web_scan_runners: {
+        Row: {
+          created_at: string;
+          created_by: string;
+          id: string;
+          last_seen_at: string | null;
+          name: string;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          tenant_id: string;
+          token_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by: string;
+          id?: string;
+          last_seen_at?: string | null;
+          name: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          tenant_id: string;
+          token_hash: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string;
+          id?: string;
+          last_seen_at?: string | null;
+          name?: string;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          tenant_id?: string;
+          token_hash?: string;
+        };
+        Relationships: [];
+      };
       web_tool_imports: {
         Row: {
           assessment_run_id: string;
@@ -2171,6 +2281,7 @@ export type Database = {
           issues_unmapped: number;
           items_drafted: number;
           items_skipped_judged: number;
+          scan_job_id: string | null;
           tenant_id: string;
           tool: string;
           tool_version: string;
@@ -2190,6 +2301,7 @@ export type Database = {
           issues_unmapped: number;
           items_drafted: number;
           items_skipped_judged: number;
+          scan_job_id?: string | null;
           tenant_id: string;
           tool: string;
           tool_version?: string;
@@ -2208,6 +2320,7 @@ export type Database = {
           issues_unmapped?: number;
           items_drafted?: number;
           items_skipped_judged?: number;
+          scan_job_id?: string | null;
           tenant_id?: string;
           tool?: string;
           tool_version?: string;
@@ -2219,6 +2332,43 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      cancel_web_scan: { Args: { p_job_id: string }; Returns: undefined };
+      create_web_scan_runner: {
+        Args: { p_name: string; p_tenant_id: string; p_token_hash: string };
+        Returns: string;
+      };
+      request_web_scan: {
+        Args: {
+          p_approval_doc_no: string;
+          p_approver_name: string;
+          p_run_id: string;
+          p_window_end: string;
+          p_window_start: string;
+        };
+        Returns: string;
+      };
+      revoke_web_scan_runner: {
+        Args: { p_runner_id: string };
+        Returns: undefined;
+      };
+      runner_claim_web_scan: { Args: { p_token_hash: string }; Returns: Json };
+      runner_finish_web_scan: {
+        Args: {
+          p_error: string;
+          p_file_name: string;
+          p_file_sha256: string;
+          p_items: Json;
+          p_job_id: string;
+          p_stats: Json;
+          p_token_hash: string;
+          p_tool_version: string;
+        };
+        Returns: Json;
+      };
+      runner_web_scan_targets: {
+        Args: { p_job_id: string; p_token_hash: string };
+        Returns: Json;
+      };
       account_create: {
         Args: {
           p_actor: string;

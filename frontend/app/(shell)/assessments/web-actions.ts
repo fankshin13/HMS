@@ -315,3 +315,93 @@ export async function importWebToolFindings(
       : { drafted: 0, skippedJudged: 0 },
   };
 }
+
+const scanRequestSchema = z
+  .object({
+    runId: z.string().uuid(),
+    approvalDocNo: z
+      .string()
+      .trim()
+      .min(1, "승인 문서 번호를 입력해 주세요.")
+      .max(100, "승인 문서 번호는 100자 이하입니다.")
+      .regex(/^[^\u0000-\u001f\u007f]*$/, "한 줄로 입력해 주세요."),
+    approverName: z
+      .string()
+      .trim()
+      .min(1, "승인자를 입력해 주세요.")
+      .max(100, "승인자는 100자 이하입니다.")
+      .regex(/^[^\u0000-\u001f\u007f]*$/, "한 줄로 입력해 주세요."),
+    windowStart: z.string().datetime({ offset: true }),
+    windowEnd: z.string().datetime({ offset: true }),
+  })
+  .refine((v) => Date.parse(v.windowEnd) > Date.parse(v.windowStart), {
+    message: "끝 시각은 시작 시각 뒤여야 합니다.",
+  });
+
+const SCAN_STATE_MESSAGES: Record<string, string> = {
+  "이미 대기": "이 차수에는 이미 대기 중이거나 실행 중인 스캔이 있습니다.",
+  "대상 URL": "점검 대상 URL 이 없습니다.",
+  완료: "점검을 완료한 차수는 스캔할 수 없습니다.",
+};
+
+/** 자동 관찰 스캔 요청: 서면 승인 문서 번호·승인자·허용 시간대를 남긴다. */
+export async function requestWebScan(input: unknown): Promise<Done> {
+  const parsed = scanRequestSchema.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "입력값을 확인해 주세요.",
+    };
+  const ctx = await operator();
+  if (!ctx) return { ok: false, message: DENIED };
+  const f = parsed.data;
+  const { error } = await ctx.supabase.rpc("request_web_scan", {
+    p_run_id: f.runId,
+    p_approval_doc_no: f.approvalDocNo,
+    p_approver_name: f.approverName,
+    p_window_start: f.windowStart,
+    p_window_end: f.windowEnd,
+  });
+  if (error) {
+    console.error("스캔 요청 실패", error.code);
+    if (error.code === "55000") {
+      const hit = Object.entries(SCAN_STATE_MESSAGES).find(([key]) =>
+        error.message.includes(key),
+      );
+      return { ok: false, message: hit?.[1] ?? webErrorMessage("55000") };
+    }
+    if (error.code === "22023")
+      return {
+        ok: false,
+        message:
+          "승인 문서 번호·승인자·허용 시간대를 확인해 주세요(끝 시각은 지금 이후, 최대 31일).",
+      };
+    return fail(error.code, error.message);
+  }
+  revalidatePath(`/assessments/${f.runId}/web`);
+  return { ok: true };
+}
+
+const cancelSchema = z.object({
+  runId: z.string().uuid(),
+  jobId: z.string().uuid(),
+});
+
+/** 대기·실행 중인 스캔 취소. 실행 중이면 실행기가 보낸 결과를 버린다. */
+export async function cancelWebScan(input: unknown): Promise<Done> {
+  const parsed = cancelSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: DENIED };
+  const ctx = await operator();
+  if (!ctx) return { ok: false, message: DENIED };
+  const { error } = await ctx.supabase.rpc("cancel_web_scan", {
+    p_job_id: parsed.data.jobId,
+  });
+  if (error) {
+    console.error("스캔 취소 실패", error.code);
+    return error.code === "55000"
+      ? { ok: false, message: "이미 끝난 스캔입니다. 화면을 새로 고쳐 주세요." }
+      : fail(error.code, error.message);
+  }
+  revalidatePath(`/assessments/${parsed.data.runId}/web`);
+  return { ok: true };
+}

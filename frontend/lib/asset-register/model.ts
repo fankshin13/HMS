@@ -110,17 +110,31 @@ function findField(normalized: string): RegisterField | null {
   return field?.key ?? null;
 }
 
-/** 웹·앱 대장은 호스트명 대신 URL 열을 자산 이름으로 쓴다. */
-const URL_HEADERS = ["url", "url주소", "서비스url"];
+/**
+ * 웹·앱 대장은 호스트명 대신 URL 열을 자산 이름으로 쓴다.
+ * 'URL'·'서비스 URL' 외에 '공인 IP / URL' 처럼 한 열에 URL(또는 IP)을 적는 대장도 받는다.
+ * 'Sub URL' 같은 보조 열은 자산 이름으로 쓰지 않는다.
+ */
+function isUrlHeader(normalized: string): boolean {
+  return normalized.includes("url") && !normalized.includes("sub");
+}
+
+/** 웹·앱 대장의 IP 는 공인 IP 만 쓴다(사설 IP·저장경로 열은 보고서의 '공인 IP'가 아니다). */
+const WEB_IP_HEADERS = ["ip", "ip주소", "ipaddress", "공인ip"];
+const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
 
 /** "운영체제(OS)"처럼 괄호 보충 설명이 붙은 머리글은 괄호를 뺀 이름으로도 찾는다. */
 function matchField(header: string, kind: RegisterKind): RegisterField | null {
   const normalized = normalizeHeader(header);
   const bare = normalized.replace(/[(（][^)）]*[)）]/g, "");
   if (kind === "webapp") {
-    if (URL_HEADERS.includes(normalized) || URL_HEADERS.includes(bare))
-      return "hostname";
+    if (isUrlHeader(normalized) || isUrlHeader(bare)) return "hostname";
     const field = findField(normalized) ?? findField(bare);
+    if (field === "ip")
+      return WEB_IP_HEADERS.includes(normalized) ||
+        WEB_IP_HEADERS.includes(bare)
+        ? "ip"
+        : null;
     return field === "hostname" ? null : field;
   }
   return findField(normalized) ?? findField(bare);
@@ -142,7 +156,7 @@ export function parseRegisterSheet(
   if (headerIndex < 0)
     throw new Error(
       kind === "webapp"
-        ? "머리글에서 URL 열을 찾지 못했습니다. 위쪽 20행 안에 'URL' 머리글이 있어야 합니다."
+        ? "머리글에서 URL 열을 찾지 못했습니다. 위쪽 20행 안에 'URL' 또는 '공인 IP / URL' 같은 머리글이 있어야 합니다."
         : "머리글에서 호스트명(hostname) 열을 찾지 못했습니다. 위쪽 20행 안에 'hostname' 또는 '호스트명' 머리글이 있어야 합니다.",
     );
   const header = sheet[headerIndex] ?? [];
@@ -173,6 +187,9 @@ export function parseRegisterSheet(
       }
     }
     if (!hasValue) continue;
+    // '공인 IP / URL' 열에 IP 만 적힌 웹 서비스는 그 IP 를 공인 IP 로도 쓴다
+    if (kind === "webapp" && !row.ip && row.hostname && IPV4.test(row.hostname))
+      row.ip = row.hostname;
     rows.push(row);
     if (rows.length > MAX_ROWS)
       throw new Error(

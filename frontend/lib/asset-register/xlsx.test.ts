@@ -164,6 +164,47 @@ describe("parseRegisterSheet", () => {
     expect(() => parseRegisterSheet([["호스트명"]], "webapp")).toThrow(/URL/);
   });
 
+  it("reads a web/app sheet whose URL shares the public IP column", () => {
+    const parsed = parseRegisterSheet(
+      [
+        ["", "", "", "인증대상"],
+        [
+          "NO",
+          "자산명",
+          "호스트명",
+          "공인 IP / URL",
+          "사설 IP / 저장경로",
+          "소유 부서",
+        ],
+        ["1", "홈페이지", "web01", "www.example.com", "10.0.0.5", "IT"],
+        ["2", "관리자", "web02", "203.0.113.7", "", "IT"],
+        ["3", "예정", "web03", "", "", "IT"],
+      ],
+      "webapp",
+    );
+    expect(parsed.headerRow).toBe(2);
+    expect(parsed.columns).toMatchObject({ hostname: 3, department: 5 });
+    expect(parsed.columns.ip).toBeUndefined();
+    expect(parsed.rows[0]).toMatchObject({ hostname: "www.example.com" });
+    expect(parsed.rows[0]?.ip).toBeUndefined();
+    expect(parsed.rows[1]).toMatchObject({
+      hostname: "203.0.113.7",
+      ip: "203.0.113.7",
+    });
+    expect(parsed.rows[2]?.hostname).toBeUndefined();
+  });
+
+  it("ignores Sub URL columns on the web/app sheet", () => {
+    const parsed = parseRegisterSheet(
+      [
+        ["Sub URL", "URL"],
+        ["/a", "www.example.com"],
+      ],
+      "webapp",
+    );
+    expect(parsed.columns.hostname).toBe(1);
+  });
+
   it("requires a hostname header", () => {
     expect(() => parseRegisterSheet([["NO", "부서"]])).toThrow(/호스트명/);
   });

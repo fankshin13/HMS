@@ -14,7 +14,7 @@
 | 접속 위치 | 인터넷 어디서나 접속 가능 | `ALLOWED_CLIENT_CIDRS`(예: `203.0.113.0/24,198.51.100.7`)를 넣으면 그 IP에서만 화면·API 접근. 비우면 꺼짐 |
 | 초대 확인 함수(비로그인 실행) | Supabase 점검 경고 1건 | 의도된 설계. 토큰은 서버 비밀 솔트로 해시해 조회하므로 함수를 직접 불러도 대입 공격 불가. 위 횟수 제한 추가 |
 | 관리자 권한 함수 27개(로그인 사용자 실행) | Supabase 점검 경고 | 의도된 설계. 모든 함수가 안에서 소유자·작업자 역할과 워크스페이스를 확인하며 비로그인 실행은 막힘(DB 테스트로 검증) |
-| 의존성 취약점 | npm(pnpm audit) 0건, Python(pip-audit) 0건 | 월 1회 재확인 권장 |
+| 의존성 취약점 | 2026-12-12 재점검: Python(pip-audit, uv.lock 55개) 0건, npm 운영(`pnpm audit --prod`) 0건, npm 개발 도구 4건(eslint 하위 cross-spawn·minimatch, Windows 명령 주입 등) → `pnpm-workspace.yaml` overrides 로 패치 버전 고정 후 0건 | 월 1회 재확인 권장. Python: `uv export --frozen --no-hashes --no-emit-project --format requirements-txt > req.txt && uvx pip-audit -r req.txt --no-deps --disable-pip` |
 | DB 성능 | 조치 이력 복합 외래키 색인 없음 | 색인 추가 |
 | 비밀값 | 저장소·이미지·로그에 없음(서버 환경 변수·Vault) | 유지 |
 | 기록 | 로그인·다운로드·판정 변경·조치·권한 검토 등 1년 이상 보관, 수정·삭제 불가 | 유지 |

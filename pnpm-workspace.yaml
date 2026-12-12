@@ -1,2 +1,7 @@
 packages:
   - frontend
+
+# 개발 도구(eslint) 하위 패키지의 알려진 취약점 패치 버전 고정(pnpm audit).
+overrides:
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.2
+  minimatch@>=11.0.6 <11.0.10: ^11.0.12

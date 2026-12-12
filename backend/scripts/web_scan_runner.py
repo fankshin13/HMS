@@ -1,0 +1,368 @@
+"""HMS 웹 자동 스캔 실행기 — 점검용 PC에서 돌린다(Python 3.11+ 표준 라이브러리만 사용).
+
+HMS 에서 승인 문서 번호·승인자·허용 시간대를 넣어 요청한 스캔 작업을 받아,
+OWASP ZAP 기본(관찰) 스캔(zap-baseline: 사이트를 둘러보며 응답만 살피고 공격 요청은 보내지 않음)을
+도커로 돌리고 결과 XML 을 HMS 로 올린다. HMS 는 결과를 "도구 초안 — 확인 필요"로만 넣는다.
+
+필요한 것: 도커(Docker Desktop 등), 이 PC 에서 점검 대상 사이트로의 접속.
+환경 변수:
+    HMS_URL           예: https://hms.example.com
+    HMS_RUNNER_TOKEN  설정 > 스캔 실행기에서 만든 토큰(hmsr_…). 화면·로그에 출력하지 않는다.
+
+사용법:
+    python web_scan_runner.py            # 60초마다 작업 확인
+    python web_scan_runner.py --once     # 작업 하나만 처리하고 끝
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import ssl
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+ZAP_IMAGE = "ghcr.io/zaproxy/zaproxy:stable"
+TOKEN_RE = re.compile(r"^hmsr_[A-Za-z0-9_-]{43}$")
+JOB_ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+# 시간대 끝 직전에는 새 URL 을 시작하지 않는다(결과 올리기 여유)
+END_MARGIN_SECONDS = 120
+USER_AGENT = "hms-scan-runner/1"
+
+
+class RunnerError(Exception):
+    """작업 실패로 HMS 에 알릴 오류(메시지는 500자 이내로 잘라 보낸다)"""
+
+
+class AuthError(Exception):
+    """토큰이 틀렸거나 폐기됨 — 실행기를 멈춘다"""
+
+
+@dataclass(frozen=True)
+class Job:
+    id: str
+    window_end: datetime
+    urls: list[str]
+
+
+@dataclass(frozen=True)
+class Options:
+    interval: int
+    spider_minutes: int
+    max_minutes: int
+
+
+# ---------- HMS API ----------
+
+
+class Hms:
+    def __init__(self, base_url: str, token: str) -> None:
+        self.base_url = base_url.rstrip("/")
+        self._token = token
+
+    def post(self, path: str, body: bytes, content_type: str) -> dict[str, object]:
+        request = urllib.request.Request(  # noqa: S310 - load_config 가 http(s) 만 허용
+            self.base_url + path,
+            data=body,
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {self._token}",
+                "Content-Type": content_type,
+                "User-Agent": USER_AGENT,
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:  # noqa: S310
+                data = json.loads(response.read().decode("utf-8") or "null")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 401:
+                raise AuthError("HMS 가 실행기 토큰을 거부했습니다(틀렸거나 폐기됨).") from None
+            raise RunnerError(f"HMS 응답 오류 {exc.code}: {_error_message(exc)}") from None
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise RunnerError(f"HMS 에 연결하지 못했습니다: {exc}") from None
+        return data if isinstance(data, dict) else {}
+
+    def post_json(self, path: str, payload: dict[str, object]) -> dict[str, object]:
+        return self.post(path, json.dumps(payload).encode("utf-8"), "application/json")
+
+    def claim(self) -> Job | None:
+        return parse_job(self.post_json("/api/scan-runner/claim", {}))
+
+    def status(self, job_id: str) -> str:
+        data = self.post_json(f"/api/scan-runner/jobs/{job_id}/status", {})
+        return str(data.get("status", ""))
+
+    def submit(self, job_id: str, xml: str) -> dict[str, object]:
+        return self.post(
+            f"/api/scan-runner/jobs/{job_id}/result", xml.encode("utf-8"), "application/xml"
+        )
+
+    def fail(self, job_id: str, message: str) -> None:
+        text = message.strip()[:500] or "알 수 없는 오류"
+        self.post_json(f"/api/scan-runner/jobs/{job_id}/fail", {"error": text})
+
+
+def _error_message(exc: urllib.error.HTTPError) -> str:
+    try:
+        data = json.loads(exc.read().decode("utf-8"))
+    except (ValueError, OSError):
+        return str(exc.reason)
+    if isinstance(data, dict):
+        error = data.get("error")
+        if isinstance(error, dict):
+            return str(error.get("message", exc.reason))
+    return str(exc.reason)
+
+
+def parse_job(data: dict[str, object]) -> Job | None:
+    """claim 응답 {"job": {...}} → Job. 작업이 없으면 None"""
+    raw = data.get("job")
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise RunnerError("작업 정보 형식이 올바르지 않습니다.")
+    job_id = raw.get("id")
+    window_end = raw.get("window_end")
+    urls = raw.get("urls")
+    if (
+        not isinstance(job_id, str)
+        or not JOB_ID_RE.match(job_id)
+        or not isinstance(window_end, str)
+        or not isinstance(urls, list)
+        or not all(isinstance(u, str) for u in urls)
+    ):
+        raise RunnerError("작업 정보 형식이 올바르지 않습니다.")
+    end = datetime.fromisoformat(window_end)
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=UTC)
+    return Job(id=job_id, window_end=end, urls=[str(u) for u in urls])
+
+
+# ---------- 시간대·대상 ----------
+
+
+def seconds_left(window_end: datetime, now: datetime) -> float:
+    """새 URL 을 시작할 수 있는 남은 시간(초). 0 이하이면 시작하지 않는다"""
+    return (window_end - now).total_seconds() - END_MARGIN_SECONDS
+
+
+def scan_timeout(left: float, max_minutes: int) -> int:
+    """한 URL 의 최대 실행 시간(초): 남은 시간과 (ZAP 최대 시간 + 5분) 중 작은 값"""
+    return int(max(0.0, min(left, max_minutes * 60 + 300)))
+
+
+def candidate_urls(target: str) -> list[str]:
+    """대상 → 시도할 URL. 주소에 http(s):// 가 없으면 https 먼저, 그다음 http"""
+    value = target.strip()
+    if re.match(r"^https?://", value, re.I):
+        return [value]
+    return [f"https://{value}", f"http://{value}"]
+
+
+def reachable(url: str, timeout: float = 10.0) -> bool:
+    """응답이 오면(4xx·5xx·인증서 오류 포함) 접속 가능으로 본다. 내용은 읽지 않는다"""
+    if not re.match(r"^https?://", url, re.I):
+        return False
+    request = urllib.request.Request(  # noqa: S310 - 위에서 http(s) 만 허용
+        url, method="HEAD", headers={"User-Agent": USER_AGENT}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout):  # noqa: S310
+            return True
+    except urllib.error.HTTPError:
+        return True
+    except urllib.error.URLError as exc:
+        return isinstance(exc.reason, ssl.SSLError)
+    except (TimeoutError, OSError):
+        return False
+
+
+def choose_url(target: str, probe: Callable[[str], bool] = reachable) -> str | None:
+    for url in candidate_urls(target):
+        if probe(url):
+            return url
+    return None
+
+
+# ---------- ZAP ----------
+
+_REPORT_OPEN_RE = re.compile(r"<OWASPZAPReport\b[^>]*>", re.I)
+_SITE_RE = re.compile(r"<site\b[^>]*/>|<site\b.*?</site>", re.I | re.S)
+_VERSION_RE = re.compile(r'\bversion\s*=\s*"([^"]{0,50})"', re.I)
+
+
+def merge_reports(reports: list[str]) -> str:
+    """URL 별 ZAP XML 보고서의 <site> 를 하나의 <OWASPZAPReport> 로 합친다(내용은 고치지 않음)"""
+    version = ""
+    sites: list[str] = []
+    for text in reports:
+        head = _REPORT_OPEN_RE.search(text)
+        if head is None:
+            raise RunnerError("ZAP XML 보고서 형식이 아닙니다.")
+        if not version:
+            found = _VERSION_RE.search(head.group(0))
+            version = found.group(1) if found else ""
+        sites.extend(_SITE_RE.findall(text[head.end() :]))
+    generated = datetime.now(UTC).strftime("%a, %d %b %Y %H:%M:%S")
+    body = "\n".join(sites)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<OWASPZAPReport version="{version}" generated="{generated}">\n{body}\n'
+        "</OWASPZAPReport>\n"
+    )
+
+
+def zap_command(name: str, workdir: Path, url: str, report: str, opts: Options) -> list[str]:
+    """zap-baseline: 둘러보기(spider) 뒤 수동(관찰) 규칙만 적용. 능동 공격 규칙은 쓰지 않는다"""
+    return [
+        "docker",
+        "run",
+        "--rm",
+        "--name",
+        name,
+        "-v",
+        f"{workdir}:/zap/wrk/:rw",
+        ZAP_IMAGE,
+        "zap-baseline.py",
+        "-t",
+        url,
+        "-x",
+        report,
+        "-m",
+        str(opts.spider_minutes),
+        "-T",
+        str(opts.max_minutes),
+        "-I",
+    ]
+
+
+def run_zap(job_id: str, index: int, url: str, workdir: Path, opts: Options, timeout: int) -> str:
+    report = f"r{index}.xml"
+    name = f"hms-zap-{job_id[:8]}-{index}"
+    command = zap_command(name, workdir, url, report, opts)
+    try:
+        done = subprocess.run(  # noqa: S603 - 고정 인자 목록(셸 미사용)
+            command, capture_output=True, text=True, timeout=timeout, check=False
+        )
+    except subprocess.TimeoutExpired:
+        subprocess.run(  # noqa: S603
+            ["docker", "rm", "-f", name],  # noqa: S607 - PATH 의 도커 사용
+            capture_output=True,
+            check=False,
+        )
+        raise RunnerError(f"{url}: 허용 시간 안에 끝나지 않아 중단했습니다.") from None
+    path = workdir / report
+    # 0 통과, 1 실패 항목, 2 경고 — 보고서가 있으면 정상. 3 이상은 ZAP 오류
+    if done.returncode not in (0, 1, 2) or not path.is_file():
+        tail = (done.stderr or done.stdout).strip().splitlines()[-1:] or ["출력 없음"]
+        raise RunnerError(f"{url}: ZAP 실행 실패(코드 {done.returncode}) {tail[0][:200]}")
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def check_docker() -> None:
+    if shutil.which("docker") is None:
+        raise RunnerError("이 PC 에 도커가 없습니다.")
+    done = subprocess.run(["docker", "info"], capture_output=True, check=False)  # noqa: S607
+    if done.returncode != 0:
+        raise RunnerError("도커가 실행 중이 아닙니다.")
+
+
+# ---------- 작업 처리 ----------
+
+
+def process(hms: Hms, job: Job, opts: Options) -> None:
+    print(f"[작업 {job.id[:8]}] 대상 {len(job.urls)}개, 허용 종료 {job.window_end.isoformat()}")
+    try:
+        check_docker()
+        reports: list[str] = []
+        problems: list[str] = []
+        with tempfile.TemporaryDirectory(prefix="hms-zap-") as tmp:
+            workdir = Path(tmp)
+            workdir.chmod(0o777)  # ZAP 컨테이너 사용자가 보고서를 쓸 수 있게
+            for index, target in enumerate(job.urls):
+                left = seconds_left(job.window_end, datetime.now(UTC))
+                if left <= 0:
+                    problems.append(f"허용 시간 종료로 {len(job.urls) - index}개 미점검")
+                    break
+                if hms.status(job.id) != "running":
+                    print(f"[작업 {job.id[:8]}] 취소·종료되어 멈춥니다.")
+                    return
+                url = choose_url(target)
+                if url is None:
+                    problems.append(f"{target}: 접속 불가")
+                    continue
+                print(f"[작업 {job.id[:8]}] {index + 1}/{len(job.urls)} 스캔: {url}")
+                try:
+                    reports.append(
+                        run_zap(
+                            job.id, index, url, workdir, opts, scan_timeout(left, opts.max_minutes)
+                        )
+                    )
+                except RunnerError as exc:
+                    problems.append(str(exc))
+        for problem in problems:
+            print(f"[작업 {job.id[:8]}] 주의: {problem}")
+        if not reports:
+            raise RunnerError("; ".join(problems) or "스캔 결과가 없습니다.")
+        result = hms.submit(job.id, merge_reports(reports))
+        print(f"[작업 {job.id[:8]}] 결과 반영: {json.dumps(result, ensure_ascii=False)}")
+    except RunnerError as exc:
+        print(f"[작업 {job.id[:8]}] 실패: {exc}", file=sys.stderr)
+        hms.fail(job.id, str(exc))
+
+
+def load_config(env: dict[str, str]) -> tuple[str, str]:
+    url = env.get("HMS_URL", "").strip()
+    token = env.get("HMS_RUNNER_TOKEN", "").strip()
+    if not re.match(r"^https://", url) and not re.match(r"^http://(localhost|127\.0\.0\.1)", url):
+        raise SystemExit("HMS_URL 은 https:// 주소여야 합니다.")
+    if not TOKEN_RE.match(token):
+        raise SystemExit("HMS_RUNNER_TOKEN 이 없거나 형식이 올바르지 않습니다(hmsr_…).")
+    return url, token
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="HMS 웹 자동 스캔 실행기(ZAP 관찰 스캔)")
+    parser.add_argument("--interval", type=int, default=60, help="작업 확인 간격(초, 기본 60)")
+    parser.add_argument("--spider-minutes", type=int, default=3, help="둘러보기 시간(분, 기본 3)")
+    parser.add_argument("--max-minutes", type=int, default=20, help="URL 당 최대 시간(분, 기본 20)")
+    parser.add_argument("--once", action="store_true", help="작업 하나만 처리하고 끝내기")
+    args = parser.parse_args(argv)
+    opts = Options(
+        interval=max(30, args.interval),
+        spider_minutes=min(max(1, args.spider_minutes), 30),
+        max_minutes=min(max(5, args.max_minutes), 120),
+    )
+    url, token = load_config(dict(os.environ))
+    hms = Hms(url, token)
+    print(f"HMS 스캔 실행기 시작: {hms.base_url} (확인 간격 {opts.interval}초)")
+    while True:
+        try:
+            job = hms.claim()
+            if job is not None:
+                process(hms, job, opts)
+            elif args.once:
+                print("받을 작업이 없습니다.")
+        except AuthError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        except RunnerError as exc:
+            print(f"오류: {exc}", file=sys.stderr)
+        if args.once:
+            return 0
+        time.sleep(opts.interval)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

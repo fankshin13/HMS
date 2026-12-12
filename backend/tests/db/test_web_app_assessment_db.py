@@ -330,3 +330,62 @@ def test_register_webapp_sheet(db: psycopg.Connection, team: dict[str, uuid.UUID
     ]
     kind = db.execute("select kind, os_type::text from asset_register_imports").fetchone()
     assert kind == ("webapp", "webapp")
+
+
+def test_draft_run_can_be_deleted(db: psycopg.Connection, team: dict[str, uuid.UUID]) -> None:
+    asset = _asset(db, team, "www.example.com")
+    run = _run(db, team, [asset])
+    with as_role(db, "authenticated", team["operator"]):
+        db.execute(
+            "select public.save_web_finding(%s, 'vulnerable', '', '', '', '요약')",
+            (_result(db, run, asset, "WA-03"),),
+        )
+        check = db.execute("select public.get_run_delete_check(%s)", (run,)).fetchone()
+        assert check is not None and check[0]["blocker"] is None
+        assert check[0]["result_count"] == 21
+        db.execute("select public.delete_assessment_run(%s, '잘못 만든 차수')", (run,))
+    row = db.execute(
+        "select deleted_at is not null from assessment_runs where id = %s", (run,)
+    ).fetchone()
+    assert row == (True,)
+    logged = db.execute(
+        "select result_count from assessment_run_deletions where assessment_run_id = %s", (run,)
+    ).fetchone()
+    assert logged == (21,)
+
+
+def test_script_runs_in_progress_still_cannot_be_deleted(
+    db: psycopg.Connection, team: dict[str, uuid.UUID]
+) -> None:
+    run = _new_id(
+        db,
+        "insert into assessment_runs (tenant_id, title, status) "
+        "values (%s, '스크립트', 'parsing') returning id",
+        (team["tenant"],),
+    )
+    with as_role(db, "authenticated", team["operator"]):
+        check = db.execute("select public.get_run_delete_check(%s)", (run,)).fetchone()
+        assert check is not None and check[0]["blocker"] == "in_progress"
+        with (
+            pytest.raises(psycopg.errors.ObjectNotInPrerequisiteState),
+            db.transaction(),
+        ):
+            db.execute("select public.delete_assessment_run(%s, '사유')", (run,))
+
+
+def test_screenshot_delete_only_while_drafting(
+    db: psycopg.Connection, team: dict[str, uuid.UUID]
+) -> None:
+    asset = _asset(db, team, "www.example.com")
+    run = _run(db, team, [asset])
+    first = _image(db, team["tenant"], run)
+    second = _image(db, team["tenant"], run)
+    delete = "delete from storage.objects where bucket_id = 'web-findings' and name = %s"
+    with as_role(db, "authenticated", team["viewer"]):
+        assert db.execute(delete, (first,)).rowcount == 0
+    with as_role(db, "authenticated", team["outsider"]):
+        assert db.execute(delete, (first,)).rowcount == 0
+    with as_role(db, "authenticated", team["operator"]):
+        assert db.execute(delete, (first,)).rowcount == 1
+        db.execute("select public.complete_web_assessment(%s)", (run,))
+        assert db.execute(delete, (second,)).rowcount == 0

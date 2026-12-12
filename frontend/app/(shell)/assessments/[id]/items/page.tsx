@@ -1,7 +1,7 @@
 import { ArrowLeft, ListChecks, PencilLine } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { ItemActions } from "@/components/assessment/item-actions";
 import { ItemEvidence } from "@/components/assessment/item-evidence";
@@ -24,8 +24,10 @@ import {
   ITEM_STATUS_LABELS,
   RISK_LABELS,
   isInProgress,
+  isWebDraft,
 } from "@/lib/assessments/labels";
 import { formatScore, riskCategory } from "@/lib/assessments/risk";
+import { webRunAssets } from "@/lib/assessments/web-targets";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "점검 항목" };
@@ -62,7 +64,7 @@ export default async function AssessmentItemsPage({
   ] = await Promise.all([
     supabase
       .from("assessment_runs")
-      .select("id, title, status")
+      .select("id, title, status, kind")
       .eq("id", id)
       .maybeSingle(),
     supabase.rpc("get_assessment_risk_summary", { p_run_id: id }).maybeSingle(),
@@ -88,6 +90,7 @@ export default async function AssessmentItemsPage({
     />
   );
 
+  if (isWebDraft(run.status, run.kind)) redirect(`${resultsHref}/web`);
   if (isInProgress(run.status) || run.status === "failed") {
     return (
       <>
@@ -124,11 +127,14 @@ export default async function AssessmentItemsPage({
     console.error("진단 로그 조회 실패", logsError.code);
     throw new Error("점검 항목을 불러오지 못했습니다");
   }
-  const assetOptions = logs.flatMap((l) =>
-    l.asset_id && l.assets
-      ? [{ id: l.asset_id, hostname: l.assets.hostname }]
-      : [],
-  );
+  const assetOptions =
+    run.kind === "web"
+      ? await webRunAssets(supabase, id)
+      : logs.flatMap((l) =>
+          l.asset_id && l.assets
+            ? [{ id: l.asset_id, hostname: l.assets.hostname }]
+            : [],
+        );
 
   let query = supabase
     .from("inspection_item_results")

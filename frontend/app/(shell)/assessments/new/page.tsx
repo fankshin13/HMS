@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
+import { NewAssessmentTabs } from "@/components/assessments/new-assessment-tabs";
 import { UploadForm } from "@/components/upload/upload-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { latestScriptVersions } from "@/lib/scripts/catalog";
@@ -21,6 +22,7 @@ export default async function NewAssessmentPage() {
       <PageHeader title="신규 진단 차수 시작" description={DESCRIPTION} />
       {membership ? (
         <>
+          <NewAssessmentTabs active="script" />
           <p className="mb-4 text-body text-muted-foreground">
             아직 결과 파일이 없다면{" "}
             <Link

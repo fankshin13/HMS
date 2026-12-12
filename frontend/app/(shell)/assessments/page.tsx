@@ -7,7 +7,7 @@ import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
-import { RUN_STATUS_LABELS, isInProgress } from "@/lib/assessments/labels";
+import { isInProgress, runStatusLabel } from "@/lib/assessments/labels";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { formatSeoulDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +48,7 @@ export default async function AssessmentsPage({
   } = await supabase
     .from("assessment_runs")
     .select(
-      "id, title, status, total_assets, vulnerable_items_count, created_at, completed_at, raw_logs_purged_at",
+      "id, title, status, kind, total_assets, vulnerable_items_count, created_at, completed_at, raw_logs_purged_at",
       {
         count: "exact",
       },
@@ -115,7 +115,7 @@ export default async function AssessmentsPage({
             runs={runs.map((run) => ({
               id: run.id,
               title: run.title,
-              statusLabel: RUN_STATUS_LABELS[run.status],
+              statusLabel: runStatusLabel(run.status, run.kind),
               statusTone:
                 STATUS_TONES[run.status] ??
                 (isInProgress(run.status) ? "text-primary" : ""),

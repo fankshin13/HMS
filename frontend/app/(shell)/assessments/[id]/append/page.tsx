@@ -33,14 +33,14 @@ export default async function AppendAssessmentPage({
   const supabase = await createClient();
   const { data: run, error } = await supabase
     .from("assessment_runs")
-    .select("id, title, status")
+    .select("id, title, status, kind")
     .eq("id", id)
     .maybeSingle();
   if (error) {
     console.error("진단 차수 조회 실패", error.code);
     throw new Error("진단 차수를 불러오지 못했습니다");
   }
-  if (!run) notFound();
+  if (!run || run.kind === "web") notFound();
 
   const back = `/assessments/${id}`;
   const header = (

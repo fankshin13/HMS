@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isInProgress, progressPercentage } from "./labels";
+import {
+  isInProgress,
+  isWebDraft,
+  progressPercentage,
+  runStatusLabel,
+} from "./labels";
 
 describe("progressPercentage", () => {
   it("is 0 while queued and 100 once parsing is finished", () => {
@@ -32,5 +37,15 @@ describe("isInProgress", () => {
       false,
       false,
     ]);
+  });
+});
+
+describe("runStatusLabel", () => {
+  it("shows web drafts as 입력 중", () => {
+    expect(runStatusLabel("parsing", "web")).toBe("입력 중");
+    expect(runStatusLabel("parsing", "script")).toBe("파싱·판정 중");
+    expect(runStatusLabel("completed", "web")).toBe("분석 완료");
+    expect(isWebDraft("parsing", "web")).toBe(true);
+    expect(isWebDraft("completed", "web")).toBe(false);
   });
 });

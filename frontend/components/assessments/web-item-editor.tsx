@@ -39,6 +39,10 @@ export type WebItem = {
   remediationGuide: string;
   /** null: 미점검(아직 판정하지 않음) */
   status: WebStatus | null;
+  /** Burp·ZAP 결과로 채운 초안(담당자 확인 전) */
+  toolDraft: boolean;
+  /** 발견 내용을 채운 도구(burp·zap). 빈 배열이면 직접 입력 */
+  toolNames: string[];
   finding: {
     pageMenu: string;
     uris: string;
@@ -198,6 +202,11 @@ export function WebItemEditor({
         </span>
         <span className="min-w-0">
           <span className="block font-medium">{item.name}</span>
+          {item.toolDraft && (
+            <span className="block text-caption font-medium">
+              도구 초안({toolLabel(item.toolNames)}) — 확인 필요
+            </span>
+          )}
           {missingSummary && (
             <span className="block text-caption text-status-danger">
               내용 요약 입력 필요
@@ -468,9 +477,11 @@ export function WebItemEditor({
                       className="size-4 animate-spin"
                     />
                   )}
-                  {mode === "draft" && item.status !== "vulnerable"
-                    ? "취약으로 저장"
-                    : "발견 내용 저장"}
+                  {mode === "draft" && item.toolDraft
+                    ? "확인하고 취약으로 판정"
+                    : mode === "draft" && item.status !== "vulnerable"
+                      ? "취약으로 저장"
+                      : "발견 내용 저장"}
                 </button>
                 {dirty && (
                   <span className="text-caption text-muted-foreground">
@@ -590,4 +601,11 @@ function UncheckedBadge() {
       {UNCHECKED_LABEL}
     </span>
   );
+}
+
+function toolLabel(names: string[]): string {
+  const labels = names.map((name) =>
+    name === "burp" ? "Burp Suite" : name === "zap" ? "OWASP ZAP" : name,
+  );
+  return labels.length > 0 ? labels.join("·") : "도구";
 }

@@ -53,6 +53,7 @@ CORE_TABLES = {
     "config_change_logs",
     "web_findings",
     "web_finding_steps",
+    "web_tool_imports",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

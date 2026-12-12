@@ -3,6 +3,8 @@ import {
   REPORT_TITLES,
   REPORT_TYPES,
   contentDisposition,
+  reportTypeSchema,
+  reportTypesFor,
   reportFileName,
   safeFileName,
   stepLabel,
@@ -31,6 +33,18 @@ describe("report file names", () => {
     expect(REPORT_TYPES).toEqual(["detailed", "summary", "risk_plan", "isms"]);
     expect(REPORT_TITLES.isms).toContain("ISMS-P");
     expect(stepLabel("isms")).toContain("ISMS-P");
+  });
+
+  it("adds the web report only for web assessment runs", () => {
+    expect(reportTypesFor("web")).toEqual([...REPORT_TYPES, "web"]);
+    expect(reportTypesFor("script")).toEqual(REPORT_TYPES);
+    expect(reportTypesFor(null)).toEqual(REPORT_TYPES);
+    expect(reportTypeSchema.safeParse("web").success).toBe(true);
+    expect(REPORT_TITLES.web).toBe("웹 취약점 진단 결과보고서");
+    expect(stepLabel("web")).toContain("웹");
+    expect(reportFileName("web", "정기", "20261212", "pdf")).toBe(
+      "웹_취약점_진단_결과보고서_정기_20261212.pdf",
+    );
   });
 
   it("labels known steps and falls back for unknown ones", () => {

@@ -30,7 +30,7 @@ async function errorMessage(response: Response, fallback: string) {
   return body.success ? body.data.error.message : fallback;
 }
 
-/** 4종 보고서 생성·진행률·다운로드. 조판 중에는 2초마다 상태를 확인한다. */
+/** 보고서(4종, 웹 진단 차수는 5종) 생성·진행률·다운로드. 조판 중에는 2초마다 상태를 확인한다. */
 export function ReportCenter({
   apiBase,
   purgeUrl,
@@ -74,7 +74,7 @@ export function ReportCenter({
         setStatus(next);
         if (next.status === "completed") {
           setNotice(
-            "4종 보고서 조판이 완료되었습니다. 지금 내려받을 수 있습니다.",
+            `${next.reports.length}종 보고서 조판이 완료되었습니다. 지금 내려받을 수 있습니다.`,
           );
         }
       } catch {
@@ -161,7 +161,8 @@ export function ReportCenter({
               aria-hidden="true"
               className="size-4 motion-safe:animate-spin"
             />
-            4종 보고서 조판 중… {status.progress_percentage}%
+            {status.reports.length}종 보고서 조판 중…{" "}
+            {status.progress_percentage}%
           </h2>
           <progress
             max={100}
@@ -190,6 +191,7 @@ export function ReportCenter({
       <div className="flex flex-wrap items-center gap-2">
         {status.status === "completed" && status.bundle_download_url ? (
           <BundleDownload
+            count={status.reports.length}
             purgeUrl={purgeUrl ?? ""}
             url={status.bundle_download_url}
             purgeOnDownload={purgeOnDownload}
@@ -216,7 +218,9 @@ export function ReportCenter({
                   className="size-4 motion-safe:animate-spin"
                 />
               )}
-              {busy ? "조판 진행 중…" : "4종 보고서 일괄 생성 시작"}
+              {busy
+                ? "조판 진행 중…"
+                : `${status.reports.length}종 보고서 일괄 생성 시작`}
             </button>
           )
         )}
@@ -326,7 +330,7 @@ function RetentionBadge({ status }: { status: ReportStatus }) {
         className="mt-0.5 size-4 shrink-0 text-primary"
       />
       {status.zero_retention_active
-        ? "제로 리텐션 사용 중: 4종 일괄 다운로드가 끝나면 원본 진단 로그를 영구 삭제합니다. 내려받지 않아도 보고서 생성 24시간 뒤 자동 삭제됩니다."
+        ? "제로 리텐션 사용 중: 보고서 일괄 다운로드가 끝나면 원본 진단 로그를 영구 삭제합니다. 내려받지 않아도 보고서 생성 24시간 뒤 자동 삭제됩니다."
         : "제로 리텐션 사용 안 함: 원본 진단 로그를 보관합니다."}
     </p>
   );
@@ -334,12 +338,14 @@ function RetentionBadge({ status }: { status: ReportStatus }) {
 
 /** 일괄 ZIP 다운로드. 제로 리텐션이면 확인을 받고, 다운로드가 끝난 뒤 원본 파기를 요청한다. */
 function BundleDownload({
+  count,
   purgeUrl,
   url,
   purgeOnDownload,
   onPurged,
   onError,
 }: {
+  count: number;
   purgeUrl: string;
   url: string;
   purgeOnDownload: boolean;
@@ -354,7 +360,7 @@ function BundleDownload({
     return (
       <a href={url} className={buttonStyles.primary}>
         <Download aria-hidden="true" className="size-4" />
-        4종 보고서 일괄 다운로드 (ZIP)
+        {count}종 보고서 일괄 다운로드 (ZIP)
       </a>
     );
   }
@@ -412,7 +418,7 @@ function BundleDownload({
         onClick={() => dialogRef.current?.showModal()}
       >
         <Download aria-hidden="true" className="size-4" />
-        4종 보고서 일괄 다운로드 (ZIP)
+        {count}종 보고서 일괄 다운로드 (ZIP)
       </button>
       <dialog
         ref={dialogRef}

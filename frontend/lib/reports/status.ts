@@ -4,6 +4,7 @@ import type { createClient } from "@/lib/supabase/server";
 import {
   REPORT_TITLES,
   REPORT_TYPES,
+  reportTypesFor,
   type ReportFormat,
   type ReportStatus,
   type ReportType,
@@ -23,7 +24,7 @@ export async function loadReportStatus(
   const [run, job, files] = await Promise.all([
     supabase
       .from("assessment_runs")
-      .select("id, raw_logs_purged_at, tenants(zero_retention_enabled)")
+      .select("id, kind, raw_logs_purged_at, tenants(zero_retention_enabled)")
       .eq("id", runId)
       .maybeSingle(),
     supabase
@@ -51,6 +52,7 @@ export async function loadReportStatus(
     zeroRetention: run.data.tenants?.zero_retention_enabled ?? true,
     purgedAt: run.data.raw_logs_purged_at,
     runId,
+    types: reportTypesFor(run.data.kind),
   });
 }
 
@@ -111,7 +113,7 @@ type FileRow = {
 
 /**
  * 조판 기록과 유효한 파일로 화면 상태를 만든다. 조판이 끝났어도 보존 기한이 지난 파일은 빠지고,
- * 유형 수 × 2형식이 모두 있어야 '완료'로 본다.
+ * 유형 수 × 2형식이 모두 있어야 '완료'로 본다(웹 진단 차수 5종, 그 밖의 차수·묶음 4종).
  */
 function buildStatus({
   base,
@@ -120,6 +122,7 @@ function buildStatus({
   zeroRetention,
   purgedAt,
   runId,
+  types = REPORT_TYPES,
 }: {
   base: string;
   job: JobRow | null;
@@ -127,9 +130,15 @@ function buildStatus({
   zeroRetention: boolean;
   purgedAt: string | null;
   runId?: string;
+  types?: readonly ReportType[];
 }): ReportStatus {
   const complete =
-    job?.status === "completed" && valid.length >= REPORT_TYPES.length * 2;
+    job?.status === "completed" &&
+    types.every((type) =>
+      ["docx", "pdf"].every((format) =>
+        valid.some((f) => f.report_type === type && f.format === format),
+      ),
+    );
   const status: ReportStatus["status"] = !job
     ? "none"
     : job.status === "completed" && !complete
@@ -149,7 +158,7 @@ function buildStatus({
     expires_at: complete
       ? (valid.map((f) => f.expires_at).sort()[0] ?? null)
       : null,
-    reports: REPORT_TYPES.map((type) => {
+    reports: types.map((type) => {
       const pick = (format: ReportFormat) => {
         const file = complete
           ? valid.find((f) => f.report_type === type && f.format === format)

@@ -103,6 +103,7 @@ class ReportType(StrEnum):
     SUMMARY = "summary"
     RISK_PLAN = "risk_plan"
     ISMS = "isms"
+    WEB = "web"
 
 
 class ReportFormat(StrEnum):

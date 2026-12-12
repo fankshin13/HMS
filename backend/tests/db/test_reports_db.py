@@ -121,6 +121,26 @@ def test_runs_with_only_the_old_three_reports_are_regenerated(
         assert _request(db, ws.run)["dispatched"] is True
 
 
+def test_web_runs_need_the_web_report_too(db: psycopg.Connection, ws: Ws) -> None:
+    """웹 취약점 진단 차수는 웹 결과보고서까지 10개 파일이 있어야 다시 쓴다."""
+    db.execute("update assessment_runs set kind = 'web' where id = %s", (ws.run,))
+    with as_role(db, "authenticated", ws.owner):
+        _request(db, ws.run)
+    db.execute(
+        "update report_jobs set status = 'completed' where assessment_run_id = %s", (ws.run,)
+    )
+    _reports(db, ws)
+    with as_role(db, "authenticated", ws.owner):
+        assert _request(db, ws.run)["dispatched"] is True
+    db.execute(
+        "update report_jobs set status = 'completed' where assessment_run_id = %s", (ws.run,)
+    )
+    _reports(db, ws, kinds=("web",))
+    with as_role(db, "authenticated", ws.owner):
+        reused = _request(db, ws.run)
+    assert (reused["status"], reused["dispatched"]) == ("completed", False)
+
+
 def test_failed_job_can_be_retried(db: psycopg.Connection, ws: Ws) -> None:
     with as_role(db, "authenticated", ws.owner):
         _request(db, ws.run)

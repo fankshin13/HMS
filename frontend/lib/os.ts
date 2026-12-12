@@ -26,7 +26,8 @@ export type OsType =
   | "altibase"
   | "db2"
   | "cubrid"
-  | "windows_pc";
+  | "windows_pc"
+  | "webapp";
 
 export const OS_TYPES: readonly OsType[] = [
   "linux",
@@ -56,6 +57,7 @@ export const OS_TYPES: readonly OsType[] = [
   "db2",
   "cubrid",
   "windows_pc",
+  "webapp",
 ];
 
 export const OS_LABELS: Record<OsType, string> = {
@@ -86,6 +88,7 @@ export const OS_LABELS: Record<OsType, string> = {
   db2: "Db2",
   cubrid: "CUBRID",
   windows_pc: "Windows PC",
+  webapp: "웹 애플리케이션",
 };
 
 export function isDbms(os: string | null | undefined): boolean {

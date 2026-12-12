@@ -15,6 +15,7 @@ export const CATEGORY_LABELS: Record<Enums["compliance_category"], string> = {
   privilege_management: "권한 관리",
   virtual_resource_management: "가상 리소스 관리",
   operation_management: "운영 관리",
+  web_application: "웹 애플리케이션",
 };
 
 export const RISK_LABELS: Record<Enums["compliance_risk_level"], string> = {

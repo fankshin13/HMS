@@ -84,6 +84,7 @@ OS_LABELS = {
     "db2": "Db2",
     "cubrid": "CUBRID",
     "windows_pc": "Windows PC",
+    "webapp": "웹 애플리케이션",
     "mysql": "MySQL",
     "mariadb": "MariaDB",
     "postgresql": "PostgreSQL",

@@ -51,6 +51,8 @@ CORE_TABLES = {
     "isms_tenant_mappings",
     "isms_mapping_events",
     "config_change_logs",
+    "web_findings",
+    "web_finding_steps",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 
@@ -173,6 +175,7 @@ def test_compliance_seed_matches_kisa_2026_server_items(db: psycopg.Connection) 
         "CA:privilege_management": 2,
         "CA:virtual_resource_management": 4,
         "CA:operation_management": 9,
+        "WA:web_application": 21,
         "PC:account_management": 3,
         "PC:service_management": 6,
         "PC:patch_management": 2,

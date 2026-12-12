@@ -119,6 +119,7 @@ export const ITEM_GROUPS = [
   { prefix: "W", label: "Windows 서버" },
   { prefix: "D", label: "DBMS" },
   { prefix: "WEB", label: "웹 서비스" },
+  { prefix: "WA", label: "웹 애플리케이션(URL)" },
   { prefix: "N", label: "네트워크 장비" },
   { prefix: "S", label: "보안 장비" },
   { prefix: "CA", label: "클라우드(AWS·Azure·NCP·OCI)" },

@@ -32,10 +32,10 @@ type Loaded = {
   parseError: string | null;
 };
 
-function parseSheet(book: Workbook, sheet: string) {
+function parseSheet(book: Workbook, sheet: string, kind: RegisterKind) {
   try {
     return {
-      parsed: parseRegisterSheet(book.readSheet(sheet)),
+      parsed: parseRegisterSheet(book.readSheet(sheet), kind),
       parseError: null,
     };
   } catch (error) {
@@ -169,7 +169,7 @@ export function AssetRegisterForm() {
         book,
         sheet,
         kind: guessKind(sheet),
-        ...parseSheet(book, sheet),
+        ...parseSheet(book, sheet, guessKind(sheet)),
       };
       setLoaded(state);
       setBusy(null);
@@ -187,7 +187,7 @@ export function AssetRegisterForm() {
       ...loaded,
       sheet,
       kind: guessKind(sheet),
-      ...parseSheet(loaded.book, sheet),
+      ...parseSheet(loaded.book, sheet, guessKind(sheet)),
     };
     setLoaded(state);
     await runPreview(state);
@@ -196,7 +196,11 @@ export function AssetRegisterForm() {
   const onKind = async (kind: RegisterKind) => {
     if (!loaded) return;
     setError(null);
-    const state = { ...loaded, kind };
+    const state = {
+      ...loaded,
+      kind,
+      ...parseSheet(loaded.book, loaded.sheet, kind),
+    };
     setLoaded(state);
     await runPreview(state);
   };

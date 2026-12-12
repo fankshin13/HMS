@@ -52,6 +52,7 @@ class OsFamily(StrEnum):
     ALTIBASE = "altibase"
     DB2 = "db2"
     CUBRID = "cubrid"
+    WEBAPP = "webapp"
 
 
 class AssessmentStatus(StrEnum):
@@ -88,6 +89,7 @@ class ComplianceCategory(StrEnum):
     PRIVILEGE_MANAGEMENT = "privilege_management"
     VIRTUAL_RESOURCE_MANAGEMENT = "virtual_resource_management"
     OPERATION_MANAGEMENT = "operation_management"
+    WEB_APPLICATION = "web_application"
 
 
 class ItemStatus(StrEnum):
@@ -204,6 +206,7 @@ class AssessmentRun(Row):
     raw_logs_purged_at: datetime | None = None
     deleted_at: datetime | None = None
     deleted_by: UUID | None = None
+    kind: Literal["script", "web"] = "script"
     created_at: datetime
     updated_at: datetime
 
@@ -235,6 +238,7 @@ class ComplianceGuideline(Row):
     good_condition: str
     vulnerable_condition: str
     remediation_guide: str
+    ref_code: str | None = None
     created_at: datetime
     updated_at: datetime
 

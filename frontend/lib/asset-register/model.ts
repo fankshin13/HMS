@@ -3,7 +3,11 @@ import { z } from "zod";
 /** 대장 열 → 저장 필드. 머리글은 공백·줄바꿈을 지우고 소문자로 비교한다. */
 export const REGISTER_FIELDS = [
   { key: "asset_no", label: "자산번호", headers: ["자산번호", "자산no"] },
-  { key: "purpose", label: "용도", headers: ["용도", "자산명"] },
+  {
+    key: "purpose",
+    label: "용도",
+    headers: ["용도", "자산명", "서비스명"],
+  },
   {
     key: "hostname",
     label: "호스트명",
@@ -19,6 +23,7 @@ export const REGISTER_FIELDS = [
       "사설ip",
       "사설ip/저장경로",
       "사설ip/엔드포인트",
+      "공인ip",
     ],
   },
   {
@@ -60,6 +65,11 @@ export const REGISTER_KINDS = [
     label: "DBMS",
     hint: "점검 결과로 이미 등록된 DBMS 자산을 서버 이름으로 찾아 부서·중요도만 갱신합니다(새로 만들지 않음).",
   },
+  {
+    value: "webapp",
+    label: "웹·앱",
+    hint: "URL 열을 웹 진단 대상(웹 애플리케이션)으로 등록합니다. 같은 URL 이 있으면 공인 IP 등만 갱신합니다.",
+  },
 ] as const;
 
 export type RegisterKind = (typeof REGISTER_KINDS)[number]["value"];
@@ -68,6 +78,7 @@ export type RegisterKind = (typeof REGISTER_KINDS)[number]["value"];
 export function guessKind(sheetName: string): RegisterKind {
   const name = sheetName.toUpperCase();
   if (name.includes("DBMS")) return "dbms";
+  if (name.includes("웹") || name.includes("WEB")) return "webapp";
   if (name.includes("서버") || name.includes("SERVER")) return "server";
   return "pc";
 }
@@ -99,26 +110,40 @@ function findField(normalized: string): RegisterField | null {
   return field?.key ?? null;
 }
 
+/** 웹·앱 대장은 호스트명 대신 URL 열을 자산 이름으로 쓴다. */
+const URL_HEADERS = ["url", "url주소", "서비스url"];
+
 /** "운영체제(OS)"처럼 괄호 보충 설명이 붙은 머리글은 괄호를 뺀 이름으로도 찾는다. */
-function matchField(header: string): RegisterField | null {
+function matchField(header: string, kind: RegisterKind): RegisterField | null {
   const normalized = normalizeHeader(header);
-  return (
-    findField(normalized) ??
-    findField(normalized.replace(/[(（][^)）]*[)）]/g, ""))
-  );
+  const bare = normalized.replace(/[(（][^)）]*[)）]/g, "");
+  if (kind === "webapp") {
+    if (URL_HEADERS.includes(normalized) || URL_HEADERS.includes(bare))
+      return "hostname";
+    const field = findField(normalized) ?? findField(bare);
+    return field === "hostname" ? null : field;
+  }
+  return findField(normalized) ?? findField(bare);
 }
 
 /**
  * 시트 행 목록에서 머리글 행(호스트명 열이 있는 행)을 찾아 대장 행으로 바꾼다.
  * 두 줄 머리글(위 줄 병합 칸)도 처리하도록 머리글 칸이 비어 있으면 바로 위 행 값을 쓴다.
  */
-export function parseRegisterSheet(sheet: string[][]): ParsedRegister {
+export function parseRegisterSheet(
+  sheet: string[][],
+  kind: RegisterKind = "pc",
+): ParsedRegister {
   const headerIndex = sheet
     .slice(0, 20)
-    .findIndex((row) => row.some((cell) => matchField(cell) === "hostname"));
+    .findIndex((row) =>
+      row.some((cell) => matchField(cell, kind) === "hostname"),
+    );
   if (headerIndex < 0)
     throw new Error(
-      "머리글에서 호스트명(hostname) 열을 찾지 못했습니다. 위쪽 20행 안에 'hostname' 또는 '호스트명' 머리글이 있어야 합니다.",
+      kind === "webapp"
+        ? "머리글에서 URL 열을 찾지 못했습니다. 위쪽 20행 안에 'URL' 머리글이 있어야 합니다."
+        : "머리글에서 호스트명(hostname) 열을 찾지 못했습니다. 위쪽 20행 안에 'hostname' 또는 '호스트명' 머리글이 있어야 합니다.",
     );
   const header = sheet[headerIndex] ?? [];
   const above = headerIndex > 0 ? (sheet[headerIndex - 1] ?? []) : [];
@@ -127,7 +152,9 @@ export function parseRegisterSheet(sheet: string[][]): ParsedRegister {
   for (let col = 0; col < width; col += 1) {
     const own = header[col] ?? "";
     const field =
-      own.trim() === "" ? matchField(above[col] ?? "") : matchField(own);
+      own.trim() === ""
+        ? matchField(above[col] ?? "", kind)
+        : matchField(own, kind);
     if (field && columns[field] === undefined) columns[field] = col;
   }
 
@@ -153,7 +180,10 @@ export function parseRegisterSheet(sheet: string[][]): ParsedRegister {
       );
   }
   const missing = REGISTER_FIELDS.filter(
-    (f) => f.key !== "hostname" && columns[f.key] === undefined,
+    (f) =>
+      f.key !== "hostname" &&
+      (kind !== "webapp" || f.key === "ip") &&
+      columns[f.key] === undefined,
   ).map((f) => f.label);
   return { headerRow: headerIndex + 1, columns, rows, missing };
 }
@@ -191,7 +221,7 @@ export const registerRowSchema = z.object({
 });
 
 export const registerRequestSchema = z.object({
-  kind: z.enum(["pc", "server", "dbms"]),
+  kind: z.enum(["pc", "server", "dbms", "webapp"]),
   fileName: z.string().trim().min(1).max(255),
   sheetName: z.string().trim().min(1).max(100),
   rows: z.array(registerRowSchema).min(1).max(MAX_ROWS),

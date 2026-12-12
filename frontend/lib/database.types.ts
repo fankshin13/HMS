@@ -293,6 +293,7 @@ export type Database = {
           deleted_at: string | null;
           deleted_by: string | null;
           id: string;
+          kind: string;
           raw_archive_sha256: string | null;
           raw_logs_purged_at: string | null;
           started_at: string | null;
@@ -310,6 +311,7 @@ export type Database = {
           deleted_at?: string | null;
           deleted_by?: string | null;
           id?: string;
+          kind?: string;
           raw_archive_sha256?: string | null;
           raw_logs_purged_at?: string | null;
           started_at?: string | null;
@@ -326,6 +328,7 @@ export type Database = {
           deleted_at?: string | null;
           deleted_by?: string | null;
           id?: string;
+          kind?: string;
           raw_archive_sha256?: string | null;
           raw_logs_purged_at?: string | null;
           started_at?: string | null;
@@ -787,6 +790,7 @@ export type Database = {
           good_condition: string;
           item_code: string;
           name: string;
+          ref_code: string | null;
           remediation_guide: string;
           risk_level: Database["public"]["Enums"]["compliance_risk_level"];
           standard_criteria: string;
@@ -800,6 +804,7 @@ export type Database = {
           good_condition: string;
           item_code: string;
           name: string;
+          ref_code?: string | null;
           remediation_guide: string;
           risk_level: Database["public"]["Enums"]["compliance_risk_level"];
           standard_criteria: string;
@@ -812,6 +817,7 @@ export type Database = {
           good_condition?: string;
           item_code?: string;
           name?: string;
+          ref_code?: string | null;
           remediation_guide?: string;
           risk_level?: Database["public"]["Enums"]["compliance_risk_level"];
           standard_criteria?: string;
@@ -2061,6 +2067,86 @@ export type Database = {
           },
         ];
       };
+      web_finding_steps: {
+        Row: {
+          description: string;
+          id: string;
+          image_path: string | null;
+          ord: number;
+          result_id: string;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          description: string;
+          id?: string;
+          image_path?: string | null;
+          ord: number;
+          result_id: string;
+          tenant_id: string;
+        };
+        Update: {
+          description?: string;
+          id?: string;
+          image_path?: string | null;
+          ord?: number;
+          result_id?: string;
+          tenant_id?: string;
+        };
+        Relationships: [];
+      };
+      web_findings: {
+        Row: {
+          assessment_run_id: string;
+          note: string;
+          page_menu: string;
+          parameters: string;
+          recheck_status: Database["public"]["Enums"]["item_status"] | null;
+          rechecked_at: string | null;
+          rechecked_by: string | null;
+          remediation: string;
+          result_id: string;
+          summary: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string;
+          uris: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assessment_run_id: string;
+          note?: string;
+          page_menu?: string;
+          parameters?: string;
+          recheck_status?: Database["public"]["Enums"]["item_status"] | null;
+          rechecked_at?: string | null;
+          rechecked_by?: string | null;
+          remediation?: string;
+          result_id: string;
+          summary?: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by: string;
+          uris?: string;
+        };
+        Update: {
+          assessment_run_id?: string;
+          note?: string;
+          page_menu?: string;
+          parameters?: string;
+          recheck_status?: Database["public"]["Enums"]["item_status"] | null;
+          rechecked_at?: string | null;
+          rechecked_by?: string | null;
+          remediation?: string;
+          result_id?: string;
+          summary?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string;
+          uris?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -2610,6 +2696,45 @@ export type Database = {
         Returns: string;
       };
       start_access_review: { Args: { p_tenant_id: string }; Returns: string };
+      complete_web_assessment: { Args: { p_run_id: string }; Returns: Json };
+      create_web_assessment: {
+        Args: { p_asset_ids: string[]; p_tenant_id: string; p_title: string };
+        Returns: string;
+      };
+      save_web_finding: {
+        Args: {
+          p_note?: string;
+          p_page_menu?: string;
+          p_parameters?: string;
+          p_remediation?: string;
+          p_result_id: string;
+          p_status: Database["public"]["Enums"]["item_status"];
+          p_steps?: Json;
+          p_summary?: string;
+          p_uris?: string;
+        };
+        Returns: undefined;
+      };
+      set_web_assessment_target: {
+        Args: { p_asset_id: string; p_include: boolean; p_run_id: string };
+        Returns: undefined;
+      };
+      set_web_recheck: {
+        Args: {
+          p_result_id: string;
+          p_status: Database["public"]["Enums"]["item_status"] | null;
+        };
+        Returns: undefined;
+      };
+      upsert_webapp_asset: {
+        Args: {
+          p_ip?: string;
+          p_service_name?: string;
+          p_tenant_id: string;
+          p_url: string;
+        };
+        Returns: string;
+      };
       update_asset_importance: {
         Args: {
           p_asset_id: string;
@@ -2659,7 +2784,8 @@ export type Database = {
         | "function_management"
         | "privilege_management"
         | "virtual_resource_management"
-        | "operation_management";
+        | "operation_management"
+        | "web_application";
       compliance_risk_level: "high" | "medium" | "low";
       item_status: "good" | "vulnerable" | "na";
       os_family:
@@ -2689,7 +2815,8 @@ export type Database = {
         | "tibero"
         | "altibase"
         | "db2"
-        | "cubrid";
+        | "cubrid"
+        | "webapp";
       parsing_status: "success" | "partial_error" | "failed";
       remediation_status:
         | "open"
@@ -2851,6 +2978,7 @@ export const Constants = {
         "privilege_management",
         "virtual_resource_management",
         "operation_management",
+        "web_application",
       ],
       compliance_risk_level: ["high", "medium", "low"],
       item_status: ["good", "vulnerable", "na"],
@@ -2882,6 +3010,7 @@ export const Constants = {
         "altibase",
         "db2",
         "cubrid",
+        "webapp",
       ],
       parsing_status: ["success", "partial_error", "failed"],
       remediation_status: [

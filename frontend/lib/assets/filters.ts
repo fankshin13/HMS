@@ -58,6 +58,7 @@ const schema = z.object({
         "db2",
         "cubrid",
         "windows_pc",
+        "webapp",
       ])
       .optional()
       .catch(undefined),

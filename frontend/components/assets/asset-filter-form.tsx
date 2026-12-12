@@ -77,6 +77,7 @@ export function AssetFilterForm({
           <option value="db2">Db2</option>
           <option value="cubrid">CUBRID</option>
           <option value="windows_pc">Windows PC</option>
+          <option value="webapp">웹 애플리케이션(URL)</option>
         </select>
       </div>
       <div className="flex flex-col gap-1">

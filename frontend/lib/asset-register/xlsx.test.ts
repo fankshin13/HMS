@@ -144,6 +144,24 @@ describe("parseRegisterSheet", () => {
     expect(guessKind("01.서버")).toBe("server");
     expect(guessKind("04. DBMS")).toBe("dbms");
     expect(guessKind("07. PC")).toBe("pc");
+    expect(guessKind("06. 웹_앱 서비스")).toBe("webapp");
+  });
+
+  it("reads the web/app sheet with URL as the asset name", () => {
+    const parsed = parseRegisterSheet(
+      [
+        ["공인 IP", "URL", "호스트명"],
+        ["203.0.113.5", "https://www.example.com", "web01"],
+        ["", "www.example.com/admin", ""],
+      ],
+      "webapp",
+    );
+    expect(parsed.rows).toEqual([
+      { row: 2, ip: "203.0.113.5", hostname: "https://www.example.com" },
+      { row: 3, hostname: "www.example.com/admin" },
+    ]);
+    expect(parsed.missing).toEqual([]);
+    expect(() => parseRegisterSheet([["호스트명"]], "webapp")).toThrow(/URL/);
   });
 
   it("requires a hostname header", () => {

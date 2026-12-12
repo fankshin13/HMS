@@ -20,6 +20,7 @@ CATEGORY_LABELS = {
     "privilege_management": "권한 관리",
     "virtual_resource_management": "가상 리소스 관리",
     "operation_management": "운영 관리",
+    "web_application": "웹 애플리케이션",
 }
 STATUS_LABELS = {"good": "양호", "vulnerable": "취약", "na": "해당없음"}
 RISK_LABELS = {"high": "상", "medium": "중", "low": "하"}

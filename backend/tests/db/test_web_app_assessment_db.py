@@ -52,6 +52,16 @@ def _result(db: psycopg.Connection, run: uuid.UUID, asset: uuid.UUID, code: str)
     )
 
 
+def _judge_rest(db: psycopg.Connection, run: uuid.UUID) -> None:
+    """미점검 항목을 모두 양호로 판정한다(작업자 권한으로 부른다)."""
+    rows = db.execute(
+        "select id from inspection_item_results where assessment_run_id = %s and judged_at is null",
+        (run,),
+    ).fetchall()
+    for (rid,) in rows:
+        db.execute("select public.save_web_finding(%s, 'good')", (rid,))
+
+
 def _image(db: psycopg.Connection, tenant: uuid.UUID, run: uuid.UUID) -> str:
     path = f"{tenant}/{run}/{uuid.uuid4()}.png"
     db.execute("insert into storage.objects (bucket_id, name) values ('web-findings', %s)", (path,))
@@ -96,11 +106,11 @@ def test_flow_input_complete_and_recheck(
     ).fetchone()
     assert status == ("web", "parsing", 2)
     count = db.execute(
-        "select count(*), count(*) filter (where final_status = 'good') "
+        "select count(*), count(*) filter (where judged_at is null) "
         "from inspection_item_results where assessment_run_id = %s",
         (run,),
     ).fetchone()
-    assert count == (42, 42)
+    assert count == (42, 42)  # 모두 미점검으로 시작
 
     sqli = _result(db, run, a1, "WA-02")
     xss = _result(db, run, a2, "WA-06")
@@ -116,6 +126,10 @@ def test_flow_input_complete_and_recheck(
             (sqli, "https://www.example.com/search", Jsonb(steps)),
         )
         db.execute("select public.save_web_finding(%s, 'vulnerable')", (xss,))
+        # 미점검 항목이 남아 있으면 완료할 수 없다(42 - 판정 2 = 40건)
+        with pytest.raises(psycopg.errors.InvalidParameterValue, match="40건"), db.transaction():
+            db.execute("select public.complete_web_assessment(%s)", (run,))
+        _judge_rest(db, run)
         # 내용 요약이 없는 취약 항목이 있으면 완료할 수 없다
         with pytest.raises(psycopg.errors.InvalidParameterValue, match="1건"), db.transaction():
             db.execute("select public.complete_web_assessment(%s)", (run,))
@@ -386,6 +400,7 @@ def test_screenshot_delete_only_while_drafting(
         assert db.execute(delete, (first,)).rowcount == 0
     with as_role(db, "authenticated", team["operator"]):
         assert db.execute(delete, (first,)).rowcount == 1
+        _judge_rest(db, run)
         db.execute("select public.complete_web_assessment(%s)", (run,))
         assert db.execute(delete, (second,)).rowcount == 0
 
@@ -459,3 +474,25 @@ def test_web_and_server_assets_may_share_a_name(
             "values (%s, 'www.example.com', 'windows')",
             (team["tenant"],),
         )
+
+
+def test_judgement_is_recorded_and_retargeting_resets_it(
+    db: psycopg.Connection, team: dict[str, uuid.UUID]
+) -> None:
+    """판정 시각·판정자를 남기고, 대상에서 뺐다가 다시 넣은 URL 은 다시 미점검이 된다."""
+    asset = _asset(db, team, "www.example.com")
+    run = _run(db, team, [asset])
+    rid = _result(db, run, asset, "WA-05")
+    with as_role(db, "authenticated", team["operator"]):
+        db.execute("select public.save_web_finding(%s, 'good')", (rid,))
+    judged = db.execute(
+        "select i.judged_at is not null, u.auth_user_id from inspection_item_results i "
+        "join users u on u.id = i.judged_by where i.id = %s",
+        (rid,),
+    ).fetchone()
+    assert judged == (True, team["operator"])
+    with as_role(db, "authenticated", team["operator"]):
+        db.execute("select public.set_web_assessment_target(%s, %s, false)", (run, asset))
+        db.execute("select public.set_web_assessment_target(%s, %s, true)", (run, asset))
+        with pytest.raises(psycopg.errors.InvalidParameterValue, match="21건"), db.transaction():
+            db.execute("select public.complete_web_assessment(%s)", (run,))

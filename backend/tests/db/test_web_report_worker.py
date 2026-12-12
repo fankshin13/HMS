@@ -76,6 +76,13 @@ def _web_run(db: psycopg.Connection) -> tuple[uuid.UUID, uuid.UUID, dict[str, by
             "'SQL 쿼리 입력 검증 미흡', '입력값 검증', '없음', %s)",
             (sqli, "https://www.example.com/search", Jsonb(steps)),
         )
+        rest = db.execute(
+            "select id from inspection_item_results "
+            "where assessment_run_id = %s and judged_at is null",
+            (run,),
+        ).fetchall()
+        for (rid,) in rest:
+            db.execute("select public.save_web_finding(%s, 'good')", (rid,))
         db.execute("select public.complete_web_assessment(%s)", (run,))
         db.execute("select public.set_web_recheck(%s, 'good')", (sqli,))
     return tenant, run, {good: _png()}

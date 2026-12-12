@@ -15,6 +15,7 @@ type Target = {
   url: string;
   serviceName: string | null;
   vulnerable: number;
+  unchecked: number;
 };
 
 /** 점검 대상 URL 목록(URL 별 취약 건수). 입력 중이면 URL 을 추가·뺄 수 있다. */
@@ -93,6 +94,11 @@ export function WebTargetPanel({
                 <span className="text-caption text-muted-foreground">
                   {t.serviceName ? `${t.serviceName} · ` : ""}
                   {t.vulnerable > 0 ? `취약 ${t.vulnerable}건` : "취약 없음"}
+                  {t.unchecked > 0 && (
+                    <span className="font-medium text-foreground">
+                      {` · 미점검 ${t.unchecked}건`}
+                    </span>
+                  )}
                 </span>
               </Link>
               {editable && (

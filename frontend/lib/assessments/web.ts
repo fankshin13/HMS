@@ -20,6 +20,9 @@ export const WEB_BUCKET = "web-findings";
 
 export type WebStatus = "good" | "vulnerable" | "na";
 
+/** 웹 점검에서 아직 판정하지 않은 항목. 도구가 찾지 못했다고 양호가 되지 않도록 따로 둔다. */
+export const UNCHECKED_LABEL = "미점검";
+
 export const WEB_STATUS_LABELS: Record<WebStatus, string> = {
   good: "양호",
   vulnerable: "취약",
@@ -151,6 +154,9 @@ export function webErrorMessage(
           ? "이미 점검을 완료한 차수입니다."
           : "지금 상태에서는 바꿀 수 없습니다. 화면을 새로 고쳐 주세요.";
     case "22023": {
+      const unchecked = dbMessage?.match(/미점검\) 항목이 (\d+)건/);
+      if (unchecked)
+        return `판정하지 않은(미점검) 항목이 ${unchecked[1]}건 있습니다. 21개 항목을 모두 판정한 뒤 완료해 주세요.`;
       const missing = dbMessage?.match(/내용 요약이 없는 취약 항목이 (\d+)건/);
       if (missing)
         return `내용 요약이 없는 취약 항목이 ${missing[1]}건 있습니다. 모두 입력한 뒤 완료해 주세요.`;

@@ -256,6 +256,9 @@ class InspectionItemResult(Row):
     raw_log_start_line: int | None = Field(default=None, gt=0)
     raw_log_end_line: int | None
     calculated_risk_score: Decimal = Field(ge=0, max_digits=5, decimal_places=2)
+    # 웹 점검에서 사람이 판정한 시각·판정자. 비어 있으면 미점검(웹 이외 진단은 쓰지 않음)
+    judged_at: datetime | None = None
+    judged_by: UUID | None = None
     created_at: datetime
     updated_at: datetime
 

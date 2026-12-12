@@ -39,6 +39,23 @@ export const RUN_STATUS_LABELS: Record<Enums["assessment_status"], string> = {
   failed: "실패",
 };
 
+/** 차수 상태 표시. 웹(화면 입력) 차수의 parsing 은 '입력 중'이다. */
+export function runStatusLabel(
+  status: Enums["assessment_status"],
+  kind: string,
+): string {
+  if (kind === "web" && status === "parsing") return "입력 중";
+  return RUN_STATUS_LABELS[status];
+}
+
+/** 입력 중인 웹 차수(진단자가 화면에서 판정을 입력하는 중) */
+export function isWebDraft(
+  status: Enums["assessment_status"],
+  kind: string,
+): boolean {
+  return kind === "web" && status === "parsing";
+}
+
 export function isInProgress(status: Enums["assessment_status"]): boolean {
   return status === "queued" || status === "parsing" || status === "scoring";
 }

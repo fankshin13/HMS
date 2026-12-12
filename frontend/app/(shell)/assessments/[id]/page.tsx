@@ -3,6 +3,7 @@ import {
   ClipboardCheck,
   FilePlus2,
   FileText,
+  Globe,
   GitCompareArrows,
   ListChecks,
   ServerCrash,
@@ -24,10 +25,12 @@ import { PageHeader } from "@/components/common/page-header";
 import {
   CATEGORY_LABELS,
   RISK_LABELS,
-  RUN_STATUS_LABELS,
   isInProgress,
+  isWebDraft,
   progressPercentage,
+  runStatusLabel,
 } from "@/lib/assessments/labels";
+import { webRunAssets } from "@/lib/assessments/web-targets";
 import {
   ITEM_PAGE_SIZE,
   type SearchParams,
@@ -103,7 +106,7 @@ export default async function AssessmentPage({
   ] = await Promise.all([
     supabase
       .from("assessment_runs")
-      .select("id, title, status, created_at")
+      .select("id, title, status, kind, created_at")
       .eq("id", id)
       .maybeSingle(),
     supabase.rpc("get_assessment_progress", { p_run_id: id }).maybeSingle(),
@@ -115,10 +118,12 @@ export default async function AssessmentPage({
   if (!run || !progress) notFound();
 
   const base = `/assessments/${id}`;
+  const isWeb = run.kind === "web";
+  const webDraft = isWebDraft(run.status, run.kind);
   const header = (
     <PageHeader
       title={run.title}
-      description={`${formatSeoulDateTime(run.created_at)} 등록 · ${RUN_STATUS_LABELS[run.status]}`}
+      description={`${formatSeoulDateTime(run.created_at)} 등록 · ${isWeb ? "웹 취약점 점검 · " : ""}${runStatusLabel(run.status, run.kind)}`}
       actions={
         <>
           {run.status === "completed" && (
@@ -133,27 +138,64 @@ export default async function AssessmentPage({
               ISMS-P 현황
             </Link>
           )}
-          {run.status === "completed" && canUpload && (
+          {isWeb && (
+            <Link
+              href={`${base}/web`}
+              className={
+                webDraft ? buttonStyles.primary : buttonStyles.secondary
+              }
+            >
+              <Globe aria-hidden="true" className="size-4" />
+              {webDraft
+                ? "점검 입력 계속"
+                : canUpload
+                  ? "발견 내용·이행점검"
+                  : "발견 내용 보기"}
+            </Link>
+          )}
+          {run.status === "completed" && canUpload && !isWeb && (
             <Link href={`${base}/append`} className={buttonStyles.secondary}>
               <FilePlus2 aria-hidden="true" className="size-4" />
               결과 파일 추가
             </Link>
           )}
-          <Link href={`${base}/items`} className={buttonStyles.secondary}>
-            <ListChecks aria-hidden="true" className="size-4" />
-            점검 항목 상세 열람
-          </Link>
-          <Link href={`${base}/reports`} className={buttonStyles.primary}>
-            <FileText aria-hidden="true" className="size-4" />
-            4종 보고서 생성·다운로드
-          </Link>
-          {canUpload && !isInProgress(run.status) && (
+          {!webDraft && (
+            <Link href={`${base}/items`} className={buttonStyles.secondary}>
+              <ListChecks aria-hidden="true" className="size-4" />
+              점검 항목 상세 열람
+            </Link>
+          )}
+          {!webDraft && (
+            <Link href={`${base}/reports`} className={buttonStyles.primary}>
+              <FileText aria-hidden="true" className="size-4" />
+              4종 보고서 생성·다운로드
+            </Link>
+          )}
+          {canUpload && (!isInProgress(run.status) || webDraft) && (
             <DeleteRunButton runId={id} title={run.title} />
           )}
         </>
       }
     />
   );
+
+  if (webDraft) {
+    return (
+      <>
+        {header}
+        <EmptyState
+          icon={Globe}
+          title="웹 취약점 점검 결과를 입력하는 중입니다"
+          description={`URL ${progress.total_assets.toLocaleString("ko-KR")}개 · 취약 ${progress.vulnerable_count.toLocaleString("ko-KR")}건 입력됨. 입력을 마치고 '점검 완료'를 누르면 위험도와 조치 과제가 만들어집니다.`}
+          action={
+            <Link href={`${base}/web`} className={buttonStyles.primary}>
+              점검 입력 계속
+            </Link>
+          }
+        />
+      </>
+    );
+  }
 
   if (isInProgress(run.status)) {
     return (
@@ -232,14 +274,19 @@ export default async function AssessmentPage({
       versionState(log.script_version, log.assets?.os_type, latestVersions) !==
         "current",
   );
-  const healthyAssetIds = logs
-    .filter((l) => l.parse_status === "success" && l.asset_id)
-    .map((l) => l.asset_id ?? "");
-  const assetOptions = logs.flatMap((l) =>
-    l.asset_id && l.assets
-      ? [{ id: l.asset_id, hostname: l.assets.hostname }]
-      : [],
-  );
+  const webAssets = isWeb ? await webRunAssets(supabase, id) : [];
+  const healthyAssetIds = isWeb
+    ? webAssets.map((a) => a.id)
+    : logs
+        .filter((l) => l.parse_status === "success" && l.asset_id)
+        .map((l) => l.asset_id ?? "");
+  const assetOptions = isWeb
+    ? webAssets
+    : logs.flatMap((l) =>
+        l.asset_id && l.assets
+          ? [{ id: l.asset_id, hostname: l.assets.hostname }]
+          : [],
+      );
 
   return (
     <>
@@ -250,8 +297,13 @@ export default async function AssessmentPage({
       >
         {[
           { label: "전체 자산", value: progress.total_assets },
-          { label: "정상 분석 자산", value: new Set(healthyAssetIds).size },
-          { label: "수동 검토 필요", value: quarantined.length },
+          {
+            label: isWeb ? "점검 URL" : "정상 분석 자산",
+            value: new Set(healthyAssetIds).size,
+          },
+          ...(isWeb
+            ? []
+            : [{ label: "수동 검토 필요", value: quarantined.length }]),
           { label: "취약 항목", value: progress.vulnerable_count },
         ].map((card) => (
           <div
@@ -315,36 +367,38 @@ export default async function AssessmentPage({
         </section>
       )}
 
-      <nav
-        aria-label="결과 보기"
-        className="mb-4 flex flex-wrap gap-2 border-b border-border"
-      >
-        {[
-          { tab: "items", label: "정상 분석 자산" },
-          {
-            tab: "quarantine",
-            label: `수동 검토 필요 (${quarantined.length})`,
-          },
-        ].map((item) => {
-          const active = filters.tab === item.tab;
-          return (
-            <Link
-              key={item.tab}
-              href={`${base}?tab=${item.tab}`}
-              aria-current={active ? "page" : undefined}
-              className={`-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-body ${
-                active
-                  ? "border-primary font-semibold"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
-      </nav>
+      {!isWeb && (
+        <nav
+          aria-label="결과 보기"
+          className="mb-4 flex flex-wrap gap-2 border-b border-border"
+        >
+          {[
+            { tab: "items", label: "정상 분석 자산" },
+            {
+              tab: "quarantine",
+              label: `수동 검토 필요 (${quarantined.length})`,
+            },
+          ].map((item) => {
+            const active = filters.tab === item.tab;
+            return (
+              <Link
+                key={item.tab}
+                href={`${base}?tab=${item.tab}`}
+                aria-current={active ? "page" : undefined}
+                className={`-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-body ${
+                  active
+                    ? "border-primary font-semibold"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
-      {filters.tab === "quarantine" ? (
+      {filters.tab === "quarantine" && !isWeb ? (
         <QuarantineList base={base} logs={quarantined} />
       ) : (
         <ItemsTab

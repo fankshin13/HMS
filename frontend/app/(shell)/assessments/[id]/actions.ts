@@ -8,6 +8,7 @@ import {
   deleteErrorMessage,
   deleteRunInputSchema,
 } from "@/lib/assessments/run-delete";
+import { WEB_BUCKET } from "@/lib/assessments/web";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 
@@ -61,6 +62,24 @@ async function removeFiles(
   return true;
 }
 
+/** 저장소 폴더 안의 파일 경로(최대 10,000개). 실패하면 null. */
+async function listFolder(
+  supabase: Supabase,
+  bucket: string,
+  folder: string,
+): Promise<string[] | null> {
+  const paths: string[] = [];
+  for (let offset = 0; offset < 10_000; offset += 1000) {
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .list(folder, { limit: 1000, offset });
+    if (error) return null;
+    paths.push(...data.filter((f) => f.id).map((f) => `${folder}/${f.name}`));
+    if (data.length < 1000) break;
+  }
+  return paths;
+}
+
 /**
  * 진단 차수 삭제(삭제 표시). 원본 로그·보고서 파일을 먼저 지운 뒤 DB 함수가 차수를 숨기고
  * 조치 과제·묶음·일정을 다시 맞추며 삭제 이력을 남긴다.
@@ -82,6 +101,28 @@ export async function deleteRun(
       ok: false,
       message: deleteErrorMessage(undefined, checked.check.blocker),
     };
+
+  // 입력 중인 웹 차수: 화면 캡처를 먼저 지운다(완료한 웹 차수의 캡처는 저장소 정책상 남는다)
+  const { data: run, error: runError } = await supabase
+    .from("assessment_runs")
+    .select("tenant_id, status, kind")
+    .eq("id", runId)
+    .maybeSingle();
+  if (runError || !run) {
+    console.error("삭제할 차수 조회 실패", runError?.code);
+    return { ok: false, message: deleteErrorMessage(undefined) };
+  }
+  if (run.kind === "web" && run.status === "parsing") {
+    const shots = await listFolder(
+      supabase,
+      WEB_BUCKET,
+      `${run.tenant_id}/${runId}`,
+    );
+    if (shots === null || !(await removeFiles(supabase, WEB_BUCKET, shots))) {
+      console.error("웹 화면 캡처 삭제 실패");
+      return { ok: false, message: deleteErrorMessage(undefined) };
+    }
+  }
 
   const [logs, reports] = await Promise.all([
     supabase

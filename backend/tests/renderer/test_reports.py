@@ -10,6 +10,7 @@ from xml.etree import ElementTree as etree
 import pytest
 
 from modules.renderer import analysis
+from modules.renderer.builders import BUILDERS
 from modules.renderer.docx_builder import build_docx
 from modules.renderer.logo import normalize_logo
 from modules.renderer.model import (
@@ -25,7 +26,6 @@ from modules.renderer.model import (
 )
 from modules.renderer.pdf_builder import build_pdf, css_string, to_html
 from modules.renderer.reports import (
-    BUILDERS,
     SNIPPET_LINES,
     detailed,
     isms,

@@ -2827,7 +2827,7 @@ export type Database = {
         | "merged";
       report_format: "docx" | "pdf";
       report_job_status: "queued" | "rendering" | "completed" | "failed";
-      report_type: "detailed" | "summary" | "risk_plan" | "isms";
+      report_type: "detailed" | "summary" | "risk_plan" | "isms" | "web";
       user_role: "owner" | "operator" | "viewer";
       user_status: "active" | "invited" | "suspended";
     };
@@ -3023,7 +3023,7 @@ export const Constants = {
       ],
       report_format: ["docx", "pdf"],
       report_job_status: ["queued", "rendering", "completed", "failed"],
-      report_type: ["detailed", "summary", "risk_plan", "isms"],
+      report_type: ["detailed", "summary", "risk_plan", "isms", "web"],
       user_role: ["owner", "operator", "viewer"],
       user_status: ["active", "invited", "suspended"],
     },

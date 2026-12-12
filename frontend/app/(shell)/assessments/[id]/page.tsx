@@ -168,7 +168,7 @@ export default async function AssessmentPage({
           {!webDraft && (
             <Link href={`${base}/reports`} className={buttonStyles.primary}>
               <FileText aria-hidden="true" className="size-4" />
-              4종 보고서 생성·다운로드
+              보고서 생성·다운로드
             </Link>
           )}
           {canUpload && (!isInProgress(run.status) || webDraft) && (

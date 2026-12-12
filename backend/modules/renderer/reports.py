@@ -997,6 +997,3 @@ def _unique_overdue(findings: list[IsmsFinding]) -> list[IsmsFinding]:
             seen.add((f.hostname, f.code))
             rows.append(f)
     return rows
-
-
-BUILDERS = {"detailed": detailed, "summary": summary, "risk_plan": risk_plan, "isms": isms}

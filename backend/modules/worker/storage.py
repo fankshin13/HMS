@@ -2,6 +2,7 @@
 
 - diagnostic-raw: 원본 로그 읽기·영구 삭제
 - reports: 조판한 보고서 업로드·삭제
+- web-findings: 웹 진단 화면 캡처 읽기(웹 결과보고서)
 """
 
 import os
@@ -12,6 +13,7 @@ import httpx
 
 BUCKET = "diagnostic-raw"
 REPORT_BUCKET = "reports"
+WEB_FINDINGS_BUCKET = "web-findings"
 DELETE_BATCH = 100
 
 
@@ -23,6 +25,10 @@ class ReportStore(Protocol):
     def put(self, path: str, content: bytes, content_type: str) -> None: ...
 
     def delete(self, paths: list[str]) -> None: ...
+
+
+class ImageSource(Protocol):
+    def get(self, path: str) -> bytes: ...
 
 
 class StorageAccessError(RuntimeError):
@@ -84,11 +90,16 @@ class SupabaseStorageSource:
 
 
 class SupabaseBucket:
-    """버킷 하나에 대한 업로드(덮어쓰기)·일괄 삭제. 없는 객체 삭제는 오류가 아니다."""
+    """버킷 하나에 대한 읽기·업로드(덮어쓰기)·일괄 삭제. 없는 객체 삭제는 오류가 아니다."""
 
     def __init__(self, client: httpx.Client, name: str) -> None:
         self._client = client
         self._name = name
+
+    def get(self, path: str) -> bytes:
+        response = self._client.get(f"/object/{self._name}/{quote(path)}")
+        response.raise_for_status()
+        return response.content
 
     def put(self, path: str, content: bytes, content_type: str) -> None:
         response = self._client.post(

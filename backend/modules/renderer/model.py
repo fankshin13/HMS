@@ -12,14 +12,16 @@ from typing import Literal
 Status = Literal["good", "vulnerable", "na"]
 RiskLevel = Literal["high", "medium", "low"]
 RiskCategory = Literal["critical", "warning", "caution"]
-ReportType = Literal["detailed", "summary", "risk_plan", "isms"]
+ReportType = Literal["detailed", "summary", "risk_plan", "isms", "web"]
 
+# 모든 진단 차수·묶음이 만드는 4종. 웹 취약점 진단 차수는 여기에 'web' 을 더한다(report_types).
 REPORT_TYPES: tuple[ReportType, ...] = ("detailed", "summary", "risk_plan", "isms")
 REPORT_TITLES: dict[ReportType, str] = {
     "detailed": "취약점 진단 상세 결과 보고서",
     "summary": "취약점 진단 결과 보고서",
     "risk_plan": "위험평가 결과 및 조치계획서",
     "isms": "ISMS-P 통제항목 이행 현황 보고서",
+    "web": "웹 취약점 진단 결과보고서",
 }
 
 
@@ -166,6 +168,68 @@ class IsmsView:
 
 
 @dataclass(frozen=True)
+class WebStep:
+    description: str
+    image_png: bytes | None = None  # 정규화한 화면 캡처
+    image_missing: bool = False  # 캡처가 있었지만 불러오거나 읽지 못함
+
+
+@dataclass(frozen=True)
+class WebFinding:
+    code: str
+    ref_code: str
+    name: str
+    page_menu: str
+    uris: str
+    parameters: str
+    summary: str
+    remediation: str
+    note: str
+    recheck: Status | None
+    steps: list[WebStep]
+
+
+@dataclass(frozen=True)
+class WebItemResult:
+    code: str
+    ref_code: str
+    name: str
+    status: Status
+    summary: str  # 취약일 때 내용 요약
+    recheck: Status | None
+
+
+@dataclass(frozen=True)
+class WebTarget:
+    url: str
+    ip_address: str | None
+    service_name: str | None
+    results: list[WebItemResult]
+    findings: list[WebFinding]
+
+
+@dataclass(frozen=True)
+class WebGuide:
+    code: str
+    ref_code: str
+    name: str
+    criteria: str
+    good_condition: str
+    vulnerable_condition: str
+    remediation: str
+
+
+@dataclass(frozen=True)
+class WebReport:
+    """웹 취약점 진단(URL 별 화면 입력) 결과."""
+
+    started_at: datetime | None
+    completed_at: datetime | None
+    targets: list[WebTarget]
+    guides: list[WebGuide]
+
+
+@dataclass(frozen=True)
 class ReportData:
     organization: str
     run_title: str
@@ -179,6 +243,12 @@ class ReportData:
     classification: str = ""  # 바닥글·표지 보안등급 문구(비우면 생략)
     logo_png: bytes | None = None  # 정규화된 표지 로고
     isms: IsmsView | None = None  # ISMS-P 통제항목 이행 현황(없으면 보고서에 안내만)
+    web: WebReport | None = None  # 웹 취약점 진단 차수만
+
+
+def report_types(data: ReportData) -> tuple[ReportType, ...]:
+    """이 자료로 만들 보고서 유형: 웹 취약점 진단 차수는 4종 + 웹 결과보고서."""
+    return (*REPORT_TYPES, "web") if data.web is not None else REPORT_TYPES
 
 
 # --- 중립 문서 블록 ----------------------------------------------------------------------------

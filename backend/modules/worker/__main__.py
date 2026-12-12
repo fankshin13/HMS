@@ -25,6 +25,7 @@ from modules.worker.reports import claim_next_report_job, generate_reports, purg
 from modules.worker.storage import (
     BUCKET,
     REPORT_BUCKET,
+    WEB_FINDINGS_BUCKET,
     StorageAccessError,
     SupabaseStorageSource,
 )
@@ -51,6 +52,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(f"시작 점검 실패: {exc}")
     logging.info("시작 점검 통과: 저장소 버킷 %s·%s 접근 가능", BUCKET, REPORT_BUCKET)
     reports, raw = source.bucket(REPORT_BUCKET), source.bucket(BUCKET)
+    web_images = source.bucket(WEB_FINDINGS_BUCKET)
     last_housekeeping = 0.0
 
     with psycopg.connect(dsn, autocommit=True) as conn:
@@ -61,7 +63,7 @@ def main(argv: list[str] | None = None) -> None:
             if claimed is None:
                 job = claim_next_report_job(conn)
                 if job is not None:
-                    result = generate_reports(conn, job[0], job[1], reports)
+                    result = generate_reports(conn, job[0], job[1], reports, images=web_images)
                     logging.info(
                         "보고서 %s → %s (파일 %d, %d바이트, %.1f초)",
                         result.assessment_run_id,

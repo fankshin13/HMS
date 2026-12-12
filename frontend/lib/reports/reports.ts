@@ -1,12 +1,22 @@
 import { z } from "zod";
 
+/** 모든 진단 차수·묶음이 만드는 4종 */
 export const REPORT_TYPES = [
   "detailed",
   "summary",
   "risk_plan",
   "isms",
 ] as const;
-export type ReportType = (typeof REPORT_TYPES)[number];
+/** 웹 취약점 진단 차수는 4종 + 웹 취약점 진단 결과보고서 */
+export const ALL_REPORT_TYPES = [...REPORT_TYPES, "web"] as const;
+export type ReportType = (typeof ALL_REPORT_TYPES)[number];
+
+/** 진단 차수 종류별로 만드는 보고서 유형 */
+export function reportTypesFor(
+  kind: string | null | undefined,
+): readonly ReportType[] {
+  return kind === "web" ? ALL_REPORT_TYPES : REPORT_TYPES;
+}
 export const REPORT_FORMATS = ["docx", "pdf"] as const;
 export type ReportFormat = (typeof REPORT_FORMATS)[number];
 
@@ -15,6 +25,7 @@ export const REPORT_TITLES: Record<ReportType, string> = {
   summary: "취약점 진단 결과 보고서",
   risk_plan: "위험평가 결과 및 조치계획서",
   isms: "ISMS-P 통제항목 이행 현황 보고서",
+  web: "웹 취약점 진단 결과보고서",
 };
 
 export const REPORT_DESCRIPTIONS: Record<ReportType, string> = {
@@ -25,6 +36,7 @@ export const REPORT_DESCRIPTIONS: Record<ReportType, string> = {
   risk_plan:
     "위험 매트릭스, 자산별 위험도, 긴급·경고·주의 조치 일정표, 수동 판정 변경 감사 부록",
   isms: "ISMS-P 인증기준 통제항목별 이행·부분이행·미이행 판정, 미흡 사항과 조치 상태, 2.11.2 조치 이행",
+  web: "URL 별 점검 결과(초기·이행점검), 취약 항목의 페이지·URI·파라미터와 재현 절차 화면 캡처, 조치 방안",
 };
 
 export const CONTENT_TYPES: Record<ReportFormat, string> = {
@@ -35,14 +47,15 @@ export const CONTENT_TYPES: Record<ReportFormat, string> = {
 const STEP_LABELS: Record<string, string> = {
   queued: "조판 대기열에서 순서를 기다리고 있습니다",
   loading: "진단 결과와 판정 변경 이력을 불러오는 중입니다",
-  rendering: "4종 보고서를 조판하는 중입니다",
+  rendering: "보고서를 조판하는 중입니다",
   detailed: "상세 결과 보고서 조판을 마쳤습니다",
   summary: "결과 보고서 차트와 요약을 만들었습니다",
   risk_plan: "위험 매트릭스와 조치계획서를 만들었습니다",
   isms: "ISMS-P 통제항목 이행 현황 보고서를 만들었습니다",
+  web: "웹 취약점 진단 결과보고서를 만들었습니다",
   uploading: "완성된 파일을 보안 저장소에 저장하는 중입니다",
   saving: "다운로드를 준비하는 중입니다",
-  completed: "4종 보고서 조판이 끝났습니다",
+  completed: "보고서 조판이 끝났습니다",
   failed: "보고서 조판에 실패했습니다",
 };
 
@@ -50,7 +63,7 @@ export function stepLabel(step: string): string {
   return STEP_LABELS[step] ?? "보고서를 조판하는 중입니다";
 }
 
-export const reportTypeSchema = z.enum(REPORT_TYPES);
+export const reportTypeSchema = z.enum(ALL_REPORT_TYPES);
 export const reportFormatSchema = z.enum(REPORT_FORMATS);
 
 const fileSchema = z.object({

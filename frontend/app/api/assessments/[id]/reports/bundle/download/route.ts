@@ -6,14 +6,17 @@ import { recordAccess } from "@/lib/audit/record";
 import { fetchReportFiles, seoulCompactDate } from "@/lib/reports/download";
 import {
   REPORT_FORMATS,
-  REPORT_TYPES,
   contentDisposition,
   reportFileName,
+  reportTypesFor,
 } from "@/lib/reports/reports";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { guardApi } from "@/lib/security/guard";
 
-/** 4종 × 2형식 8개 파일을 ZIP 하나로 (owner·operator·viewer). DOCX·PDF 는 이미 압축돼 있어 저장만 한다. */
+/**
+ * 보고서 × 2형식 파일(8개, 웹 진단 차수는 웹 결과보고서까지 10개)을 ZIP 하나로 (owner·operator·viewer).
+ * DOCX·PDF 는 이미 압축돼 있어 저장만 한다.
+ */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -30,10 +33,11 @@ export async function GET(
   if (!(await getAuthUserId(supabase)))
     return apiError(401, "unauthorized", "로그인이 필요합니다.");
 
-  const wanted = REPORT_TYPES.flatMap((type) =>
-    REPORT_FORMATS.map((format) => ({ type, format })),
+  const result = await fetchReportFiles(supabase, id.data, (kind) =>
+    reportTypesFor(kind).flatMap((type) =>
+      REPORT_FORMATS.map((format) => ({ type, format })),
+    ),
   );
-  const result = await fetchReportFiles(supabase, id.data, wanted);
   if (result instanceof Response) return result;
 
   const date = seoulCompactDate();
@@ -45,14 +49,12 @@ export async function GET(
   const zip = zipSync(entries, { level: 0 });
   await recordAccess(supabase, request.headers, "report_download", {
     runId: id.data,
-    detail: `4종 일괄 ZIP (${result.files.length}개 파일)`,
+    detail: `보고서 일괄 ZIP (${result.files.length}개 파일)`,
   });
   return new Response(Buffer.from(zip), {
     headers: {
       "Content-Type": "application/zip",
-      "Content-Disposition": contentDisposition(
-        `진단보고서_4종일괄_${date}.zip`,
-      ),
+      "Content-Disposition": contentDisposition(`진단보고서_일괄_${date}.zip`),
       "Content-Length": String(zip.byteLength),
       "Cache-Control": "no-store",
     },

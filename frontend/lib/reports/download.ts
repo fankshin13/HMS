@@ -23,15 +23,18 @@ type ReportRow = {
  * 보고서 파일을 사용자 세션으로 내려받는다. 저장소 정책(테넌트 구성원만 읽기)과 generated_reports RLS 가
  * 함께 적용되므로 다른 테넌트의 파일은 찾을 수 없다. 보존 기한이 지난 파일은 410.
  */
+type Wanted = { type: ReportType; format: ReportFormat }[];
+
 export async function fetchReportFiles(
   supabase: Supabase,
   runId: string,
-  wanted: { type: ReportType; format: ReportFormat }[],
+  /** 내려받을 파일. 함수면 진단 차수 종류(kind)로 정한다(웹 진단 차수는 5종). */
+  wanted: Wanted | ((runKind: string) => Wanted),
 ): Promise<{ files: ReportFile[]; runTitle: string } | Response> {
   const [run, rows] = await Promise.all([
     supabase
       .from("assessment_runs")
-      .select("title")
+      .select("title, kind")
       .eq("id", runId)
       .maybeSingle(),
     supabase
@@ -45,7 +48,11 @@ export async function fetchReportFiles(
   }
   if (!run.data)
     return apiError(404, "not_found", "보고서를 찾을 수 없습니다.");
-  const files = await downloadRows(supabase, rows.data, wanted);
+  const files = await downloadRows(
+    supabase,
+    rows.data,
+    typeof wanted === "function" ? wanted(run.data.kind) : wanted,
+  );
   return files instanceof Response
     ? files
     : { files, runTitle: run.data.title };

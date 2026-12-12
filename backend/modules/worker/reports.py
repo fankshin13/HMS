@@ -1,8 +1,9 @@
-"""4종 보고서 조판 태스크와 보존 기한 관리.
+"""보고서(4종, 웹 진단 차수는 웹 결과보고서까지 5종) 조판 태스크와 보존 기한 관리.
 
 상태 전이(report_jobs): queued → rendering → completed (예외 시 failed, 원본 데이터는 보존).
-4종 × 2형식 = 8개 파일을 모두 만든 뒤에만 저장소에 올리고 generated_reports 를 한 트랜잭션으로
-바꾼다(일부만 생성되는 일이 없음). 15분 넘게 rendering 인 작업은 중단된 것으로 보고 다시 선점한다.
+보고서 × 2형식(8개, 웹 진단 차수는 10개) 파일을 모두 만든 뒤에만 저장소에 올리고
+generated_reports 를 한 트랜잭션으로 바꾼다(일부만 생성되는 일이 없음).
+15분 넘게 rendering 인 작업은 중단된 것으로 보고 다시 선점한다.
 """
 
 import logging
@@ -17,11 +18,11 @@ from uuid import UUID
 
 import psycopg
 
+from modules.renderer.builders import BUILDERS
 from modules.renderer.docx_builder import build_docx
-from modules.renderer.logo import normalize_logo
+from modules.renderer.logo import normalize_logo, normalize_screenshot
 from modules.renderer.model import (
     CHANGES,
-    REPORT_TYPES,
     AssetResult,
     Change,
     ChangeRow,
@@ -39,10 +40,16 @@ from modules.renderer.model import (
     RiskPolicyView,
     Status,
     TaskState,
+    WebFinding,
+    WebGuide,
+    WebItemResult,
+    WebReport,
+    WebStep,
+    WebTarget,
+    report_types,
 )
 from modules.renderer.pdf_builder import build_pdf
-from modules.renderer.reports import BUILDERS
-from modules.worker.storage import ReportStore
+from modules.worker.storage import ImageSource, ReportStore
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +64,7 @@ STEPS: dict[ReportType, tuple[str, int]] = {
     "summary": ("summary", 55),
     "risk_plan": ("risk_plan", 70),
     "isms": ("isms", 80),
+    "web": ("web", 85),
 }
 
 ScopeKind = Literal["run", "bundle"]
@@ -312,6 +320,45 @@ where r.final_status = 'vulnerable'
 order by t.due_date, a.hostname, r.item_code
 """
 
+WEB_RUN = """
+select r.kind::text, r.started_at, r.completed_at
+from public.assessment_runs r
+where r.id = %(scope)s and r.tenant_id = %(tenant)s
+"""
+
+WEB_GUIDES = """
+select g.item_code, coalesce(g.ref_code, ''), g.name, g.standard_criteria, g.good_condition,
+  g.vulnerable_condition, g.remediation_guide
+from public.compliance_guidelines g
+where g.category = 'web_application'
+order by g.item_code
+"""
+
+# 점검 대상 URL 은 정규화한 hostname, 서비스 명은 자산 라벨 → 용도 순
+WEB_RESULTS = """
+select a.id, a.hostname, a.ip_address,
+  coalesce(nullif(btrim(a.label), ''), nullif(btrim(a.purpose), '')),
+  i.id, i.item_code, coalesce(g.ref_code, ''), g.name, i.final_status::text,
+  f.result_id is not null, coalesce(f.page_menu, ''), coalesce(f.uris, ''),
+  coalesce(f.parameters, ''), coalesce(f.summary, ''), coalesce(f.remediation, ''),
+  coalesce(f.note, ''), f.recheck_status::text
+from public.inspection_item_results i
+join public.assets a on a.id = i.asset_id
+join public.compliance_guidelines g on g.item_code = i.item_code
+left join public.web_findings f on f.result_id = i.id
+where i.assessment_run_id = %(scope)s and i.tenant_id = %(tenant)s
+  and g.category = 'web_application'
+order by a.hostname, a.id, i.item_code
+"""
+
+WEB_STEPS = """
+select s.result_id, s.description, s.image_path
+from public.web_finding_steps s
+join public.inspection_item_results i on i.id = s.result_id
+where i.assessment_run_id = %(scope)s and s.tenant_id = %(tenant)s
+order by s.result_id, s.ord
+"""
+
 ISMS_STATES: dict[str, IsmsStatus] = {
     "compliant": "compliant",
     "partial": "partial",
@@ -439,14 +486,88 @@ def load_isms(
     return IsmsView(controls, findings, int(changed[0]) if changed else 0)
 
 
+def _web_image(images: ImageSource | None, prefix: str, path: str) -> bytes | None:
+    """화면 캡처를 읽어 정규화한다. 이 차수 폴더 밖 경로·읽기 실패·손상 이미지는 None."""
+    if images is None or not path.startswith(prefix) or ".." in path:
+        logger.warning("웹 진단 화면 캡처 경로가 올바르지 않아 생략합니다")
+        return None
+    try:
+        raw = images.get(path)
+    except Exception as exc:
+        logger.warning("웹 진단 화면 캡처를 불러오지 못했습니다: %s", type(exc).__name__)
+        return None
+    return normalize_screenshot(raw)
+
+
+def load_web(
+    conn: psycopg.Connection, run_id: UUID, tenant_id: UUID, images: ImageSource | None
+) -> WebReport | None:
+    """웹 취약점 진단 차수(kind 'web')의 URL 별 판정·발견 내용·재현 절차. 그 밖의 차수는 None."""
+    params = {"scope": run_id, "tenant": tenant_id}
+    run = conn.execute(WEB_RUN, params).fetchone()
+    if run is None or run[0] != "web":
+        return None
+    guides = sorted(
+        (
+            WebGuide(r[0], r[1], r[2], r[3], r[4], r[5], r[6])
+            for r in conn.execute(WEB_GUIDES).fetchall()
+        ),
+        key=lambda g: _item_sort_key(g.code),
+    )
+    prefix = f"{tenant_id}/{run_id}/"
+    steps: dict[UUID, list[WebStep]] = {}
+    for result_id, description, image_path in conn.execute(WEB_STEPS, params).fetchall():
+        png = _web_image(images, prefix, image_path) if image_path else None
+        steps.setdefault(result_id, []).append(
+            WebStep(description, png, image_missing=bool(image_path) and png is None)
+        )
+
+    targets: list[WebTarget] = []
+    current: UUID | None = None
+    for r in conn.execute(WEB_RESULTS, params).fetchall():
+        if r[0] != current:
+            current = r[0]
+            targets.append(WebTarget(r[1], r[2], r[3], [], []))
+        target = targets[-1]
+        status = STATUSES[r[8]]
+        recheck = _status_or_none(r[16])
+        target.results.append(
+            WebItemResult(r[5], r[6], r[7], status, r[13] if r[9] else "", recheck)
+        )
+        if status == "vulnerable":
+            target.findings.append(
+                WebFinding(
+                    code=r[5],
+                    ref_code=r[6],
+                    name=r[7],
+                    page_menu=r[10],
+                    uris=r[11],
+                    parameters=r[12],
+                    summary=r[13],
+                    remediation=r[14],
+                    note=r[15],
+                    recheck=recheck,
+                    steps=steps.get(r[4], []),
+                )
+            )
+    for target in targets:
+        target.results.sort(key=lambda x: _item_sort_key(x.code))
+        target.findings.sort(key=lambda x: _item_sort_key(x.code))
+    return WebReport(started_at=run[1], completed_at=run[2], targets=targets, guides=guides)
+
+
 def load_report_data(
     conn: psycopg.Connection,
     run_id: UUID,
     tenant_id: UUID,
     generated_at: datetime,
     kind: ScopeKind = "run",
+    images: ImageSource | None = None,
 ) -> ReportData:
-    """보고서 자료. kind='bundle' 이면 run_id 자리에 진단 묶음 id 를 준다."""
+    """보고서 자료. kind='bundle' 이면 run_id 자리에 진단 묶음 id 를 준다.
+
+    웹 취약점 진단 차수는 웹 결과보고서 자료(화면 캡처는 images 에서 읽음)를 더한다.
+    """
     params = {"scope": run_id, "tenant": tenant_id}
     run = conn.execute(RUN if kind == "run" else BUNDLE, params).fetchone()
     if run is None:
@@ -539,6 +660,7 @@ def load_report_data(
         classification=run[8],
         logo_png=normalize_logo(run[9]),
         isms=load_isms(conn, run_id, tenant_id, kind),
+        web=load_web(conn, run_id, tenant_id, images) if kind == "run" else None,
     )
 
 
@@ -554,19 +676,23 @@ def render_one(kind: ReportType, data: ReportData) -> tuple[ReportType, bytes, b
 def render_all(
     data: ReportData, progress: Callable[[str, int], None], *, parallel: bool = True
 ) -> dict[tuple[ReportType, str], bytes]:
-    """4종을 모두 만든다. parallel 이면 보고서마다 프로세스를 나눠 동시에 조판한다."""
+    """이 자료의 보고서(4종, 웹 진단 차수는 5종)를 모두 만든다.
+
+    parallel 이면 보고서마다 프로세스를 나눠 동시에 조판한다.
+    """
+    kinds = report_types(data)
     files: dict[tuple[ReportType, str], bytes] = {}
     if parallel:
         context = multiprocessing.get_context("spawn")
-        with ProcessPoolExecutor(max_workers=len(REPORT_TYPES), mp_context=context) as pool:
+        with ProcessPoolExecutor(max_workers=len(kinds), mp_context=context) as pool:
             progress("rendering", 15)
-            futures = [pool.submit(render_one, kind, data) for kind in REPORT_TYPES]
+            futures = [pool.submit(render_one, kind, data) for kind in kinds]
             for done, future in enumerate(futures, start=1):
                 kind, docx, pdf = future.result()
                 files[(kind, "docx")], files[(kind, "pdf")] = docx, pdf
-                progress(STEPS[kind][0], 15 + done * 17)
+                progress(STEPS[kind][0], 15 + done * 68 // len(kinds))
     else:
-        for kind in REPORT_TYPES:
+        for kind in kinds:
             step, percent = STEPS[kind]
             progress(step, percent)
             _, docx, pdf = render_one(kind, data)
@@ -594,8 +720,12 @@ def generate_reports(
     now: datetime | None = None,
     parallel: bool = True,
     kind: ScopeKind = "run",
+    images: ImageSource | None = None,
 ) -> ReportJobSummary:
-    """4종 보고서를 만든다. kind='bundle' 이면 run_id 자리에 진단 묶음 id 를 준다."""
+    """보고서를 만든다. kind='bundle' 이면 run_id 자리에 진단 묶음 id 를 준다.
+
+    images: 웹 진단 화면 캡처 버킷(web-findings). 웹 진단 차수만 읽는다.
+    """
     started = datetime.now(UTC)
     generated_at = now or started
     scope = ReportScope(kind, run_id)
@@ -605,7 +735,7 @@ def generate_reports(
 
     uploaded: list[str] = []
     try:
-        data = load_report_data(conn, run_id, tenant_id, generated_at, kind)
+        data = load_report_data(conn, run_id, tenant_id, generated_at, kind, images)
         files = render_all(data, progress, parallel=parallel)
         progress("uploading", 88)
         rows = []

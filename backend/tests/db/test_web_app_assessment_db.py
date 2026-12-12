@@ -7,6 +7,7 @@ import pytest
 from psycopg.types.json import Jsonb
 
 from tests.db.helpers import _member, _new_id, as_role
+from tests.db.test_assessment_upload import SHA, _log
 
 
 @pytest.fixture
@@ -246,8 +247,6 @@ def test_rejects_non_web_targets_and_queue(
         db.transaction(),
     ):
         db.execute("select public.create_web_assessment(%s, 't', %s)", (team["tenant"], [server]))
-        with pytest.raises(psycopg.errors.UniqueViolation), db.transaction():
-            db.execute("select public.upsert_webapp_asset(%s, 'srv01')", (team["tenant"],))
         with pytest.raises(psycopg.errors.InvalidParameterValue, match="URL"), db.transaction():
             db.execute("select public.upsert_webapp_asset(%s, 'bad url')", (team["tenant"],))
     run = _run(db, team, [_asset(db, team, "www.example.com")])
@@ -389,3 +388,74 @@ def test_screenshot_delete_only_while_drafting(
         assert db.execute(delete, (first,)).rowcount == 1
         db.execute("select public.complete_web_assessment(%s)", (run,))
         assert db.execute(delete, (second,)).rowcount == 0
+
+
+def test_web_and_server_assets_may_share_a_name(
+    db: psycopg.Connection, team: dict[str, uuid.UUID]
+) -> None:
+    """서버 호스트명이 서비스 도메인과 같아도 웹 자산(URL)을 원래 이름 그대로 따로 만든다."""
+    server = _new_id(
+        db,
+        "insert into assets (tenant_id, hostname, os_type) "
+        "values (%s, 'www.example.com', 'linux') returning id",
+        (team["tenant"],),
+    )
+    web = _asset(db, team, "https://www.example.com")
+    assert web != server
+    assert _asset(db, team, "www.example.com") == web  # 웹끼리는 여전히 하나
+
+    rows = [{"row": 2, "hostname": "www.example.com", "ip": "203.0.113.9"}]
+    with as_role(db, "authenticated", team["owner"]):
+        result = db.execute(
+            "select public.import_asset_register("
+            "%s, 'webapp', %s, true, '대장.xlsx', '06. 웹_앱 서비스')",
+            (team["tenant"], Jsonb(rows)),
+        ).fetchone()
+        server_rows = [{"row": 2, "hostname": "www.example.com", "os_version": "Rocky 9"}]
+        server_result = db.execute(
+            "select public.import_asset_register(%s, 'server', %s, true, '대장.xlsx', '01. 서버')",
+            (team["tenant"], Jsonb(server_rows)),
+        ).fetchone()
+    assert result is not None and result[0]["skipped"] == [] and result[0]["updated"] == 1
+    assert server_result is not None and server_result[0]["skipped"] == []
+
+    # 결과 파일 호스트명이 웹 자산 URL 과 같아도 웹 자산을 서버로 바꾸지 않는다
+    run = uuid.uuid4()
+    log = _log(team["tenant"], run, "srv.txt", hostname="www.example.com", os_type="linux")
+    other = _log(team["tenant"], run, "new.txt", hostname="admin.example.com", os_type="linux")
+    _asset(db, team, "admin.example.com")
+    with as_role(db, "authenticated", team["operator"]):
+        db.execute(
+            "select public.register_assessment_upload(%s, %s, 't', %s, %s, false)",
+            (run, team["tenant"], SHA, Jsonb([log, other])),
+        )
+    kinds = db.execute(
+        "select hostname, os_type::text, ip_address from assets where tenant_id = %s "
+        "order by hostname, os_type",
+        (team["tenant"],),
+    ).fetchall()
+    assert kinds == [
+        ("admin.example.com", "linux", None),
+        ("admin.example.com", "webapp", "203.0.113.10"),
+        ("www.example.com", "linux", None),
+        ("www.example.com", "webapp", "203.0.113.9"),
+    ]
+    linked = db.execute(
+        "select a.os_type::text from diagnostic_logs l join assets a on a.id = l.asset_id "
+        "where l.assessment_run_id = %s",
+        (run,),
+    ).fetchall()
+    assert sorted(r[0] for r in linked) == ["linux", "linux"]
+    # 같은 종류끼리는 여전히 하나뿐
+    with pytest.raises(psycopg.errors.UniqueViolation), db.transaction():
+        db.execute(
+            "insert into assets (tenant_id, hostname, os_type) "
+            "values (%s, 'www.example.com', 'webapp')",
+            (team["tenant"],),
+        )
+    with pytest.raises(psycopg.errors.UniqueViolation), db.transaction():
+        db.execute(
+            "insert into assets (tenant_id, hostname, os_type) "
+            "values (%s, 'www.example.com', 'windows')",
+            (team["tenant"],),
+        )

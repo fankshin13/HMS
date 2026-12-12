@@ -78,7 +78,7 @@ Supabase 보안 점검의 `authenticated_security_definer_function_executable` �
 | 묶음 | delete_assessment_bundle | 소유자·작업자 | 묶음의 회사 | **없음** |
 | 자산 | import_asset_register | 소유자 | 입력 회사 | asset_register_imports |
 | 자산 | merge_assets | 소유자 | 입력 회사(두 자산 모두) | asset_merges, remediation_events |
-| 자산 | update_asset_importance | 소유자·작업자 | 자산의 회사 | **없음** |
+| 자산 | update_asset_importance | 소유자·작업자 | 자산의 회사 | config_change_logs(전·후 값) |
 | 자산 | update_asset_ip | 소유자·작업자 | 자산의 회사 | **없음** |
 | 자산 | update_asset_label | 소유자·작업자 | 자산의 회사 | **없음** |
 | 자산 | set_asset_schedule | 소유자 | 자산의 회사 | **없음** |
@@ -92,18 +92,18 @@ Supabase 보안 점검의 `authenticated_security_definer_function_executable` �
 | 권한 검토 | start_access_review | 소유자 | 입력 회사 | 검토 행(started_by) |
 | 권한 검토 | decide_access_review_item | 소유자(본인 계정은 다른 소유자, 마지막 소유자 보호) | 항목의 회사 | access_logs |
 | 권한 검토 | complete_access_review | 소유자 | 검토의 회사 | access_logs |
-| 정책·설정 | save_risk_policy | 소유자 | 입력 회사 | **없음** |
-| 정책·설정 | save_schedule_policy | 소유자 | 입력 회사 | **없음** |
+| 정책·설정 | save_risk_policy | 소유자 | 입력 회사 | config_change_logs(전·후 값) |
+| 정책·설정 | save_schedule_policy | 소유자 | 입력 회사 | config_change_logs(전·후 값) |
 | 정책·설정 | set_isms_mapping | 소유자 | 입력 회사 | isms_mapping_events |
 | 정책·설정 | save_report_settings, set_report_logo | 소유자 | 입력 회사 | **없음**(updated_by 만) |
-| 정책·설정 | add_authorized_messenger | 소유자 | 입력 회사 | **없음**(created_by 만) |
-| 정책·설정 | remove_authorized_messenger | 소유자 | 입력 회사 | **없음** |
+| 정책·설정 | add_authorized_messenger | 소유자 | 입력 회사 | config_change_logs |
+| 정책·설정 | remove_authorized_messenger | 소유자 | 입력 회사 | config_change_logs |
 | 기록 | get_audit_trail | 소유자 | 입력 회사 | 조회 |
 | 기록 | record_access_event | 본인(종류별: 구성원 또는 소유자) | 본인 소속 회사 | access_logs |
 
 **판단**: 권한 확인이 빠진 함수는 없다. 경고는 의도된 구조이며 유지한다.
 
 **개선 후보(미조치)**
-1. 변경 기록 없음 12개: 묶음 저장·삭제, 자산 중요도·IP·라벨·진단 주기, 위험도 정책, 진단 주기 정책, 보고서 표기·로고, 인가 메신저 추가·삭제.
-   마지막 변경자만 남거나(updated_by) 아무것도 남지 않는다. 위험도 정책·자산 중요도는 위험 점수와 보고서를 바꾸므로 변경 전·후 값을 남기는 것이 좋다(ISMS-P 2.9.4 로그 및 접속기록 관리).
+1. 변경 기록: 위험 점수·진단 일정에 영향을 주는 위험도 정책·진단 주기 정책·자산 중요도·인가 메신저는 2026-12-12 부터 `config_change_logs` 에 전·후 값을 남긴다(추가만 가능, 소유자만 조회, '접속·작업 기록'의 '정책·설정 변경').
+   남은 7개(묶음 저장·삭제, 자산 IP·라벨·진단 주기, 보고서 표기·로고)는 위험 점수에 영향이 없어 기록하지 않는다(updated_by·created_by 만).
 2. `record_access_event` 의 IP·브라우저 정보는 호출하는 쪽이 넘긴다. 사용자가 함수를 직접 부르면 **본인 이름으로만** 다른 값을 남길 수 있다(남의 기록 위조·삭제는 불가).

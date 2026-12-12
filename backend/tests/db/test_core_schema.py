@@ -50,6 +50,7 @@ CORE_TABLES = {
     "isms_default_mappings",
     "isms_tenant_mappings",
     "isms_mapping_events",
+    "config_change_logs",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

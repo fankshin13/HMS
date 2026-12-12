@@ -15,6 +15,7 @@ export const AUDIT_CATEGORIES = [
   "asset_merge",
   "run_append",
   "asset_import",
+  "config_change",
   "audit_export",
 ] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORIES)[number];
@@ -34,6 +35,7 @@ export const AUDIT_CATEGORY_LABELS: Record<AuditCategory, string> = {
   asset_merge: "자산 합치기",
   run_append: "추가 업로드",
   asset_import: "자산 대장 가져오기",
+  config_change: "정책·설정 변경",
   audit_export: "기록 내려받기",
 };
 

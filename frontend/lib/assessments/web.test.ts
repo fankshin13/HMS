@@ -115,6 +115,9 @@ describe("webErrorMessage", () => {
     expect(
       webErrorMessage("22023", "내용 요약이 없는 취약 항목이 3건 있습니다"),
     ).toContain("3건");
+    expect(
+      webErrorMessage("22023", "판정하지 않은(미점검) 항목이 40건 있습니다"),
+    ).toContain("미점검) 항목이 40건");
     expect(webErrorMessage("23505")).toContain("다른 종류");
     expect(
       webErrorMessage("55000", "점검을 완료한 차수의 판정은 '판정 변경'으로"),

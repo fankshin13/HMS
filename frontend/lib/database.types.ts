@@ -959,6 +959,8 @@ export type Database = {
           final_status: Database["public"]["Enums"]["item_status"];
           id: string;
           item_code: string;
+          judged_at: string | null;
+          judged_by: string | null;
           raw_log_end_line: number | null;
           raw_log_start_line: number | null;
           stdout_snippet: string | null;
@@ -975,6 +977,8 @@ export type Database = {
           final_status: Database["public"]["Enums"]["item_status"];
           id?: string;
           item_code: string;
+          judged_at?: string | null;
+          judged_by?: string | null;
           raw_log_end_line?: number | null;
           raw_log_start_line?: number | null;
           stdout_snippet?: string | null;
@@ -990,6 +994,8 @@ export type Database = {
           final_status?: Database["public"]["Enums"]["item_status"];
           id?: string;
           item_code?: string;
+          judged_at?: string | null;
+          judged_by?: string | null;
           raw_log_end_line?: number | null;
           raw_log_start_line?: number | null;
           stdout_snippet?: string | null;

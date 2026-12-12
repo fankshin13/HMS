@@ -11,9 +11,11 @@ import { buttonStyles } from "@/components/common/button-styles";
 export function WebCompleteButton({
   runId,
   vulnerable,
+  unchecked,
 }: {
   runId: string;
   vulnerable: number;
+  unchecked: number;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -39,6 +41,12 @@ export function WebCompleteButton({
       <button
         type="button"
         className={buttonStyles.primary}
+        disabled={unchecked > 0}
+        title={
+          unchecked > 0
+            ? `미점검 항목 ${unchecked.toLocaleString("ko-KR")}건을 모두 판정해야 완료할 수 있습니다`
+            : undefined
+        }
         onClick={() => {
           setError(null);
           dialogRef.current?.showModal();
@@ -46,6 +54,7 @@ export function WebCompleteButton({
       >
         <CheckCheck aria-hidden="true" className="size-4" />
         점검 완료
+        {unchecked > 0 && ` (미점검 ${unchecked.toLocaleString("ko-KR")}건)`}
       </button>
       <dialog
         ref={dialogRef}

@@ -59,31 +59,42 @@ export default async function WebAssessmentInputPage({
   const draft = isWebDraft(run.status, run.kind);
 
   // 대상 URL: 항목 1개(WA-01) 기준으로 한 줄씩(최대 200개)
-  const [targetsResult, vulnResult, webAssetsResult] = await Promise.all([
-    supabase
-      .from("inspection_item_results")
-      .select("asset_id, assets(hostname, ip_address, purpose)")
-      .eq("assessment_run_id", id)
-      .eq("item_code", "WA-01")
-      .limit(500),
-    supabase
-      .from("inspection_item_results")
-      .select("asset_id")
-      .eq("assessment_run_id", id)
-      .eq("final_status", "vulnerable")
-      .limit(5000),
-    draft && canEdit
-      ? supabase
-          .from("assets")
-          .select("id, hostname, purpose")
-          .eq("tenant_id", run.tenant_id)
-          .eq("os_type", "webapp")
-          .order("hostname")
-          .limit(2000)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  const [targetsResult, vulnResult, uncheckedResult, webAssetsResult] =
+    await Promise.all([
+      supabase
+        .from("inspection_item_results")
+        .select("asset_id, assets(hostname, ip_address, purpose)")
+        .eq("assessment_run_id", id)
+        .eq("item_code", "WA-01")
+        .limit(500),
+      supabase
+        .from("inspection_item_results")
+        .select("asset_id")
+        .eq("assessment_run_id", id)
+        .eq("final_status", "vulnerable")
+        .limit(5000),
+      // 미점검(판정하지 않은) 항목: 모두 판정해야 점검을 완료할 수 있다
+      supabase
+        .from("inspection_item_results")
+        .select("asset_id")
+        .eq("assessment_run_id", id)
+        .is("judged_at", null)
+        .limit(5000),
+      draft && canEdit
+        ? supabase
+            .from("assets")
+            .select("id, hostname, purpose")
+            .eq("tenant_id", run.tenant_id)
+            .eq("os_type", "webapp")
+            .order("hostname")
+            .limit(2000)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
   const lookupError =
-    targetsResult.error ?? vulnResult.error ?? webAssetsResult.error;
+    targetsResult.error ??
+    vulnResult.error ??
+    uncheckedResult.error ??
+    webAssetsResult.error;
   if (lookupError) {
     console.error("웹 진단 대상 조회 실패", lookupError.code);
     throw new Error("점검 대상을 불러오지 못했습니다");
@@ -91,6 +102,9 @@ export default async function WebAssessmentInputPage({
   const vulnCount = new Map<string, number>();
   for (const r of vulnResult.data ?? [])
     vulnCount.set(r.asset_id, (vulnCount.get(r.asset_id) ?? 0) + 1);
+  const uncheckedCount = new Map<string, number>();
+  for (const r of uncheckedResult.data ?? [])
+    uncheckedCount.set(r.asset_id, (uncheckedCount.get(r.asset_id) ?? 0) + 1);
   const targets = (targetsResult.data ?? [])
     .map((t) => ({
       assetId: t.asset_id,
@@ -98,6 +112,7 @@ export default async function WebAssessmentInputPage({
       ip: t.assets?.ip_address ?? null,
       serviceName: t.assets?.purpose ?? null,
       vulnerable: vulnCount.get(t.asset_id) ?? 0,
+      unchecked: uncheckedCount.get(t.asset_id) ?? 0,
     }))
     .sort((a, b) => a.url.localeCompare(b.url));
   const inRun = new Set(targets.map((t) => t.assetId));
@@ -113,7 +128,7 @@ export default async function WebAssessmentInputPage({
     const { data: results, error } = await supabase
       .from("inspection_item_results")
       .select(
-        "id, item_code, final_status, compliance_guidelines!inner(name, ref_code, standard_criteria, vulnerable_condition, remediation_guide)",
+        "id, item_code, final_status, judged_at, compliance_guidelines!inner(name, ref_code, standard_criteria, vulnerable_condition, remediation_guide)",
       )
       .eq("assessment_run_id", id)
       .eq("asset_id", current.assetId)
@@ -155,7 +170,8 @@ export default async function WebAssessmentInputPage({
         criteria: g.standard_criteria,
         vulnerableCondition: g.vulnerable_condition,
         remediationGuide: g.remediation_guide,
-        status: r.final_status,
+        // 판정하지 않은 항목은 '양호'가 아니라 미점검(null)으로 보여 준다
+        status: r.judged_at === null ? null : r.final_status,
         finding: f
           ? {
               pageMenu: f.page_menu,
@@ -184,13 +200,14 @@ export default async function WebAssessmentInputPage({
   }
 
   const totalVulnerable = (vulnResult.data ?? []).length;
+  const totalUnchecked = (uncheckedResult.data ?? []).length;
   const base = `/assessments/${id}`;
 
   return (
     <>
       <PageHeader
         title={run.title}
-        description={`${formatSeoulDateTime(run.created_at)} 등록 · 웹 취약점 점검 · ${runStatusLabel(run.status, run.kind)} · URL ${targets.length}개 · 취약 ${totalVulnerable}건`}
+        description={`${formatSeoulDateTime(run.created_at)} 등록 · 웹 취약점 점검 · ${runStatusLabel(run.status, run.kind)} · URL ${targets.length}개 · 취약 ${totalVulnerable}건${draft ? ` · 미점검 ${totalUnchecked}건` : ""}`}
         actions={
           <>
             <Link href={base} className={buttonStyles.secondary}>
@@ -198,14 +215,18 @@ export default async function WebAssessmentInputPage({
               진단 결과
             </Link>
             {draft && canEdit && (
-              <WebCompleteButton runId={id} vulnerable={totalVulnerable} />
+              <WebCompleteButton
+                runId={id}
+                vulnerable={totalVulnerable}
+                unchecked={totalUnchecked}
+              />
             )}
           </>
         }
       />
       <p className="mb-4 text-body text-muted-foreground">
         {draft
-          ? "URL 마다 21개 항목의 판정을 고르고, 취약 항목은 발견 내용(내용 요약 필수)과 재현 절차·화면 캡처를 입력하세요. 모든 항목은 '양호'로 시작합니다. 입력을 마치면 '점검 완료'를 눌러 위험도를 계산하고 조치 과제를 만듭니다."
+          ? "URL 마다 21개 항목의 판정을 고르고, 취약 항목은 발견 내용(내용 요약 필수)과 재현 절차·화면 캡처를 입력하세요. 모든 항목은 '미점검'으로 시작하며, 모든 URL 의 21개 항목을 빠짐없이 판정해야 '점검 완료'를 누를 수 있습니다. 완료하면 위험도를 계산하고 조치 과제를 만듭니다."
           : "점검을 완료한 차수입니다. 발견 내용과 이행점검(조치 후 재점검) 결과를 고칠 수 있습니다. 판정은 '점검 항목 상세 열람'의 판정 변경(사유 기록)으로 바꿉니다."}
       </p>
       <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">

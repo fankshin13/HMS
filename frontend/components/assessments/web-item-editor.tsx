@@ -3,6 +3,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  CircleDashed,
   ImagePlus,
   LoaderCircle,
   Plus,
@@ -21,6 +22,7 @@ import { buttonStyles } from "@/components/common/button-styles";
 import { inputStyles, labelStyles } from "@/components/common/form-styles";
 import {
   RECHECK_LABELS,
+  UNCHECKED_LABEL,
   WEB_LIMITS,
   WEB_STATUS_LABELS,
   type WebStatus,
@@ -35,7 +37,8 @@ export type WebItem = {
   criteria: string;
   vulnerableCondition: string;
   remediationGuide: string;
-  status: WebStatus;
+  /** null: 미점검(아직 판정하지 않음) */
+  status: WebStatus | null;
   finding: {
     pageMenu: string;
     uris: string;
@@ -70,7 +73,7 @@ export function WebItemEditor({
 }) {
   const router = useRouter();
   const formId = useId();
-  const [status, setStatus] = useState<WebStatus>(item.status);
+  const [status, setStatus] = useState<WebStatus | null>(item.status);
   const [fields, setFields] = useState({
     pageMenu: item.finding?.pageMenu ?? "",
     uris: item.finding?.uris ?? "",
@@ -206,7 +209,11 @@ export function WebItemEditor({
             </span>
           )}
         </span>
-        <ItemStatusBadge status={item.status} />
+        {item.status === null ? (
+          <UncheckedBadge />
+        ) : (
+          <ItemStatusBadge status={item.status} />
+        )}
       </summary>
 
       <div className="flex flex-col gap-4 border-t border-border bg-card px-3 py-3">
@@ -249,7 +256,12 @@ export function WebItemEditor({
           </fieldset>
         ) : (
           <p className="text-body">
-            판정: <strong>{WEB_STATUS_LABELS[item.status]}</strong>
+            판정:{" "}
+            <strong>
+              {item.status === null
+                ? UNCHECKED_LABEL
+                : WEB_STATUS_LABELS[item.status]}
+            </strong>
           </p>
         )}
 
@@ -567,5 +579,15 @@ function RecheckControl({
       </select>
       {error && <ErrorAlert>{error}</ErrorAlert>}
     </div>
+  );
+}
+
+/** 미점검: 색만으로 구분하지 않도록 점선 아이콘과 글자를 함께 쓴다. */
+function UncheckedBadge() {
+  return (
+    <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
+      <CircleDashed aria-hidden="true" className="size-4 shrink-0" />
+      {UNCHECKED_LABEL}
+    </span>
   );
 }

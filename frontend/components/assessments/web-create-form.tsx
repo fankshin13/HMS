@@ -1,6 +1,7 @@
 "use client";
 
 import { LoaderCircle, Plus, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState, useTransition } from "react";
 import { createWebAssessment } from "@/app/(shell)/assessments/web-actions";
@@ -152,9 +153,12 @@ export function WebCreateForm({
         </legend>
         {assets.length === 0 ? (
           <p className="text-body text-muted-foreground">
-            등록된 웹 자산이 없습니다. 아래에서 URL 을 직접 추가하거나, 자산
-            &gt; 자산 대장 가져오기에서 &apos;웹·앱&apos; 시트를 먼저 올려
-            주세요.
+            등록된 웹 자산이 없습니다. 아래에서 URL 을 직접 추가하거나,{" "}
+            <Link href="/assets/register" className="underline">
+              자산 목록 &gt; 자산 대장 등록(엑셀)
+            </Link>
+            에서 대장 종류 &apos;웹·앱&apos; 으로 웹·앱 서비스 시트를 먼저 올려
+            주세요(소유자 권한).
           </p>
         ) : (
           <>

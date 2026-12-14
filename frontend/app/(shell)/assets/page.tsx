@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ImportanceForm } from "@/components/assets/importance-form";
 import { AssetFilterForm } from "@/components/assets/asset-filter-form";
+import { EnvironmentForm } from "@/components/assets/environment-form";
 import { IpForm } from "@/components/assets/ip-form";
 import { LabelForm } from "@/components/assets/label-form";
 import { ScheduleForm } from "@/components/assets/schedule-form";
@@ -60,7 +61,9 @@ export default async function AssetsPage({
     }),
     supabase
       .from("assets")
-      .select("id, hostname, schedule_interval_months, schedule_excluded")
+      .select(
+        "id, hostname, schedule_interval_months, schedule_excluded, environment",
+      )
       .eq("tenant_id", membership.tenantId),
   ]);
   if (assets.error || policy.error || schedule.error || overrides.error) {
@@ -233,6 +236,7 @@ export default async function AssetsPage({
                         </p>
                       )}
                       <p className="text-caption text-muted-foreground">
+                        {override?.environment === "test" ? "테스트" : "운영"} ·{" "}
                         {osLabel(asset.os_type, asset.os_version)} · 중요도{" "}
                         {importance}({asset.confidentiality_score}·
                         {asset.integrity_score}·{asset.availability_score})
@@ -286,6 +290,13 @@ export default async function AssetsPage({
                             availability: asset.availability_score,
                           }}
                         />
+                        {isOwner && (
+                          <EnvironmentForm
+                            assetId={asset.asset_id}
+                            hostname={asset.hostname}
+                            environment={override?.environment ?? "production"}
+                          />
+                        )}
                         {isOwner && (
                           <ScheduleForm
                             assetId={asset.asset_id}

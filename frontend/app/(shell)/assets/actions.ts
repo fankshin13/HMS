@@ -246,3 +246,58 @@ export async function updateAssetSchedule(
   revalidatePath("/dashboard");
   return { status: "saved", message: "저장했습니다." };
 }
+
+export type EnvironmentState = {
+  status: "idle" | "saved" | "error";
+  message: string;
+};
+
+const environmentSchema = z.object({
+  assetId: z.string().uuid(),
+  environment: z.enum(["production", "test"]),
+});
+
+/** 자산 운영/테스트 구분(소유자만). '테스트' 자산만 능동 스캔 대상이 된다. 변경 전·후는 DB 가 기록한다. */
+export async function updateAssetEnvironment(
+  _prev: EnvironmentState,
+  formData: FormData,
+): Promise<EnvironmentState> {
+  const parsed = environmentSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success)
+    return { status: "error", message: "운영 또는 테스트를 골라 주세요." };
+
+  const supabase = await createClient();
+  const userId = await getAuthUserId(supabase);
+  const membership = userId ? await getMembership(supabase, userId) : null;
+  if (!membership || membership.role !== "owner")
+    return {
+      status: "error",
+      message: "운영/테스트 구분은 소유자만 바꿀 수 있습니다.",
+    };
+
+  const { error } = await supabase.rpc("set_asset_environment", {
+    p_asset_id: parsed.data.assetId,
+    p_environment: parsed.data.environment,
+  });
+  if (error) {
+    if (error.code === "42501")
+      return {
+        status: "error",
+        message: "자산을 찾을 수 없거나 권한이 없습니다.",
+      };
+    console.error("자산 환경 변경 실패", error.code);
+    return {
+      status: "error",
+      message: "저장하지 못했습니다. 다시 시도해 주세요.",
+    };
+  }
+  revalidatePath("/assets");
+  revalidatePath("/assessments", "layout");
+  return {
+    status: "saved",
+    message:
+      parsed.data.environment === "test"
+        ? "테스트로 저장했습니다. 능동 스캔 대상이 될 수 있습니다."
+        : "운영으로 저장했습니다. 능동 스캔에서 제외됩니다.",
+  };
+}

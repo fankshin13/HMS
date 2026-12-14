@@ -190,6 +190,7 @@ class Asset(Row):
     managing_department: str | None = Field(default=None, max_length=100)
     security_grade: str | None = Field(default=None, max_length=10)
     registered_at: datetime | None = None
+    environment: Literal["production", "test"] = "production"
     created_at: datetime
     updated_at: datetime
 

@@ -74,9 +74,9 @@ def test_parse_job() -> None:
         r.parse_job({"job": {"id": JOB_ID, "window_end": "2026-12-12T09:00:00Z", "urls": [1]}})
 
 
-def test_zap_command_is_baseline_only() -> None:
+def test_docker_command_is_baseline_only() -> None:
     opts = r.Options(interval=60, spider_minutes=3, max_minutes=20)
-    cmd = r.zap_command("n", Path("wrk"), "https://a.example.com", "r0.xml", opts)
+    cmd = r.docker_command("n", Path("wrk"), "https://a.example.com", "r0.xml", opts)
     assert "zap-baseline.py" in cmd
     assert not any("full-scan" in c or "api-scan" in c for c in cmd)
     assert cmd[cmd.index("-t") + 1] == "https://a.example.com"
@@ -123,7 +123,7 @@ def _job(minutes: int, urls: list[str]) -> r.Job:
 def test_process_submits_partial_and_reports_expired_window(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(r, "check_docker", lambda: None)
+    monkeypatch.setattr(r, "resolve_engine", lambda c, e: None)
     monkeypatch.setattr(r, "choose_url", lambda t: None if t == "down" else f"https://{t}")
     monkeypatch.setattr(r, "run_zap", lambda *a: ZAP_A)
     hms = FakeHms()
@@ -136,7 +136,7 @@ def test_process_submits_partial_and_reports_expired_window(
 
 
 def test_process_stops_when_cancelled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(r, "check_docker", lambda: None)
+    monkeypatch.setattr(r, "resolve_engine", lambda c, e: None)
 
     def never(*a: object) -> str:
         raise AssertionError("취소된 작업은 스캔하지 않는다")
@@ -145,3 +145,82 @@ def test_process_stops_when_cancelled(monkeypatch: pytest.MonkeyPatch) -> None:
     hms = FakeHms(status="cancelled")
     r.process(hms, _job(60, ["a.example.com"]), OPTS)
     assert hms.submitted == [] and hms.failed == []
+
+
+def test_baseline_plan_is_passive_only() -> None:
+    opts = r.Options(interval=60, spider_minutes=3, max_minutes=20)
+    plan = r.baseline_plan("https://a.example.com/app/x", Path("wrk"), "r0.xml", opts)
+    jobs = plan["jobs"]
+    assert isinstance(jobs, list)
+    types = [j["type"] for j in jobs]
+    assert types == ["passiveScan-config", "spider", "passiveScan-wait", "report"]
+    assert not any("ascan" in t.lower() or "activescan" in t.lower() for t in types)
+    assert jobs[1]["parameters"] == {"url": "https://a.example.com/", "maxDuration": 3}
+    assert jobs[3]["parameters"]["template"] == "traditional-xml"
+    env = plan["env"]
+    assert isinstance(env, dict)
+    assert env["contexts"][0]["urls"] == ["https://a.example.com/app/x", "https://a.example.com/"]
+    assert r.site_root("http://b.example.com:8080?q=1") == "http://b.example.com:8080/"
+
+
+def _fake_zap(home: Path, versions: list[str]) -> None:
+    home.mkdir(parents=True)
+    for v in versions:
+        (home / f"zap-{v}.jar").write_text("")
+    (home / "zap-extensions.jar").write_text("")
+
+
+def test_find_local_zap_picks_newest_jar_and_bundled_java(tmp_path: Path) -> None:
+    home = tmp_path / "ZAP" / "Zed Attack Proxy"
+    _fake_zap(home, ["2.9.0", "2.16.1"])
+    java = home / "jre" / "bin" / "java"
+    java.parent.mkdir(parents=True)
+    java.write_text("")
+    zap = r.find_local_zap({"ProgramFiles": str(tmp_path)})
+    assert zap is not None
+    assert zap.jar.name == "zap-2.16.1.jar"
+    assert zap.java == str(java)
+    assert r.jar_version("zap-extensions.jar") is None
+    cmd = r.local_command(zap, tmp_path / "h", tmp_path / "plan.yaml")
+    assert cmd[:4] == [str(java), "-Xmx1g", "-jar", str(zap.jar)]
+    assert {"-cmd", "-silent", "-autorun"} <= set(cmd)
+
+
+def test_resolve_engine_local_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(r, "default_zap_dirs", lambda env: [tmp_path / "none"])
+    with pytest.raises(r.RunnerError, match="ZAP 을 찾지 못했습니다"):
+        r.resolve_engine("local", {})
+
+    def no_docker() -> None:
+        raise r.RunnerError("x")
+
+    monkeypatch.setattr(r, "check_docker", no_docker)
+    with pytest.raises(r.RunnerError, match="ZAP\\(Windows 설치 파일\\)을 설치"):
+        r.resolve_engine("auto", {})
+
+
+FAKE_JAVA = """#!{python}
+import json, sys
+args = sys.argv[1:]
+plan = json.load(open(args[args.index("-autorun") + 1], encoding="utf-8"))
+report = plan["jobs"][-1]["parameters"]
+assert "-cmd" in args and "-silent" in args
+with open(report["reportDir"] + "/" + report["reportFile"], "w", encoding="utf-8") as f:
+    f.write('<OWASPZAPReport version="2.16.1"><site name="x"></site></OWASPZAPReport>')
+print("done")
+"""
+
+
+def test_run_zap_local_reads_report(tmp_path: Path) -> None:
+    import sys
+
+    home = tmp_path / "zap"
+    _fake_zap(home, ["2.16.1"])
+    java = tmp_path / "java"
+    java.write_text(FAKE_JAVA.format(python=sys.executable))
+    java.chmod(0o755)
+    engine = r.LocalZap(home=home, jar=home / "zap-2.16.1.jar", java=str(java))
+    work = tmp_path / "work"
+    work.mkdir()
+    out = r.run_zap(engine, JOB_ID, 0, "https://a.example.com", work, OPTS, 60)
+    assert '<site name="x">' in out

@@ -333,7 +333,12 @@ show running-config
 - 관찰 스캔만 한다: ZAP 기본 스캔(zap-baseline)은 사이트를 둘러보며 응답 헤더·쿠키·오류 메시지만 살피고 공격 요청은 보내지 않는다. 그래서 SQL 삽입·XSS 등 공격형 항목은 찾지 못한다 — 이 항목들은 수동 점검이나 Burp·ZAP 보고서 가져오기로 판정한다.
 - 결과는 **"도구 초안 — 확인 필요"**로만 들어간다. 점검자가 항목마다 확인·저장해야 판정으로 인정되고, 이미 판정한 항목은 바꾸지 않는다.
 - 준비(소유자, 1회): 설정 → **스캔 실행기** → 이름을 넣고 만들기 → 한 번만 보이는 토큰(`hmsr_…`)을 복사한다. 잃어버리면 폐기하고 새로 만든다.
-- 점검용 PC 준비: Python 3.11 이상, 도커(Docker Desktop 등), 점검 대상 사이트 접속. HMS 에 IP 허용 목록(ALLOWED_CLIENT_CIDRS)을 쓰면 이 PC 의 IP 를 넣는다.
+- 점검용 PC 준비: Python 3.11 이상, OWASP ZAP(Windows 설치 파일), 점검 대상 사이트 접속. HMS 에 IP 허용 목록(ALLOWED_CLIENT_CIDRS)을 쓰면 이 PC 의 IP 를 넣는다.
+  - 도커는 필요 없다(Docker Desktop 은 일정 규모 이상 기업은 유료). 실행기는 설치한 ZAP 을 화면 없이 직접 실행한다(`--engine auto` 기본: 설치한 ZAP 우선, 없으면 도커).
+  - ZAP 은 Java 17 이상이 필요하다. 설치 폴더에 Java(jre)가 함께 들어 있으면 그것을, 없으면 JAVA_HOME·PATH 의 java 를 쓴다. `java -version` 으로 확인한다.
+  - 기본 설치 위치(`C:\Program Files\ZAP\Zed Attack Proxy`)가 아니면 환경 변수 `ZAP_HOME` 에 `zap-<버전>.jar` 가 있는 폴더를 넣는다.
+  - 실행기는 작업마다 임시 설정 폴더로 ZAP 을 띄우고(`-silent`: 업데이트 확인 등 외부 요청 없음), 끝나면 지운다. 평소 쓰는 ZAP 화면의 설정·세션과 섞이지 않는다.
+  - 처음 한 번은 ZAP 을 직접 열어 정상 실행되는지 확인한 뒤 닫는다.
 - 실행(점검용 PC, 저장소의 `backend/scripts/web_scan_runner.py` 한 파일만 복사하면 된다):
   - Windows PowerShell: `$env:HMS_URL="https://hms.example.com"; $env:HMS_RUNNER_TOKEN="hmsr_..."; python web_scan_runner.py`
   - macOS·Linux: `HMS_URL=https://hms.example.com HMS_RUNNER_TOKEN=hmsr_... python3 web_scan_runner.py`

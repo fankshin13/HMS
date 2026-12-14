@@ -2,9 +2,12 @@
 
 HMS 에서 승인 문서 번호·승인자·허용 시간대를 넣어 요청한 스캔 작업을 받아,
 OWASP ZAP 기본(관찰) 스캔(zap-baseline: 사이트를 둘러보며 응답만 살피고 공격 요청은 보내지 않음)을
-도커로 돌리고 결과 XML 을 HMS 로 올린다. HMS 는 결과를 "도구 초안 — 확인 필요"로만 넣는다.
+PC 에 설치한 ZAP(또는 도커)으로 돌리고 결과 XML 을 HMS 로 올린다.
+HMS 는 결과를 "도구 초안 — 확인 필요"로만 넣는다.
 
-필요한 것: 도커(Docker Desktop 등), 이 PC 에서 점검 대상 사이트로의 접속.
+필요한 것: ZAP 설치(Windows 설치 파일, Java 17 이상) 또는 도커,
+이 PC 에서 점검 대상 사이트로의 접속.
+ZAP 을 기본 위치가 아닌 곳에 설치했다면 ZAP_HOME 에 설치 폴더(zap-<버전>.jar 가 있는 곳)를 넣는다.
 환경 변수:
     HMS_URL           예: https://hms.example.com
     HMS_RUNNER_TOKEN  설정 > 스캔 실행기에서 만든 토큰(hmsr_…). 화면·로그에 출력하지 않는다.
@@ -61,6 +64,7 @@ class Options:
     interval: int
     spider_minutes: int
     max_minutes: int
+    engine: str = "auto"
 
 
 # ---------- HMS API ----------
@@ -223,8 +227,46 @@ def merge_reports(reports: list[str]) -> str:
     )
 
 
-def zap_command(name: str, workdir: Path, url: str, report: str, opts: Options) -> list[str]:
-    """zap-baseline: 둘러보기(spider) 뒤 수동(관찰) 규칙만 적용. 능동 공격 규칙은 쓰지 않는다"""
+def baseline_plan(url: str, workdir: Path, report: str, opts: Options) -> dict[str, object]:
+    """zap-baseline 과 같은 순서의 자동화 플랜: 관찰 규칙 설정 → 둘러보기 → 관찰 대기 → XML 보고서.
+    능동 공격(activeScan) 작업은 넣지 않는다."""
+    urls = [url]
+    root = site_root(url)
+    if root != url:
+        urls.append(root)
+    return {
+        "env": {
+            "contexts": [{"name": "baseline", "urls": urls}],
+            "parameters": {"failOnError": True, "failOnWarning": False, "progressToStdout": True},
+        },
+        "jobs": [
+            {
+                "type": "passiveScan-config",
+                "parameters": {"enableTags": False, "maxAlertsPerRule": 10},
+            },
+            {"type": "spider", "parameters": {"url": root, "maxDuration": opts.spider_minutes}},
+            {"type": "passiveScan-wait", "parameters": {"maxDuration": opts.max_minutes}},
+            {
+                "type": "report",
+                "parameters": {
+                    "template": "traditional-xml",
+                    "reportDir": str(workdir),
+                    "reportFile": report,
+                    "reportTitle": "ZAP Scanning Report",
+                },
+            },
+        ],
+    }
+
+
+def site_root(url: str) -> str:
+    """https://a.example.com/x/y → https://a.example.com/ (zap-baseline 처럼 사이트 전체)"""
+    match = re.match(r"^(https?://[^/?#]+)", url, re.I)
+    return f"{match.group(1)}/" if match else url
+
+
+def docker_command(name: str, workdir: Path, url: str, report: str, opts: Options) -> list[str]:
+    """도커의 zap-baseline: 둘러보기 뒤 관찰 규칙만 적용. 능동 공격 규칙은 쓰지 않는다"""
     return [
         "docker",
         "run",
@@ -247,26 +289,136 @@ def zap_command(name: str, workdir: Path, url: str, report: str, opts: Options) 
     ]
 
 
-def run_zap(job_id: str, index: int, url: str, workdir: Path, opts: Options, timeout: int) -> str:
+@dataclass(frozen=True)
+class LocalZap:
+    """PC 에 설치한 ZAP: 설치 폴더, zap-<버전>.jar, java 실행 파일"""
+
+    home: Path
+    jar: Path
+    java: str
+
+
+def default_zap_dirs(env: dict[str, str]) -> list[Path]:
+    dirs: list[Path] = []
+    if env.get("ZAP_HOME"):
+        dirs.append(Path(env["ZAP_HOME"]))
+    for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
+        if env.get(key):
+            dirs.append(Path(env[key]) / "ZAP" / "Zed Attack Proxy")
+            if key == "LOCALAPPDATA":
+                dirs.append(Path(env[key]) / "Programs" / "ZAP" / "Zed Attack Proxy")
+    dirs += [
+        Path("/Applications/ZAP.app/Contents/Java"),
+        Path("/opt/zaproxy"),
+        Path("/usr/share/zaproxy"),
+    ]
+    return dirs
+
+
+_ZAP_JAR_RE = re.compile(r"^zap-(\d+(?:\.\d+)*)\.jar$")
+
+
+def jar_version(name: str) -> tuple[int, ...] | None:
+    """zap-2.16.1.jar → (2, 16, 1). ZAP 본체 jar 가 아니면 None"""
+    match = _ZAP_JAR_RE.match(name)
+    return tuple(int(x) for x in match.group(1).split(".")) if match else None
+
+
+def find_local_zap(env: dict[str, str]) -> LocalZap | None:
+    """설치 폴더의 zap-<버전>.jar 와 java(함께 설치된 jre → JAVA_HOME → PATH)를 찾는다"""
+    for home in default_zap_dirs(env):
+        if not home.is_dir():
+            continue
+        versions = [(jar_version(p.name), p) for p in home.iterdir()]
+        jars = sorted((v, p) for v, p in versions if v is not None)
+        if not jars:
+            continue
+        java = find_java(home, env)
+        if java is None:
+            raise RunnerError(
+                f"ZAP 은 있지만 Java 를 찾지 못했습니다({home}). Java 17 이상을 설치해 주세요."
+            )
+        return LocalZap(home=home, jar=jars[-1][1], java=java)
+    return None
+
+
+def find_java(zap_home: Path, env: dict[str, str]) -> str | None:
+    exe = "java.exe" if os.name == "nt" else "java"
+    candidates = [zap_home / "jre" / "bin" / exe]
+    if env.get("JAVA_HOME"):
+        candidates.append(Path(env["JAVA_HOME"]) / "bin" / exe)
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return shutil.which("java")
+
+
+def local_command(zap: LocalZap, zap_dir: Path, plan: Path) -> list[str]:
+    """설치한 ZAP 을 화면 없이(-cmd) 실행. -silent: 업데이트 확인 등 다른 곳으로 요청하지 않음.
+    -dir: 작업마다 새 설정 폴더(평소 쓰는 ZAP 설정·세션과 섞이지 않게)"""
+    return [
+        zap.java,
+        "-Xmx1g",
+        "-jar",
+        str(zap.jar),
+        "-cmd",
+        "-silent",
+        "-dir",
+        str(zap_dir),
+        "-autorun",
+        str(plan),
+    ]
+
+
+def run_zap(
+    engine: LocalZap | None,
+    job_id: str,
+    index: int,
+    url: str,
+    workdir: Path,
+    opts: Options,
+    timeout: int,
+) -> str:
+    """URL 하나를 관찰 스캔하고 XML 보고서 내용을 돌려준다. engine 이 None 이면 도커"""
     report = f"r{index}.xml"
-    name = f"hms-zap-{job_id[:8]}-{index}"
-    command = zap_command(name, workdir, url, report, opts)
+    if engine is None:
+        name = f"hms-zap-{job_id[:8]}-{index}"
+        command = docker_command(name, workdir, url, report, opts)
+        cwd: Path | None = None
+    else:
+        plan = workdir / f"plan{index}.yaml"
+        # JSON 은 YAML 로도 읽힌다(표준 라이브러리만 쓰기 위해)
+        plan.write_text(json.dumps(baseline_plan(url, workdir, report, opts)), encoding="utf-8")
+        command = local_command(engine, workdir / f"home{index}", plan)
+        cwd = engine.home
     try:
-        done = subprocess.run(  # noqa: S603 - 고정 인자 목록(셸 미사용)
-            command, capture_output=True, text=True, timeout=timeout, check=False
+        process = subprocess.Popen(  # noqa: S603 - 고정 인자 목록(셸 미사용)
+            command,
+            cwd=cwd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            errors="replace",
         )
+    except OSError as exc:
+        raise RunnerError(f"ZAP 을 실행하지 못했습니다: {exc}") from None
+    try:
+        output, _ = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
-        subprocess.run(  # noqa: S603
-            ["docker", "rm", "-f", name],  # noqa: S607 - PATH 의 도커 사용
-            capture_output=True,
-            check=False,
-        )
+        process.kill()
+        process.communicate()
+        if engine is None:
+            subprocess.run(  # noqa: S603
+                ["docker", "rm", "-f", f"hms-zap-{job_id[:8]}-{index}"],  # noqa: S607 - PATH 의 도커
+                capture_output=True,
+                check=False,
+            )
         raise RunnerError(f"{url}: 허용 시간 안에 끝나지 않아 중단했습니다.") from None
     path = workdir / report
-    # 0 통과, 1 실패 항목, 2 경고 — 보고서가 있으면 정상. 3 이상은 ZAP 오류
-    if done.returncode not in (0, 1, 2) or not path.is_file():
-        tail = (done.stderr or done.stdout).strip().splitlines()[-1:] or ["출력 없음"]
-        raise RunnerError(f"{url}: ZAP 실행 실패(코드 {done.returncode}) {tail[0][:200]}")
+    # 0 통과, 1 실패 항목·오류, 2 경고 — 보고서가 있으면 정상
+    if process.returncode not in (0, 1, 2) or not path.is_file():
+        tail = output.strip().splitlines()[-1:] or ["출력 없음"]
+        raise RunnerError(f"{url}: ZAP 실행 실패(코드 {process.returncode}) {tail[0][:200]}")
     return path.read_text(encoding="utf-8", errors="replace")
 
 
@@ -278,18 +430,41 @@ def check_docker() -> None:
         raise RunnerError("도커가 실행 중이 아닙니다.")
 
 
+def resolve_engine(choice: str, env: dict[str, str]) -> LocalZap | None:
+    """--engine auto: 설치한 ZAP 이 있으면 그것, 없으면 도커. 반환값 None 은 도커"""
+    if choice in ("auto", "local"):
+        local = find_local_zap(env)
+        if local is not None:
+            return local
+        if choice == "local":
+            raise RunnerError(
+                "설치한 ZAP 을 찾지 못했습니다. "
+                "ZAP 을 설치하거나 ZAP_HOME 에 설치 폴더를 넣어 주세요."
+            )
+    try:
+        check_docker()
+    except RunnerError:
+        raise RunnerError(
+            "ZAP 이 설치되어 있지 않고 도커도 없습니다. ZAP(Windows 설치 파일)을 설치해 주세요."
+        ) from None
+    return None
+
+
 # ---------- 작업 처리 ----------
 
 
 def process(hms: Hms, job: Job, opts: Options) -> None:
     print(f"[작업 {job.id[:8]}] 대상 {len(job.urls)}개, 허용 종료 {job.window_end.isoformat()}")
     try:
-        check_docker()
+        engine = resolve_engine(opts.engine, dict(os.environ))
+        how = "도커" if engine is None else f"설치한 ZAP ({engine.jar.name})"
+        print(f"[작업 {job.id[:8]}] 실행 방식: {how}")
         reports: list[str] = []
         problems: list[str] = []
-        with tempfile.TemporaryDirectory(prefix="hms-zap-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="hms-zap-", ignore_cleanup_errors=True) as tmp:
             workdir = Path(tmp)
-            workdir.chmod(0o777)  # ZAP 컨테이너 사용자가 보고서를 쓸 수 있게
+            if engine is None:
+                workdir.chmod(0o777)  # ZAP 컨테이너 사용자가 보고서를 쓸 수 있게
             for index, target in enumerate(job.urls):
                 left = seconds_left(job.window_end, datetime.now(UTC))
                 if left <= 0:
@@ -306,7 +481,13 @@ def process(hms: Hms, job: Job, opts: Options) -> None:
                 try:
                     reports.append(
                         run_zap(
-                            job.id, index, url, workdir, opts, scan_timeout(left, opts.max_minutes)
+                            engine,
+                            job.id,
+                            index,
+                            url,
+                            workdir,
+                            opts,
+                            scan_timeout(left, opts.max_minutes),
                         )
                     )
                 except RunnerError as exc:
@@ -337,12 +518,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--interval", type=int, default=60, help="작업 확인 간격(초, 기본 60)")
     parser.add_argument("--spider-minutes", type=int, default=3, help="둘러보기 시간(분, 기본 3)")
     parser.add_argument("--max-minutes", type=int, default=20, help="URL 당 최대 시간(분, 기본 20)")
+    parser.add_argument(
+        "--engine",
+        choices=("auto", "local", "docker"),
+        default="auto",
+        help="auto: 설치한 ZAP 우선, 없으면 도커(기본) / local: 설치한 ZAP 만 / docker: 도커만",
+    )
     parser.add_argument("--once", action="store_true", help="작업 하나만 처리하고 끝내기")
     args = parser.parse_args(argv)
     opts = Options(
         interval=max(30, args.interval),
         spider_minutes=min(max(1, args.spider_minutes), 30),
         max_minutes=min(max(5, args.max_minutes), 120),
+        engine=args.engine,
     )
     url, token = load_config(dict(os.environ))
     hms = Hms(url, token)

@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 
 const bodySchema = z.object({ error: z.string().trim().min(1).max(500) });
 
-/** 실행기가 스캔 실패를 알린다(도커 없음·시간대 초과 등) */
+/** 실행기가 스캔 실패를 알린다(ZAP 없음·시간대 초과 등) */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },

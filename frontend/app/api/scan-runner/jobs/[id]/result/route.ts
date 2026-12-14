@@ -22,11 +22,12 @@ export const runtime = "nodejs";
 
 const targetsSchema = z.object({
   status: z.string(),
+  mode: z.enum(["passive", "active"]).catch("passive"),
   targets: z.array(z.object({ asset_id: z.string().uuid(), url: z.string() })),
 });
 
 /**
- * 실행기가 ZAP 관찰 스캔 결과(XML, 본문 그대로)를 올린다. 서버가 읽어 항목별로 묶은 뒤 판정 초안으로 반영한다.
+ * 실행기가 ZAP 스캔(관찰·능동) 결과(XML, 본문 그대로)를 올린다. 서버가 읽어 항목별로 묶은 뒤 판정 초안으로 반영한다.
  * 원본 XML 은 저장하지 않고 SHA-256 만 남긴다. 대상 URL 은 DB 의 작업 기록에서 다시 읽는다.
  */
 export async function POST(
@@ -77,7 +78,7 @@ export async function POST(
       p_job_id: id.data,
       p_error: args.error,
       p_tool_version: (args.version ?? "").slice(0, 100),
-      p_file_name: `zap-baseline-${id.data}.xml`,
+      p_file_name: `zap-${parsedJob.data.mode === "active" ? "active" : "baseline"}-${id.data}.xml`,
       p_file_sha256: createHash("sha256").update(bytes).digest("hex"),
       p_stats: args.stats ?? {},
       p_items: args.items ?? [],

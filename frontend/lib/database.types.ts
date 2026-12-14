@@ -2176,6 +2176,7 @@ export type Database = {
           status: string;
           targets: Json;
           tenant_id: string;
+          test_env_confirmed: boolean;
           tool_version: string | null;
           window_end: string;
           window_start: string;
@@ -2200,6 +2201,7 @@ export type Database = {
           status?: string;
           targets: Json;
           tenant_id: string;
+          test_env_confirmed?: boolean;
           tool_version?: string | null;
           window_end: string;
           window_start: string;
@@ -2223,6 +2225,7 @@ export type Database = {
           status?: string;
           targets?: Json;
           tenant_id?: string;
+          test_env_confirmed?: boolean;
           tool_version?: string | null;
           window_end?: string;
           window_start?: string;
@@ -2341,7 +2344,9 @@ export type Database = {
         Args: {
           p_approval_doc_no: string;
           p_approver_name: string;
+          p_mode?: string;
           p_run_id: string;
+          p_test_env_confirmed?: boolean;
           p_window_end: string;
           p_window_start: string;
         };

@@ -14,6 +14,7 @@ import { inputStyles, labelStyles } from "@/components/common/form-styles";
 export type ScanJobRow = {
   id: string;
   status: string;
+  mode: string;
   approvalDocNo: string;
   approverName: string;
   windowLabel: string;
@@ -38,9 +39,17 @@ function localInput(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+export const SCAN_MODE_LABELS: Record<string, string> = {
+  passive: "관찰",
+  active: "능동",
+};
+
+type ScanMode = "passive" | "active";
+
 /**
- * 자동 관찰 스캔 요청·상태. 서면 승인 문서 번호·승인자·허용 시간대를 남기면 점검용 PC 의 실행기가
- * 시간대 안에 OWASP ZAP 관찰 스캔(공격 값 없음)을 돌리고, 결과는 '도구 초안 — 확인 필요'로 채워진다.
+ * 자동 스캔 요청·상태. 서면 승인 문서 번호·승인자·허용 시간대를 남기면 점검용 PC 의 실행기가
+ * 시간대 안에 OWASP ZAP 스캔을 돌리고, 결과는 '도구 초안 — 확인 필요'로 채워진다.
+ * 관찰: 공격 값 없음. 능동: 테스트 서버만, 한국 시간 야간(22~06시)에만, 속도 제한.
  */
 export function WebScanPanel({
   runId,
@@ -61,6 +70,8 @@ export function WebScanPanel({
   const [end, setEnd] = useState(() =>
     localInput(new Date(Date.now() + 3 * 60 * 60 * 1000)),
   );
+  const [mode, setMode] = useState<ScanMode>("passive");
+  const [testEnv, setTestEnv] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const active = jobs.some(
@@ -85,6 +96,8 @@ export function WebScanPanel({
         approverName: approver,
         windowStart: startDate.toISOString(),
         windowEnd: endDate.toISOString(),
+        mode,
+        testEnvConfirmed: mode === "active" && testEnv,
       });
       if (!result.ok) {
         setError(result.message);
@@ -92,6 +105,7 @@ export function WebScanPanel({
       }
       setDoc("");
       setApprover("");
+      setTestEnv(false);
       router.refresh();
     });
 
@@ -113,7 +127,7 @@ export function WebScanPanel({
     >
       <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-2 font-medium">
         <Radar aria-hidden="true" className="size-4" />
-        자동 관찰 스캔(점검용 PC 실행기)
+        자동 스캔(점검용 PC 실행기)
         {active && (
           <span className="text-caption font-normal text-muted-foreground">
             · 진행 중인 요청 있음
@@ -123,18 +137,24 @@ export function WebScanPanel({
       <div className="flex flex-col gap-3 border-t border-border bg-card p-3 text-body">
         <ul className="list-disc pl-5 text-muted-foreground">
           <li>
-            OWASP ZAP 관찰(passive) 스캔만 합니다. 공격 값을 넣지 않고 링크를
-            따라가며 응답을 분석합니다(GET 요청만 보내도 일부 페이지는 동작할 수
-            있으니 로그아웃·삭제 링크가 없는지 확인하세요).
+            관찰 스캔: 공격 값을 넣지 않고 링크를 따라가며 응답을 분석합니다(GET
+            요청만 보내도 일부 페이지는 동작할 수 있으니 로그아웃·삭제 링크가
+            없는지 확인하세요).
+          </li>
+          <li>
+            능동 스캔: SQL 인젝션·XSS 등 공격 값을 실제로 보내 반응을 봅니다.
+            입력 양식이 전송되어 데이터가 생기거나 바뀔 수 있으므로{" "}
+            <strong>테스트 서버</strong>에만 쓰고, 한국 시간
+            야간(22:00~06:00)에만 실행되며 요청 속도를 제한합니다.
           </li>
           <li>
             서면 승인 문서의 번호와 승인자를 남겨야 요청할 수 있고, 요청 뒤에는
             바꿀 수 없습니다. 허용 시간대 안에서만 실행합니다.
           </li>
           <li>
-            결과는 &lsquo;도구 초안 — 확인 필요&rsquo;로 채워집니다. 관찰 스캔은
-            SQL 인젝션 등 공격이 필요한 항목을 찾지 못하므로, 찾지 못한 항목은
-            미점검으로 남습니다.
+            결과는 &lsquo;도구 초안 — 확인 필요&rsquo;로 채워지고, 담당자가
+            확인·저장해야 판정이 됩니다. 도구가 찾지 못한 항목은 미점검으로
+            남습니다.
           </li>
         </ul>
 
@@ -147,6 +167,7 @@ export function WebScanPanel({
               >
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">
+                    {SCAN_MODE_LABELS[j.mode] ?? j.mode} 스캔 ·{" "}
                     {SCAN_STATUS_LABELS[j.status] ?? j.status}
                   </p>
                   <p className="break-all text-caption text-muted-foreground">
@@ -196,6 +217,45 @@ export function WebScanPanel({
                 실행기에서 점검용 PC 를 먼저 등록해야 스캔이 실행됩니다.
               </p>
             )}
+            <fieldset className="flex flex-col gap-2">
+              <legend className={labelStyles}>스캔 방식</legend>
+              <label className="flex min-h-11 items-center gap-2">
+                <input
+                  type="radio"
+                  name={`${id}-mode`}
+                  className="size-4"
+                  checked={mode === "passive"}
+                  onChange={() => setMode("passive")}
+                />
+                관찰 스캔(공격 값 없음, 시간대 안 언제나)
+              </label>
+              <label className="flex min-h-11 items-center gap-2">
+                <input
+                  type="radio"
+                  name={`${id}-mode`}
+                  className="size-4"
+                  checked={mode === "active"}
+                  onChange={() => setMode("active")}
+                />
+                능동 스캔(테스트 서버, 야간 22:00~06:00, 속도 제한)
+              </label>
+              {mode === "active" && (
+                <label className="flex items-start gap-2 rounded-md border border-border bg-background p-2">
+                  <input
+                    type="checkbox"
+                    className="mt-1 size-4 shrink-0"
+                    checked={testEnv}
+                    onChange={(e) => setTestEnv(e.target.checked)}
+                  />
+                  <span>
+                    이 차수의 대상 URL 은 모두 <strong>테스트 서버</strong>이며,
+                    서면 승인 문서에 <strong>능동(공격) 점검</strong>이 포함되어
+                    있음을 확인합니다. 이 확인은 요청 기록에 남고 바꿀 수
+                    없습니다.
+                  </span>
+                </label>
+              )}
+            </fieldset>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1">
                 <label htmlFor={`${id}-doc`} className={labelStyles}>
@@ -256,7 +316,10 @@ export function WebScanPanel({
                 type="submit"
                 className={buttonStyles.primary}
                 disabled={
-                  pending || doc.trim() === "" || approver.trim() === ""
+                  pending ||
+                  doc.trim() === "" ||
+                  approver.trim() === "" ||
+                  (mode === "active" && !testEnv)
                 }
               >
                 {pending && (
@@ -265,7 +328,7 @@ export function WebScanPanel({
                     className="size-4 animate-spin"
                   />
                 )}
-                관찰 스캔 요청
+                {mode === "active" ? "능동 스캔 요청" : "관찰 스캔 요청"}
               </button>
             </div>
           </form>

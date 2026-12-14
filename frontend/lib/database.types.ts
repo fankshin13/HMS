@@ -567,6 +567,7 @@ export type Database = {
           confidentiality_score: number;
           created_at: string;
           department: string | null;
+          environment: string;
           hostname: string;
           id: string;
           integrity_score: number;
@@ -593,6 +594,7 @@ export type Database = {
           confidentiality_score?: number;
           created_at?: string;
           department?: string | null;
+          environment?: string;
           hostname: string;
           id?: string;
           integrity_score?: number;
@@ -618,6 +620,7 @@ export type Database = {
           confidentiality_score?: number;
           created_at?: string;
           department?: string | null;
+          environment?: string;
           hostname?: string;
           id?: string;
           integrity_score?: number;
@@ -2907,6 +2910,10 @@ export type Database = {
           p_tenant_id: string;
         };
         Returns: undefined;
+      };
+      set_asset_environment: {
+        Args: { p_asset_id: string; p_environment: string };
+        Returns: string;
       };
       set_asset_schedule: {
         Args: {

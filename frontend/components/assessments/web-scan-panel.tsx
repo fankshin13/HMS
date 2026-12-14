@@ -56,11 +56,14 @@ export function WebScanPanel({
   jobs,
   editable,
   hasRunner,
+  productionTargets = 0,
 }: {
   runId: string;
   jobs: ScanJobRow[];
   editable: boolean;
   hasRunner: boolean;
+  /** 대상 URL 중 '운영' 자산 수. 1 이상이면 능동 스캔을 고를 수 없다(DB 도 막음). */
+  productionTargets?: number;
 }) {
   const router = useRouter();
   const id = useId();
@@ -235,11 +238,25 @@ export function WebScanPanel({
                   name={`${id}-mode`}
                   className="size-4"
                   checked={mode === "active"}
+                  disabled={productionTargets > 0}
+                  aria-describedby={
+                    productionTargets > 0 ? `${id}-prod` : undefined
+                  }
                   onChange={() => setMode("active")}
                 />
                 능동 스캔(테스트 서버, 야간 22:00~06:00, 속도 제한)
               </label>
-              {mode === "active" && (
+              {productionTargets > 0 && (
+                <p
+                  id={`${id}-prod`}
+                  className="text-caption text-muted-foreground"
+                >
+                  대상 URL 중 {productionTargets}개가 <strong>운영</strong>{" "}
+                  자산이라 능동 스캔을 요청할 수 없습니다. 테스트 서버라면
+                  소유자가 자산 목록에서 &lsquo;테스트&rsquo;로 지정해 주세요.
+                </p>
+              )}
+              {mode === "active" && productionTargets === 0 && (
                 <label className="flex items-start gap-2 rounded-md border border-border bg-background p-2">
                   <input
                     type="checkbox"
@@ -319,7 +336,7 @@ export function WebScanPanel({
                   pending ||
                   doc.trim() === "" ||
                   approver.trim() === "" ||
-                  (mode === "active" && !testEnv)
+                  (mode === "active" && (!testEnv || productionTargets > 0))
                 }
               >
                 {pending && (

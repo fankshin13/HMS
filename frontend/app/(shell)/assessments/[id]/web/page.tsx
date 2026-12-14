@@ -68,7 +68,7 @@ export default async function WebAssessmentInputPage({
     await Promise.all([
       supabase
         .from("inspection_item_results")
-        .select("asset_id, assets(hostname, ip_address, purpose)")
+        .select("asset_id, assets(hostname, ip_address, purpose, environment)")
         .eq("assessment_run_id", id)
         .eq("item_code", "WA-01")
         .limit(500),
@@ -116,6 +116,7 @@ export default async function WebAssessmentInputPage({
       url: t.assets?.hostname ?? "",
       ip: t.assets?.ip_address ?? null,
       serviceName: t.assets?.purpose ?? null,
+      production: t.assets?.environment !== "test",
       vulnerable: vulnCount.get(t.asset_id) ?? 0,
       unchecked: uncheckedCount.get(t.asset_id) ?? 0,
     }))
@@ -288,6 +289,7 @@ export default async function WebAssessmentInputPage({
           jobs={scanJobs}
           editable={draft && canEdit}
           hasRunner={hasRunner}
+          productionTargets={targets.filter((t) => t.production).length}
         />
       )}
       {draft && canEdit && targets.length > 0 && (

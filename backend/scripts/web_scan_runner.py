@@ -1,8 +1,12 @@
 """HMS 웹 자동 스캔 실행기 — 점검용 PC에서 돌린다(Python 3.11+ 표준 라이브러리만 사용).
 
-HMS 에서 승인 문서 번호·승인자·허용 시간대를 넣어 요청한 스캔 작업을 받아,
-OWASP ZAP 기본(관찰) 스캔(zap-baseline: 사이트를 둘러보며 응답만 살피고 공격 요청은 보내지 않음)을
-PC 에 설치한 ZAP(또는 도커)으로 돌리고 결과 XML 을 HMS 로 올린다.
+HMS 에서 승인 문서 번호·승인자·허용 시간대를 넣어 요청한 스캔 작업을 받아 OWASP ZAP 으로 돌리고
+결과 XML 을 HMS 로 올린다.
+  - 관찰 스캔: zap-baseline 과 같음(사이트를 둘러보며 응답만 살피고 공격 요청은 보내지 않음).
+    PC 에 설치한 ZAP 또는 도커.
+  - 능동 스캔: 공격 값을 실제로 보낸다. 테스트 서버 확인을 받은 작업만 HMS 가 한국 시간 야간
+    22~06시에만 넘겨주고, 실행기는 호스트당 1 연결·요청 간 지연(--delay-ms)으로 속도를 제한한다.
+    설치한 ZAP 으로만 실행한다.
 HMS 는 결과를 "도구 초안 — 확인 필요"로만 넣는다.
 
 필요한 것: ZAP 설치(Windows 설치 파일, Java 17 이상) 또는 도커,
@@ -57,6 +61,7 @@ class Job:
     id: str
     window_end: datetime
     urls: list[str]
+    mode: str = "passive"  # passive: 관찰만, active: 능동(공격 값 전송, 테스트 서버·야간만)
 
 
 @dataclass(frozen=True)
@@ -65,6 +70,7 @@ class Options:
     spider_minutes: int
     max_minutes: int
     engine: str = "auto"
+    delay_ms: int = 200  # 능동 스캔 요청 간 지연(호스트당 1 연결이므로 초당 약 1000/delay_ms 건)
 
 
 # ---------- HMS API ----------
@@ -139,18 +145,21 @@ def parse_job(data: dict[str, object]) -> Job | None:
     job_id = raw.get("id")
     window_end = raw.get("window_end")
     urls = raw.get("urls")
+    raw_mode = raw.get("mode", "passive")
     if (
-        not isinstance(job_id, str)
+        raw_mode not in ("passive", "active")
+        or not isinstance(job_id, str)
         or not JOB_ID_RE.match(job_id)
         or not isinstance(window_end, str)
         or not isinstance(urls, list)
         or not all(isinstance(u, str) for u in urls)
     ):
         raise RunnerError("작업 정보 형식이 올바르지 않습니다.")
+    mode = "active" if raw_mode == "active" else "passive"
     end = datetime.fromisoformat(window_end)
     if end.tzinfo is None:
         end = end.replace(tzinfo=UTC)
-    return Job(id=job_id, window_end=end, urls=[str(u) for u in urls])
+    return Job(id=job_id, window_end=end, urls=[str(u) for u in urls], mode=mode)
 
 
 # ---------- 시간대·대상 ----------
@@ -164,6 +173,13 @@ def seconds_left(window_end: datetime, now: datetime) -> float:
 def scan_timeout(left: float, max_minutes: int) -> int:
     """한 URL 의 최대 실행 시간(초): 남은 시간과 (ZAP 최대 시간 + 5분) 중 작은 값"""
     return int(max(0.0, min(left, max_minutes * 60 + 300)))
+
+
+def scan_minutes(opts: Options, mode: str) -> int:
+    """한 URL 에 ZAP 이 쓸 수 있는 최대 시간(분). 능동은 둘러보기 + 능동 + 관찰 대기 2회"""
+    if mode == "active":
+        return opts.spider_minutes + 3 * opts.max_minutes
+    return opts.max_minutes
 
 
 def candidate_urls(target: str) -> list[str]:
@@ -227,35 +243,64 @@ def merge_reports(reports: list[str]) -> str:
     )
 
 
-def baseline_plan(url: str, workdir: Path, report: str, opts: Options) -> dict[str, object]:
-    """zap-baseline 과 같은 순서의 자동화 플랜: 관찰 규칙 설정 → 둘러보기 → 관찰 대기 → XML 보고서.
-    능동 공격(activeScan) 작업은 넣지 않는다."""
+def baseline_plan(
+    url: str, workdir: Path, report: str, opts: Options, mode: str = "passive"
+) -> dict[str, object]:
+    """ZAP 자동화 플랜.
+    관찰(passive): zap-baseline 과 같은 순서 — 관찰 규칙 설정 → 둘러보기 → 관찰 대기 → XML 보고서.
+    능동(active): 둘러보기 뒤 능동 스캔(호스트당 1 연결·요청 간 지연·최대 시간)과
+    관찰 대기를 더한다."""
     urls = [url]
     root = site_root(url)
     if root != url:
         urls.append(root)
+    spider: dict[str, object] = {"url": root, "maxDuration": opts.spider_minutes}
+    jobs: list[dict[str, object]] = [
+        {
+            "type": "passiveScan-config",
+            "parameters": {"enableTags": False, "maxAlertsPerRule": 10},
+        },
+    ]
+    if mode == "active":
+        spider["threadCount"] = 1  # 둘러보기도 천천히
+    jobs.append({"type": "spider", "parameters": spider})
+    jobs.append({"type": "passiveScan-wait", "parameters": {"maxDuration": opts.max_minutes}})
+    if mode == "active":
+        jobs.append(active_scan_job(opts))
+        jobs.append({"type": "passiveScan-wait", "parameters": {"maxDuration": opts.max_minutes}})
+    jobs.append(
+        {
+            "type": "report",
+            "parameters": {
+                "template": "traditional-xml",
+                "reportDir": str(workdir),
+                "reportFile": report,
+                "reportTitle": "ZAP Scanning Report",
+            },
+        }
+    )
     return {
         "env": {
             "contexts": [{"name": "baseline", "urls": urls}],
             "parameters": {"failOnError": True, "failOnWarning": False, "progressToStdout": True},
         },
-        "jobs": [
-            {
-                "type": "passiveScan-config",
-                "parameters": {"enableTags": False, "maxAlertsPerRule": 10},
-            },
-            {"type": "spider", "parameters": {"url": root, "maxDuration": opts.spider_minutes}},
-            {"type": "passiveScan-wait", "parameters": {"maxDuration": opts.max_minutes}},
-            {
-                "type": "report",
-                "parameters": {
-                    "template": "traditional-xml",
-                    "reportDir": str(workdir),
-                    "reportFile": report,
-                    "reportTitle": "ZAP Scanning Report",
-                },
-            },
-        ],
+        "jobs": jobs,
+    }
+
+
+def active_scan_job(opts: Options) -> dict[str, object]:
+    """능동 스캔: 기본 규칙(강도·기준 Medium), 호스트당 1 연결, 요청 사이 지연,
+    전체·규칙별 최대 시간"""
+    return {
+        "type": "activeScan",
+        "parameters": {
+            "threadPerHost": 1,
+            "delayInMs": opts.delay_ms,
+            "maxScanDurationInMins": opts.max_minutes,
+            "maxRuleDurationInMins": min(5, opts.max_minutes),
+            "maxAlertsPerRule": 10,
+        },
+        "policyDefinition": {"defaultStrength": "Medium", "defaultThreshold": "Medium"},
     }
 
 
@@ -378,9 +423,12 @@ def run_zap(
     workdir: Path,
     opts: Options,
     timeout: int,
+    mode: str = "passive",
 ) -> str:
-    """URL 하나를 관찰 스캔하고 XML 보고서 내용을 돌려준다. engine 이 None 이면 도커"""
+    """URL 하나를 스캔하고 XML 보고서 내용을 돌려준다. engine 이 None 이면 도커(관찰만)"""
     report = f"r{index}.xml"
+    if engine is None and mode == "active":
+        raise RunnerError("능동 스캔은 설치한 ZAP 으로만 실행합니다(--engine local).")
     if engine is None:
         name = f"hms-zap-{job_id[:8]}-{index}"
         command = docker_command(name, workdir, url, report, opts)
@@ -388,7 +436,9 @@ def run_zap(
     else:
         plan = workdir / f"plan{index}.yaml"
         # JSON 은 YAML 로도 읽힌다(표준 라이브러리만 쓰기 위해)
-        plan.write_text(json.dumps(baseline_plan(url, workdir, report, opts)), encoding="utf-8")
+        plan.write_text(
+            json.dumps(baseline_plan(url, workdir, report, opts, mode)), encoding="utf-8"
+        )
         command = local_command(engine, workdir / f"home{index}", plan)
         cwd = engine.home
     try:
@@ -459,6 +509,13 @@ def process(hms: Hms, job: Job, opts: Options) -> None:
         engine = resolve_engine(opts.engine, dict(os.environ))
         how = "도커" if engine is None else f"설치한 ZAP ({engine.jar.name})"
         print(f"[작업 {job.id[:8]}] 실행 방식: {how}")
+        if job.mode == "active":
+            print(
+                f"[작업 {job.id[:8]}] 능동 스캔(테스트 서버): 호스트당 1 연결, "
+                f"요청 간 {opts.delay_ms}ms, 이번 야간 종료 {job.window_end.isoformat()}"
+            )
+        else:
+            print(f"[작업 {job.id[:8]}] 관찰 스캔(공격 값 없음)")
         reports: list[str] = []
         problems: list[str] = []
         with tempfile.TemporaryDirectory(prefix="hms-zap-", ignore_cleanup_errors=True) as tmp:
@@ -487,7 +544,8 @@ def process(hms: Hms, job: Job, opts: Options) -> None:
                             url,
                             workdir,
                             opts,
-                            scan_timeout(left, opts.max_minutes),
+                            scan_timeout(left, scan_minutes(opts, job.mode)),
+                            job.mode,
                         )
                     )
                 except RunnerError as exc:
@@ -524,6 +582,12 @@ def main(argv: list[str] | None = None) -> int:
         default="auto",
         help="auto: 설치한 ZAP 우선, 없으면 도커(기본) / local: 설치한 ZAP 만 / docker: 도커만",
     )
+    parser.add_argument(
+        "--delay-ms",
+        type=int,
+        default=200,
+        help="능동 스캔 요청 간 지연(밀리초, 기본 200 = 초당 약 5건, 50~5000)",
+    )
     parser.add_argument("--once", action="store_true", help="작업 하나만 처리하고 끝내기")
     args = parser.parse_args(argv)
     opts = Options(
@@ -531,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
         spider_minutes=min(max(1, args.spider_minutes), 30),
         max_minutes=min(max(5, args.max_minutes), 120),
         engine=args.engine,
+        delay_ms=min(max(50, args.delay_ms), 5000),
     )
     url, token = load_config(dict(os.environ))
     hms = Hms(url, token)

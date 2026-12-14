@@ -212,12 +212,12 @@ export default async function WebAssessmentInputPage({
     });
   }
 
-  // 자동 관찰 스캔 요청 이력(최근 10건). 실행기 목록은 소유자만 보이므로 소유자일 때만 '실행기 없음'을 알린다.
+  // 자동 스캔 요청 이력(최근 10건). 실행기 목록은 소유자만 보이므로 소유자일 때만 '실행기 없음'을 알린다.
   const [jobsResult, runnersResult] = await Promise.all([
     supabase
       .from("web_scan_jobs")
       .select(
-        "id, status, approval_doc_no, approver_name, window_start, window_end, finished_at, error, items_drafted, items_skipped_judged",
+        "id, status, mode, approval_doc_no, approver_name, window_start, window_end, finished_at, error, items_drafted, items_skipped_judged",
       )
       .eq("assessment_run_id", id)
       .order("created_at", { ascending: false })
@@ -240,6 +240,7 @@ export default async function WebAssessmentInputPage({
   const scanJobs: ScanJobRow[] = jobsResult.data.map((j) => ({
     id: j.id,
     status: j.status,
+    mode: j.mode,
     approvalDocNo: j.approval_doc_no,
     approverName: j.approver_name,
     windowLabel: `${formatSeoulDateTime(j.window_start)} ~ ${formatSeoulDateTime(j.window_end)}`,

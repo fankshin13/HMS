@@ -224,3 +224,61 @@ def test_run_zap_local_reads_report(tmp_path: Path) -> None:
     work.mkdir()
     out = r.run_zap(engine, JOB_ID, 0, "https://a.example.com", work, OPTS, 60)
     assert '<site name="x">' in out
+
+
+def test_parse_job_mode() -> None:
+    base = {"id": JOB_ID, "window_end": "2026-12-14T21:00:00+00:00", "urls": ["t.example.com"]}
+    job = r.parse_job({"job": {**base, "mode": "active"}})
+    assert job is not None and job.mode == "active"
+    job = r.parse_job({"job": base})
+    assert job is not None and job.mode == "passive"
+    with pytest.raises(r.RunnerError):
+        r.parse_job({"job": {**base, "mode": "attack"}})
+
+
+def test_active_plan_is_rate_limited() -> None:
+    opts = r.Options(interval=60, spider_minutes=3, max_minutes=20, delay_ms=300)
+    plan = r.baseline_plan("https://t.example.com/", Path("wrk"), "r0.xml", opts, "active")
+    jobs = plan["jobs"]
+    assert isinstance(jobs, list)
+    assert [j["type"] for j in jobs] == [
+        "passiveScan-config",
+        "spider",
+        "passiveScan-wait",
+        "activeScan",
+        "passiveScan-wait",
+        "report",
+    ]
+    assert jobs[1]["parameters"]["threadCount"] == 1
+    active = jobs[3]["parameters"]
+    assert active["threadPerHost"] == 1
+    assert active["delayInMs"] == 300
+    assert active["maxScanDurationInMins"] == 20
+    assert r.scan_minutes(opts, "active") == 63
+    assert r.scan_minutes(opts, "passive") == 20
+
+
+def test_active_scan_needs_local_zap(tmp_path: Path) -> None:
+    with pytest.raises(r.RunnerError, match="설치한 ZAP"):
+        r.run_zap(None, JOB_ID, 0, "https://t.example.com", tmp_path, OPTS, 60, "active")
+
+
+def test_process_passes_mode(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+
+    def fake_run(*args: object) -> str:
+        seen.append(str(args[-1]))
+        return ZAP_A
+
+    monkeypatch.setattr(r, "resolve_engine", lambda c, e: None)
+    monkeypatch.setattr(r, "choose_url", lambda t: f"https://{t}")
+    monkeypatch.setattr(r, "run_zap", fake_run)
+    hms = FakeHms()
+    job = r.Job(
+        id=JOB_ID,
+        window_end=datetime.now(UTC) + timedelta(minutes=60),
+        urls=["t.example.com"],
+        mode="active",
+    )
+    r.process(hms, job, OPTS)
+    assert seen == ["active"] and len(hms.submitted) == 1

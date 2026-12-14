@@ -333,9 +333,15 @@ const scanRequestSchema = z
       .regex(/^[^\u0000-\u001f\u007f]*$/, "한 줄로 입력해 주세요."),
     windowStart: z.string().datetime({ offset: true }),
     windowEnd: z.string().datetime({ offset: true }),
+    mode: z.enum(["passive", "active"]).default("passive"),
+    testEnvConfirmed: z.boolean().default(false),
   })
   .refine((v) => Date.parse(v.windowEnd) > Date.parse(v.windowStart), {
     message: "끝 시각은 시작 시각 뒤여야 합니다.",
+  })
+  .refine((v) => v.mode === "passive" || v.testEnvConfirmed, {
+    message:
+      "능동 스캔은 테스트 서버 대상이며 승인 문서에 능동 점검이 포함됨을 확인해 주세요.",
   });
 
 const SCAN_STATE_MESSAGES: Record<string, string> = {
@@ -361,6 +367,8 @@ export async function requestWebScan(input: unknown): Promise<Done> {
     p_approver_name: f.approverName,
     p_window_start: f.windowStart,
     p_window_end: f.windowEnd,
+    p_mode: f.mode,
+    p_test_env_confirmed: f.testEnvConfirmed,
   });
   if (error) {
     console.error("스캔 요청 실패", error.code);
@@ -374,7 +382,9 @@ export async function requestWebScan(input: unknown): Promise<Done> {
       return {
         ok: false,
         message:
-          "승인 문서 번호·승인자·허용 시간대를 확인해 주세요(끝 시각은 지금 이후, 최대 31일).",
+          f.mode === "active"
+            ? "승인 문서 번호·승인자·허용 시간대와 테스트 서버 확인을 다시 봐 주세요(끝 시각은 지금 이후, 최대 31일)."
+            : "승인 문서 번호·승인자·허용 시간대를 확인해 주세요(끝 시각은 지금 이후, 최대 31일).",
       };
     return fail(error.code, error.message);
   }

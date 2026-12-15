@@ -52,6 +52,10 @@ class RunnerError(Exception):
     """작업 실패로 HMS 에 알릴 오류(메시지는 500자 이내로 잘라 보낸다)"""
 
 
+class _TransientError(Exception):
+    """잠깐 기다렸다 다시 시도할 HMS 연결 오류"""
+
+
 class AuthError(Exception):
     """토큰이 틀렸거나 폐기됨 — 실행기를 멈춘다"""
 
@@ -76,12 +80,41 @@ class Options:
 # ---------- HMS API ----------
 
 
+# HMS 연결이 잠깐 끊기면(DNS·네트워크·서버 재시작) 이 간격(초)으로 다시 시도한 뒤 포기한다
+RETRY_DELAYS = (5, 20, 60)
+RETRY_HTTP_CODES = frozenset({502, 503, 504})
+
+
 class Hms:
-    def __init__(self, base_url: str, token: str) -> None:
+    def __init__(
+        self,
+        base_url: str,
+        token: str,
+        retry_delays: tuple[int, ...] = RETRY_DELAYS,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
         self.base_url = base_url.rstrip("/")
         self._token = token
+        self._retry_delays = retry_delays
+        self._sleep = sleep
 
     def post(self, path: str, body: bytes, content_type: str) -> dict[str, object]:
+        """일시적 연결 오류(DNS·네트워크·502~504)는 RETRY_DELAYS 간격으로 다시 시도한다.
+        같은 요청을 다시 보내도 HMS 가 작업 상태로 중복을 막는다(끝난 작업이면 상태만 돌려줌)."""
+        for attempt in range(len(self._retry_delays) + 1):
+            try:
+                return self._post_once(path, body, content_type)
+            except _TransientError as exc:
+                if attempt >= len(self._retry_delays):
+                    raise RunnerError(str(exc)) from None
+                delay = self._retry_delays[attempt]
+                print(
+                    f"HMS 연결 재시도 {attempt + 1}/{len(self._retry_delays)}: {delay}초 후 ({exc})"
+                )
+                self._sleep(delay)
+        raise RunnerError("HMS 에 연결하지 못했습니다.")  # 도달하지 않음
+
+    def _post_once(self, path: str, body: bytes, content_type: str) -> dict[str, object]:
         request = urllib.request.Request(  # noqa: S310 - load_config 가 http(s) 만 허용
             self.base_url + path,
             data=body,
@@ -98,9 +131,11 @@ class Hms:
         except urllib.error.HTTPError as exc:
             if exc.code == 401:
                 raise AuthError("HMS 가 실행기 토큰을 거부했습니다(틀렸거나 폐기됨).") from None
+            if exc.code in RETRY_HTTP_CODES:
+                raise _TransientError(f"HMS 응답 오류 {exc.code}") from None
             raise RunnerError(f"HMS 응답 오류 {exc.code}: {_error_message(exc)}") from None
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise RunnerError(f"HMS 에 연결하지 못했습니다: {exc}") from None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            raise _TransientError(f"HMS 에 연결하지 못했습니다: {exc}") from None
         return data if isinstance(data, dict) else {}
 
     def post_json(self, path: str, payload: dict[str, object]) -> dict[str, object]:
@@ -554,11 +589,28 @@ def process(hms: Hms, job: Job, opts: Options) -> None:
             print(f"[작업 {job.id[:8]}] 주의: {problem}")
         if not reports:
             raise RunnerError("; ".join(problems) or "스캔 결과가 없습니다.")
-        result = hms.submit(job.id, merge_reports(reports))
+        merged = merge_reports(reports)
+        try:
+            result = hms.submit(job.id, merged)
+        except RunnerError:
+            saved = save_unsent_report(job.id, merged)
+            print(
+                f"[작업 {job.id[:8]}] 결과를 보내지 못해 {saved} 에 저장했습니다. "
+                "HMS 차수 화면의 '도구 결과 가져오기'로 올릴 수 있습니다.",
+                file=sys.stderr,
+            )
+            raise
         print(f"[작업 {job.id[:8]}] 결과 반영: {json.dumps(result, ensure_ascii=False)}")
     except RunnerError as exc:
         print(f"[작업 {job.id[:8]}] 실패: {exc}", file=sys.stderr)
         hms.fail(job.id, str(exc))
+
+
+def save_unsent_report(job_id: str, xml: str, folder: Path | None = None) -> Path:
+    """보내지 못한 결과를 실행 폴더에 남긴다(임시 폴더는 작업 뒤 지워지므로)"""
+    path = (folder or Path.cwd()) / f"hms-unsent-{job_id[:8]}.xml"
+    path.write_text(xml, encoding="utf-8")
+    return path
 
 
 def load_config(env: dict[str, str]) -> tuple[str, str]:
@@ -612,6 +664,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         except RunnerError as exc:
             print(f"오류: {exc}", file=sys.stderr)
+            if not args.once:
+                print(f"실행기는 계속 동작합니다. {opts.interval}초 후 다시 확인합니다.")
         if args.once:
             return 0
         time.sleep(opts.interval)

@@ -1,6 +1,9 @@
 """점검용 PC 스캔 실행기(scripts/web_scan_runner.py)의 순수 로직 검사 — 네트워크·도커 없이"""
 
+import urllib.error
+import urllib.request
 from datetime import UTC, datetime, timedelta
+from email.message import Message
 from pathlib import Path
 
 import pytest
@@ -282,3 +285,83 @@ def test_process_passes_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     r.process(hms, job, OPTS)
     assert seen == ["active"] and len(hms.submitted) == 1
+
+
+class _Response:
+    def __init__(self, body: bytes) -> None:
+        self._body = body
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        return None
+
+
+def _http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError("https://hms.example.com/x", code, "err", Message(), None)
+
+
+def _client(sleeps: list[float]) -> r.Hms:
+    return r.Hms("https://hms.example.com", "hmsr_" + "A" * 43, (5, 20, 60), sleeps.append)
+
+
+def test_post_retries_transient_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    errors: list[Exception] = [
+        urllib.error.URLError(OSError(11001, "getaddrinfo failed")),
+        _http_error(503),
+    ]
+
+    def fake_urlopen(request: object, timeout: float) -> _Response:
+        if errors:
+            raise errors.pop(0)
+        return _Response(b'{"status": "succeeded"}')
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    sleeps: list[float] = []
+    assert _client(sleeps).post_json("/x", {}) == {"status": "succeeded"}
+    assert sleeps == [5, 20]
+
+
+def test_post_gives_up_after_retries(monkeypatch: pytest.MonkeyPatch) -> None:
+    def down(request: object, timeout: float) -> _Response:
+        raise urllib.error.URLError(OSError(11001, "getaddrinfo failed"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", down)
+    sleeps: list[float] = []
+    with pytest.raises(r.RunnerError, match="연결하지 못했습니다"):
+        _client(sleeps).post_json("/x", {})
+    assert sleeps == [5, 20, 60]
+
+
+@pytest.mark.parametrize(("code", "error"), [(401, r.AuthError), (400, r.RunnerError)])
+def test_post_does_not_retry_client_errors(
+    monkeypatch: pytest.MonkeyPatch, code: int, error: type[Exception]
+) -> None:
+    def reject(request: object, timeout: float) -> _Response:
+        raise _http_error(code)
+
+    monkeypatch.setattr(urllib.request, "urlopen", reject)
+    sleeps: list[float] = []
+    with pytest.raises(error):
+        _client(sleeps).post_json("/x", {})
+    assert sleeps == []
+
+
+def test_process_saves_unsent_result(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    class Offline(FakeHms):
+        def submit(self, job_id: str, xml: str) -> dict[str, object]:
+            raise r.RunnerError("HMS 에 연결하지 못했습니다")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(r, "resolve_engine", lambda c, e: None)
+    monkeypatch.setattr(r, "choose_url", lambda t: f"https://{t}")
+    monkeypatch.setattr(r, "run_zap", lambda *a: ZAP_A)
+    hms = Offline()
+    r.process(hms, _job(30, ["a.example.com"]), OPTS)
+    saved = tmp_path / f"hms-unsent-{JOB_ID[:8]}.xml"
+    assert saved.exists() and "10038" in saved.read_text(encoding="utf-8")
+    assert hms.failed == ["HMS 에 연결하지 못했습니다"]

@@ -331,6 +331,7 @@ show running-config
 ### 웹 — 자동 관찰 스캔 (점검용 PC 실행기, OWASP ZAP 기본 스캔)
 - **반드시 서면 승인 뒤에만 요청한다.** 요청 화면에 승인 문서 번호·승인자·허용 시간대(최대 31일)를 넣으며, 넣은 값과 대상 URL 목록은 고칠 수 없다(감사 기록).
 - 관찰 스캔만 한다: ZAP 기본 스캔(zap-baseline)은 사이트를 둘러보며 응답 헤더·쿠키·오류 메시지만 살피고 공격 요청은 보내지 않는다. 그래서 SQL 삽입·XSS 등 공격형 항목은 찾지 못한다 — 이 항목들은 수동 점검이나 Burp·ZAP 보고서 가져오기로 판정한다.
+- 보고서 내보내기: ZAP 은 Report → Generate Report… → 템플릿 'Traditional XML Report'. Burp 는 Target → Site map 의 Issues 에서 선택 → 'Report selected issues' → XML 이며 Professional 판에서만 된다(Community 판은 이슈 목록·내보내기 없음).
 - 결과는 **"도구 초안 — 확인 필요"**로만 들어간다. 점검자가 항목마다 확인·저장해야 판정으로 인정되고, 이미 판정한 항목은 바꾸지 않는다.
 - 준비(소유자, 1회): 설정 → **스캔 실행기** → 이름을 넣고 만들기 → 한 번만 보이는 토큰(`hmsr_…`)을 복사한다. 잃어버리면 폐기하고 새로 만든다.
 - 점검용 PC 준비: Python 3.11 이상, OWASP ZAP(Windows 설치 파일), 점검 대상 사이트 접속. HMS 에 IP 허용 목록(ALLOWED_CLIENT_CIDRS)을 쓰면 이 PC 의 IP 를 넣는다.

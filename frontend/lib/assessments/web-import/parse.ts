@@ -159,6 +159,6 @@ export function parseToolReport(text: string): ToolReport {
   if (/<OWASPZAPReport[\s>]/.test(head)) return parseZap(text);
   if (/<issues[\s>]/.test(text.slice(0, 65536))) return parseBurp(text);
   throw new ToolReportError(
-    "Burp Suite 'Report issues' XML 또는 OWASP ZAP XML 보고서만 읽을 수 있습니다.",
+    "OWASP ZAP 'Traditional XML Report' 또는 Burp Suite(Professional) 이슈 XML 보고서만 읽을 수 있습니다.",
   );
 }

@@ -146,9 +146,16 @@ export function WebToolImport({
       <div className="flex flex-col gap-3 border-t border-border bg-card p-3 text-body">
         <ul className="list-disc pl-5 text-muted-foreground">
           <li>
-            Burp Suite 는 Issues 목록에서 &lsquo;Report issues&rsquo; → XML, ZAP
-            은 Report → &lsquo;Traditional XML Report&rsquo; 로 내보낸 파일을
-            올려 주세요.
+            OWASP ZAP(무료): 메뉴 Report → &lsquo;Generate Report…&rsquo; 에서
+            템플릿을 &lsquo;Traditional XML Report&rsquo; 로 골라 만든 파일을
+            올려 주세요. 점검용 PC 실행기가 저장한 hms-unsent-*.xml 도 같은
+            형식입니다.
+          </li>
+          <li>
+            Burp Suite: Target → Site map 의 Issues 에서 이슈를 선택하고 오른쪽
+            클릭 &lsquo;Report selected issues&rsquo; → 형식 XML 로 내보냅니다.
+            이슈 목록·보고서 내보내기는 <strong>Professional 판에만</strong>{" "}
+            있어 무료 Community 판에서는 쓸 수 없습니다(ZAP 을 사용하세요).
           </li>
           <li>
             파일은 이 브라우저에서만 읽고, 항목·URL·파라미터·이슈 이름만

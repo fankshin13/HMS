@@ -184,9 +184,24 @@ def test_find_local_zap_picks_newest_jar_and_bundled_java(tmp_path: Path) -> Non
     assert zap.jar.name == "zap-2.16.1.jar"
     assert zap.java == str(java)
     assert r.jar_version("zap-extensions.jar") is None
-    cmd = r.local_command(zap, tmp_path / "h", tmp_path / "plan.yaml")
+    cmd = r.local_command(zap, tmp_path / "h", tmp_path / "plan.yaml", 51234)
     assert cmd[:4] == [str(java), "-Xmx1g", "-jar", str(zap.jar)]
     assert {"-cmd", "-silent", "-autorun"} <= set(cmd)
+    assert cmd[cmd.index("-port") + 1] == "51234"
+    assert cmd[cmd.index("-host") + 1] == "127.0.0.1"
+
+
+def test_free_port_skips_busy_port() -> None:
+    import socket
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        taken = busy.getsockname()[1]
+        port = r.free_port()
+        assert 0 < port < 65536 and port != taken
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(("127.0.0.1", port))  # 실제로 비어 있어야 한다
 
 
 def test_resolve_engine_local_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

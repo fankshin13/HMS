@@ -28,6 +28,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import ssl
 import subprocess
 import sys
@@ -433,9 +434,18 @@ def find_java(zap_home: Path, env: dict[str, str]) -> str | None:
     return shutil.which("java")
 
 
-def local_command(zap: LocalZap, zap_dir: Path, plan: Path) -> list[str]:
+def free_port() -> int:
+    """이 PC 에서 비어 있는 TCP 포트(127.0.0.1). ZAP 기본 8080 을 다른 프로그램
+    (열어 둔 ZAP 화면·사내 프록시·개발 서버 등)이 쓰고 있어도 스캔할 수 있게 한다"""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def local_command(zap: LocalZap, zap_dir: Path, plan: Path, port: int) -> list[str]:
     """설치한 ZAP 을 화면 없이(-cmd) 실행. -silent: 업데이트 확인 등 다른 곳으로 요청하지 않음.
-    -dir: 작업마다 새 설정 폴더(평소 쓰는 ZAP 설정·세션과 섞이지 않게)"""
+    -dir: 작업마다 새 설정 폴더(평소 쓰는 ZAP 설정·세션과 섞이지 않게).
+    -host/-port: 내부 프록시를 이 PC 안(127.0.0.1)의 빈 포트에만 연다"""
     return [
         zap.java,
         "-Xmx1g",
@@ -443,6 +453,10 @@ def local_command(zap: LocalZap, zap_dir: Path, plan: Path) -> list[str]:
         str(zap.jar),
         "-cmd",
         "-silent",
+        "-host",
+        "127.0.0.1",
+        "-port",
+        str(port),
         "-dir",
         str(zap_dir),
         "-autorun",
@@ -474,7 +488,7 @@ def run_zap(
         plan.write_text(
             json.dumps(baseline_plan(url, workdir, report, opts, mode)), encoding="utf-8"
         )
-        command = local_command(engine, workdir / f"home{index}", plan)
+        command = local_command(engine, workdir / f"home{index}", plan, free_port())
         cwd = engine.home
     try:
         process = subprocess.Popen(  # noqa: S603 - 고정 인자 목록(셸 미사용)

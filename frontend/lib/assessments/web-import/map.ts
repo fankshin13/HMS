@@ -1,6 +1,8 @@
 /**
  * 도구 이슈 → KISA 웹 점검 항목(WA-01~21) 대응. CWE 로 먼저 찾고, 없으면 이슈 이름의 낱말로 찾는다.
- * 대응 항목이 없는 이슈(클릭재킹·보안 헤더 누락 등)는 가져오지 않고 화면에 목록으로만 보여 준다.
+ * 대응 항목이 없는 이슈(클릭재킹·보안 헤더 누락·외부 도메인 스크립트 포함 등)는 가져오지 않고
+ * 화면에 목록으로만 보여 준다. 'Cross-Domain JavaScript Source File Inclusion'(CWE-829)은 외부 스크립트를
+ * 불러온다는 참고 정보일 뿐 코드 인젝션(WA-01)이 아니므로 '원격·로컬 파일 포함'만 WA-01 로 본다.
  * 이 대응은 초안일 뿐이며 담당자가 항목마다 확인해 판정한다.
  */
 import type { ToolIssue } from "./parse";
@@ -66,7 +68,7 @@ const NAME_RULES: readonly (readonly [RegExp, string])[] = [
     "WA-08",
   ],
   [
-    /command injection|code injection|ldap injection|xpath injection|xml injection|xml external entit|\bxxe\b|template injection|server[- ]side include|expression language|crlf|header injection|nosql|file inclusion/i,
+    /command injection|code injection|ldap injection|xpath injection|xml injection|xml external entit|\bxxe\b|template injection|server[- ]side include|expression language|crlf|header injection|nosql|(remote|local) file inclusion/i,
     "WA-01",
   ],
   [/directory (listing|browsing)/i, "WA-03"],

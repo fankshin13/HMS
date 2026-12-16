@@ -161,6 +161,17 @@ describe("mapIssue", () => {
       mapIssue({ cwes: [1021], name: "Missing Anti-clickjacking Header" }),
     ).toBeNull();
   });
+
+  it("외부 도메인 스크립트 포함은 코드 인젝션이 아니다", () => {
+    expect(
+      mapIssue({
+        cwes: [829],
+        name: "Cross-Domain JavaScript Source File Inclusion",
+      }),
+    ).toBeNull();
+    expect(mapIssue({ cwes: [], name: "Remote File Inclusion" })).toBe("WA-01");
+    expect(mapIssue({ cwes: [], name: "Local File Inclusion" })).toBe("WA-01");
+  });
 });
 
 describe("matchTarget", () => {

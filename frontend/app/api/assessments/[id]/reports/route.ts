@@ -7,7 +7,7 @@ import { guardApi } from "@/lib/security/guard";
 
 const NOT_FOUND = "진단 차수를 찾을 수 없습니다.";
 
-/** 보고서 조판 상태와 산출물 목록 (owner·operator·viewer) */
+/** 보고서 생성 상태와 산출물 목록 (owner·operator·viewer) */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },

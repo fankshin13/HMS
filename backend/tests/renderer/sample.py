@@ -1,4 +1,4 @@
-"""보고서 조판 테스트용 표본 데이터: 실제 점검 결과 fixture 를 판정해 ReportData 로 만든다."""
+"""보고서 생성 테스트용 표본 데이터: 실제 점검 결과 fixture 를 판정해 ReportData 로 만든다."""
 
 from datetime import UTC, date, datetime
 from decimal import Decimal

@@ -5,7 +5,7 @@ import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 import { guardApi } from "@/lib/security/guard";
 
-/** 분기 조치 결과 보고서 생성 요청(소유자·작업자). 조판은 워커가 한다. */
+/** 분기 조치 결과 보고서 생성 요청(소유자·작업자). 생성은 워커가 한다. */
 export async function POST(request: NextRequest) {
   const blocked = guardApi(request, "quarterly", 20);
   if (blocked) return blocked;

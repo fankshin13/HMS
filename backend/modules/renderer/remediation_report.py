@@ -2,7 +2,7 @@
 
 조치 실적(기간 기준)·현황(작성 시점 기준)·위험 수용·조치 증빙·정기 진단 이행을 싣는다.
 
-조판 코어는 DB 를 직접 조회하지 않는다. 워커가 RemediationReportData 를 채워 넘긴다.
+생성 코어는 DB 를 직접 조회하지 않는다. 워커가 RemediationReportData 를 채워 넘긴다.
 """
 
 from dataclasses import dataclass, field

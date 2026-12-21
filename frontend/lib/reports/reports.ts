@@ -69,22 +69,22 @@ export const CONTENT_TYPES: Record<ReportFormat, string> = {
 };
 
 const STEP_LABELS: Record<string, string> = {
-  queued: "조판 대기열에서 순서를 기다리고 있습니다",
+  queued: "생성 대기열에서 순서를 기다리고 있습니다",
   loading: "진단 결과와 판정 변경 이력을 불러오는 중입니다",
-  rendering: "보고서를 조판하는 중입니다",
-  detailed: "상세 결과 보고서 조판을 마쳤습니다",
+  rendering: "보고서를 생성하는 중입니다",
+  detailed: "상세 결과 보고서 생성을 마쳤습니다",
   summary: "결과 보고서 차트와 요약을 만들었습니다",
   risk_plan: "위험 매트릭스와 조치계획서를 만들었습니다",
   isms: "ISMS-P 통제항목 이행 현황 보고서를 만들었습니다",
   web: "웹 취약점 진단 결과보고서를 만들었습니다",
   uploading: "완성된 파일을 보안 저장소에 저장하는 중입니다",
   saving: "다운로드를 준비하는 중입니다",
-  completed: "보고서 조판이 끝났습니다",
-  failed: "보고서 조판에 실패했습니다",
+  completed: "보고서 생성이 끝났습니다",
+  failed: "보고서 생성에 실패했습니다",
 };
 
 export function stepLabel(step: string): string {
-  return STEP_LABELS[step] ?? "보고서를 조판하는 중입니다";
+  return STEP_LABELS[step] ?? "보고서를 생성하는 중입니다";
 }
 
 export const reportTypeSchema = z.enum(ALL_REPORT_TYPES);

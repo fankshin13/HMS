@@ -1,4 +1,4 @@
-# Fly.io 진단 워커 (파싱·판정·보고서 조판). 외부 포트 없음. 배포 명령은 docs/deploy.md 참고.
+# Fly.io 진단 워커 (파싱·판정·보고서 생성). 외부 포트 없음. 배포 명령은 docs/deploy.md 참고.
 app = "hmva-worker"
 primary_region = "nrt"
 
@@ -7,8 +7,8 @@ primary_region = "nrt"
 
 # 워커는 DB 대기열을 'for update skip locked' 로 가져가므로 머신을 늘리면 그대로 병렬 처리된다.
 # 기본 1대, 대량 진단(50대 이상) 시기에는 `fly scale count 3 -c deploy/fly/worker.toml`.
-# 메모리: 자산 196대 차수에서 상세 보고서 PDF 하나가 약 3.3GB, 4종 동시 조판 시 약 5GB 를 쓴다.
-# 2GB 에서는 조판 프로세스가 강제 종료(BrokenProcessPool)되어 8GB 로 올렸다(shared-cpu-4x 최대 8GB).
+# 메모리: 자산 196대 차수에서 상세 보고서 PDF 하나가 약 3.3GB, 4종 동시 생성 시 약 5GB 를 쓴다.
+# 2GB 에서는 생성 프로세스가 강제 종료(BrokenProcessPool)되어 8GB 로 올렸다(shared-cpu-4x 최대 8GB).
 [[vm]]
   size = "shared-cpu-4x"
   memory = "8gb"

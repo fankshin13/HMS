@@ -13,7 +13,7 @@ import {
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 /**
- * 보고서 조판 상태와 내려받을 수 있는 산출물. RLS 로 같은 테넌트만 조회된다.
+ * 보고서 생성 상태와 내려받을 수 있는 산출물. RLS 로 같은 테넌트만 조회된다.
  * 진단 차수가 보이지 않으면 null(다른 테넌트·없음).
  */
 export async function loadReportStatus(
@@ -112,7 +112,7 @@ type FileRow = {
 };
 
 /**
- * 조판 기록과 유효한 파일로 화면 상태를 만든다. 조판이 끝났어도 보존 기한이 지난 파일은 빠지고,
+ * 생성 기록과 유효한 파일로 화면 상태를 만든다. 생성이 끝났어도 보존 기한이 지난 파일은 빠지고,
  * 유형 수 × 2형식이 모두 있어야 '완료'로 본다(웹 진단 차수 5종, 그 밖의 차수·묶음 4종).
  */
 function buildStatus({

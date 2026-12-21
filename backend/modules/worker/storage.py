@@ -1,7 +1,7 @@
 """Supabase Storage 접근. 워커는 백엔드 전용 service role 키로 비공개 버킷을 읽고 쓴다.
 
 - diagnostic-raw: 원본 로그 읽기·영구 삭제
-- reports: 조판한 보고서 업로드·삭제
+- reports: 생성한 보고서 업로드·삭제
 - web-findings: 웹 진단 화면 캡처 읽기(웹 결과보고서)
 """
 

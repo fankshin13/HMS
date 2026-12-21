@@ -52,7 +52,7 @@ describe("report file names", () => {
 
   it("labels known steps and falls back for unknown ones", () => {
     expect(stepLabel("uploading")).toContain("저장");
-    expect(stepLabel("mystery")).toBe("보고서를 조판하는 중입니다");
+    expect(stepLabel("mystery")).toBe("보고서를 생성하는 중입니다");
   });
 });
 

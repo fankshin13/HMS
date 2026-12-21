@@ -264,6 +264,11 @@ def test_failed_run_can_be_purged(db: psycopg.Connection, ws: Ws) -> None:
 
 def test_report_objects_readable_by_members_only(db: psycopg.Connection, ws: Ws) -> None:
     assert _one(db, "select public from storage.buckets where id = 'reports'") is False
+    # 아래아한글(HWPX) 보고서도 저장할 수 있다
+    mimes = _one(db, "select allowed_mime_types from storage.buckets where id = 'reports'")
+    assert isinstance(mimes, list) and "application/hwp+zip" in mimes
+    formats = _one(db, "select enum_range(null::public.report_format)::text")
+    assert formats == "{docx,pdf,hwpx}"
     path = f"{ws.tenant}/{ws.run}/detailed.pdf"
     db.execute("insert into storage.objects (bucket_id, name) values ('reports', %s)", (path,))
     count = "select count(*) from storage.objects where bucket_id = 'reports' and name = %s"

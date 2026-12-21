@@ -124,7 +124,7 @@ def test_foreign_image_paths_are_not_read(db: psycopg.Connection) -> None:
     assert all(s.image_missing for s in data.web.targets[0].findings[0].steps[:2])
 
 
-def test_web_run_generates_ten_files(db: psycopg.Connection) -> None:
+def test_web_run_generates_thirteen_files(db: psycopg.Connection) -> None:
     tenant, run, objects = _web_run(db)
     db.execute(
         "insert into report_jobs (assessment_run_id, tenant_id, status) "
@@ -135,7 +135,7 @@ def test_web_run_generates_ten_files(db: psycopg.Connection) -> None:
     summary = generate_reports(
         db, run, tenant, store, now=NOW, parallel=False, images=MemoryImages(objects)
     )
-    assert (summary.status, summary.files) == ("completed", 10)
+    assert (summary.status, summary.files) == ("completed", 13)  # 5종 × 2 + HWPX 3종
     names = sorted(p.rsplit("/", 1)[1] for p in store.objects)
     assert "web.docx" in names and "web.pdf" in names
     docx = store.objects[f"{tenant}/{run}/web.docx"][0]
@@ -148,4 +148,4 @@ def test_web_run_generates_ten_files(db: psycopg.Connection) -> None:
     rows = db.execute(
         "select count(*) from generated_reports where assessment_run_id = %s", (run,)
     ).fetchone()
-    assert rows == (10,)
+    assert rows == (13,)

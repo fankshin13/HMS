@@ -17,8 +17,31 @@ export function reportTypesFor(
 ): readonly ReportType[] {
   return kind === "web" ? ALL_REPORT_TYPES : REPORT_TYPES;
 }
-export const REPORT_FORMATS = ["docx", "pdf"] as const;
+export const REPORT_FORMATS = ["docx", "pdf", "hwpx"] as const;
 export type ReportFormat = (typeof REPORT_FORMATS)[number];
+/** 아래아한글(HWPX)도 만드는 보고서: 공공·금융 제출용 3종 */
+export const HWPX_REPORT_TYPES: readonly ReportType[] = [
+  "detailed",
+  "summary",
+  "risk_plan",
+];
+
+/**
+ * 일괄 ZIP 에 넣을 파일. HWPX 는 이 기능 이전에 만든 보고서에 없을 수 있어 선택(optional)이다.
+ */
+export function bundleFiles(types: readonly ReportType[]): {
+  type: ReportType;
+  format: ReportFormat;
+  optional?: boolean;
+}[] {
+  return types.flatMap((type) => [
+    { type, format: "docx" as const },
+    { type, format: "pdf" as const },
+    ...(HWPX_REPORT_TYPES.includes(type)
+      ? [{ type, format: "hwpx" as const, optional: true }]
+      : []),
+  ]);
+}
 
 export const REPORT_TITLES: Record<ReportType, string> = {
   detailed: "취약점 진단 상세 결과 보고서",
@@ -42,6 +65,7 @@ export const REPORT_DESCRIPTIONS: Record<ReportType, string> = {
 export const CONTENT_TYPES: Record<ReportFormat, string> = {
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   pdf: "application/pdf",
+  hwpx: "application/hwp+zip",
 };
 
 const STEP_LABELS: Record<string, string> = {
@@ -88,6 +112,7 @@ export const reportStatusSchema = z.object({
       title: z.string(),
       docx: fileSchema.nullable(),
       pdf: fileSchema.nullable(),
+      hwpx: fileSchema.nullable(),
     }),
   ),
   bundle_download_url: z.string().nullable(),

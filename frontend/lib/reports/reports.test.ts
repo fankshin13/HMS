@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONTENT_TYPES,
   REPORT_TITLES,
   REPORT_TYPES,
+  bundleFiles,
   contentDisposition,
+  reportFormatSchema,
   reportTypeSchema,
   reportTypesFor,
   reportFileName,
@@ -50,5 +53,31 @@ describe("report file names", () => {
   it("labels known steps and falls back for unknown ones", () => {
     expect(stepLabel("uploading")).toContain("저장");
     expect(stepLabel("mystery")).toBe("보고서를 조판하는 중입니다");
+  });
+});
+
+describe("HWPX(아래아한글) 형식", () => {
+  it("accepts hwpx as a download format with the Hancom MIME type", () => {
+    expect(reportFormatSchema.safeParse("hwpx").success).toBe(true);
+    expect(reportFormatSchema.safeParse("hwp").success).toBe(false);
+    expect(CONTENT_TYPES.hwpx).toBe("application/hwp+zip");
+    expect(reportFileName("summary", "정기", "20261221", "hwpx")).toBe(
+      "취약점_진단_결과_보고서_정기_20261221.hwpx",
+    );
+  });
+
+  it("adds optional HWPX only for the three submission reports", () => {
+    const files = bundleFiles(reportTypesFor("web"));
+    const hwpx = files.filter((file) => file.format === "hwpx");
+    expect(hwpx.map((file) => file.type)).toEqual([
+      "detailed",
+      "summary",
+      "risk_plan",
+    ]);
+    expect(hwpx.every((file) => file.optional)).toBe(true);
+    // DOCX·PDF 는 모든 유형에 필수
+    expect(
+      files.filter((file) => file.format !== "hwpx" && !file.optional),
+    ).toHaveLength(reportTypesFor("web").length * 2);
   });
 });

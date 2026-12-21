@@ -23,7 +23,7 @@ type ReportRow = {
  * 보고서 파일을 사용자 세션으로 내려받는다. 저장소 정책(테넌트 구성원만 읽기)과 generated_reports RLS 가
  * 함께 적용되므로 다른 테넌트의 파일은 찾을 수 없다. 보존 기한이 지난 파일은 410.
  */
-type Wanted = { type: ReportType; format: ReportFormat }[];
+type Wanted = { type: ReportType; format: ReportFormat; optional?: boolean }[];
 
 export async function fetchReportFiles(
   supabase: Supabase,
@@ -62,7 +62,7 @@ export async function fetchReportFiles(
 export async function fetchBundleReportFiles(
   supabase: Supabase,
   bundleId: string,
-  wanted: { type: ReportType; format: ReportFormat }[],
+  wanted: Wanted,
 ): Promise<
   { files: ReportFile[]; bundleTitle: string; tenantId: string } | Response
 > {
@@ -99,12 +99,13 @@ export async function fetchBundleReportFiles(
 async function downloadRows(
   supabase: Supabase,
   rows: ReportRow[],
-  wanted: { type: ReportType; format: ReportFormat }[],
+  wanted: Wanted,
 ): Promise<ReportFile[] | Response> {
   const now = Date.now();
   const files: ReportFile[] = [];
-  for (const { type, format } of wanted) {
+  for (const { type, format, optional } of wanted) {
     const row = rows.find((r) => r.report_type === type && r.format === format);
+    if (!row && optional) continue; // 이전에 만든 보고서에는 HWPX 가 없다
     if (!row)
       return apiError(
         404,

@@ -247,6 +247,13 @@ export function ReportCenter({
           삭제됩니다.
         </p>
       )}
+      {status.status === "completed" && (
+        <p className="text-caption text-muted-foreground">
+          {status.reports.some((report) => report.hwpx)
+            ? "상세·결과·위험평가 보고서는 아래아한글(HWPX)로도 내려받을 수 있습니다. 구형 HWP 가 필요하면 한글에서 열어 HWP 로 저장하세요."
+            : "아래아한글(HWPX) 파일이 없는 이전 보고서입니다. 다시 생성하면 HWPX 도 함께 만들어집니다."}
+        </p>
+      )}
 
       {error && <ErrorAlert>{error}</ErrorAlert>}
       <p
@@ -280,20 +287,23 @@ export function ReportCenter({
                 {[
                   { label: "DOCX", file: report.docx },
                   { label: "PDF", file: report.pdf },
-                ].map(({ label, file }) => (
-                  <a
-                    key={label}
-                    href={file.download_url}
-                    className={buttonStyles.secondary}
-                    aria-label={`${report.title} ${label} 내려받기 (${formatBytes(file.file_size_bytes)})`}
-                  >
-                    <Download aria-hidden="true" className="size-4" />
-                    {label}
-                    <span className="text-caption text-muted-foreground">
-                      {formatBytes(file.file_size_bytes)}
-                    </span>
-                  </a>
-                ))}
+                  { label: "HWPX", file: report.hwpx },
+                ].map(({ label, file }) =>
+                  file === null ? null : (
+                    <a
+                      key={label}
+                      href={file.download_url}
+                      className={buttonStyles.secondary}
+                      aria-label={`${report.title} ${label} 내려받기 (${formatBytes(file.file_size_bytes)})`}
+                    >
+                      <Download aria-hidden="true" className="size-4" />
+                      {label}
+                      <span className="text-caption text-muted-foreground">
+                        {formatBytes(file.file_size_bytes)}
+                      </span>
+                    </a>
+                  ),
+                )}
               </div>
             ) : (
               <p className="mt-auto text-caption text-muted-foreground">

@@ -74,7 +74,7 @@ Supabase 프로젝트 설정: Authentication → URL Configuration 의 Redirect 
 - API: `POST /api/assessments/<id>/items/<itemId>/override`, `GET /api/assessments/<id>/items/<itemId>/audits`.
 
 ## 3종 보고서 (backend/modules/renderer, /assessments/<id>/reports)
-- 한 번의 요청으로 「취약점 진단 상세 결과 보고서」, 「취약점 진단 결과 보고서」(경영진·관리자용 요약), 「위험평가 결과 및 조치계획서」를 DOCX·PDF 로 함께 만듭니다(6개 파일). 일부만 만들지 않습니다.
+- 한 번의 요청으로 「취약점 진단 상세 결과 보고서」, 「취약점 진단 결과 보고서」(경영진·관리자용 요약), 「위험평가 결과 및 조치계획서」를 DOCX·PDF 로 함께 만들고, 아래아한글(HWPX)로도 만듭니다(9개 파일). 일부만 만들지 않습니다. 구형 HWP 가 필요하면 한글에서 HWPX 를 열어 'HWP 로 저장'합니다.
 - 구조: 워커가 DB 에서 결과를 읽어 `ReportData`(DTO)를 만들고 → `reports.py` 가 보고서별 중립 문서 블록을 구성 → `docx_builder.py`(python-docx)와 `pdf_builder.py`(WeasyPrint)가 같은 블록을 각각 그립니다. 조판 코어는 DB 를 직접 조회하지 않습니다.
 - 표 서식: DOCX 의 모든 표 행에 `cantSplit`, 머리글 행에 `tblHeader`(페이지마다 반복)·`keep_with_next`. PDF 는 행 분할 방지·머리글 반복.
 - 위험평가서 부록 A 에 수동 판정 변경 감사 이력(일시·호스트·항목·변경 전후·사유·변경자)을 싣습니다.

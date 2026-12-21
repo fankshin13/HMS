@@ -137,7 +137,7 @@ def test_bundle_overview_counts(conn: psycopg.Connection) -> None:
     assert row == (2, 2, 1, windows[0] + linux[0])
 
 
-def test_bundle_report_job_writes_eight_files(conn: psycopg.Connection) -> None:
+def test_bundle_report_job_writes_docx_pdf_and_hwpx_files(conn: psycopg.Connection) -> None:
     b = make_bundle(conn)
     conn.execute(
         "insert into bundle_report_jobs (bundle_id, tenant_id) values (%s, %s)",
@@ -148,7 +148,7 @@ def test_bundle_report_job_writes_eight_files(conn: psycopg.Connection) -> None:
     summary = generate_reports(
         conn, b.bundle, b.tenant, store, now=NOW, parallel=False, kind="bundle"
     )
-    assert summary.status == "completed" and summary.files == 8
+    assert summary.status == "completed" and summary.files == 11  # 4종 × 2 + HWPX 3종
     assert all(path.startswith(f"{b.tenant}/bundles/{b.bundle}/") for path in store.objects)
     status = conn.execute(
         "select status::text from bundle_report_jobs where bundle_id = %s", (b.bundle,)
@@ -157,7 +157,7 @@ def test_bundle_report_job_writes_eight_files(conn: psycopg.Connection) -> None:
     count = conn.execute(
         "select count(*) from bundle_generated_reports where bundle_id = %s", (b.bundle,)
     ).fetchone()
-    assert count == (8,)
+    assert count == (11,)
 
     # 만료되면 파일·기록·작업을 정리한다
     conn.execute(

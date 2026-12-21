@@ -1805,6 +1805,18 @@ wheels = [
 ]
 
 [[package]]
+name = "python-hwpx"
+version = "7.3.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "lxml" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/cd/86/06f0e32e58575fdaab957ccec2f2878c1b98dc098ab1f49e088164e2ff48/python_hwpx-7.3.2.tar.gz", hash = "sha256:5ad878ae0128c5640cc8c15c5b2e34934f35b0a9d0276cd7116c46846c43c35d", size = 1656530, upload-time = "2026-12-15T00:28:05.515Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/48/89/853a976f06bb3a3f38de9f0b4a220fd82d1fc426cfa5e5803db7fc6b48eb/python_hwpx-7.3.2-py3-none-any.whl", hash = "sha256:d0ba435265ce3f7b8e2b87138e47ed51e940d85c2175443dc908593bea7fe7e8", size = 1755945, upload-time = "2026-12-15T00:28:04.018Z" },
+]
+
+[[package]]
 name = "ruff"
 version = "0.17.6"
 source = { registry = "https://pypi.org/simple" }
@@ -1915,6 +1927,7 @@ dependencies = [
 dev = [
     { name = "mypy" },
     { name = "pytest" },
+    { name = "python-hwpx" },
     { name = "ruff" },
 ]
 
@@ -1934,6 +1947,7 @@ requires-dist = [
 dev = [
     { name = "mypy", specifier = ">=1.11" },
     { name = "pytest", specifier = ">=8" },
+    { name = "python-hwpx", specifier = "==7.3.2" },
     { name = "ruff", specifier = ">=0.6" },
 ]
 

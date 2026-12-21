@@ -67,7 +67,7 @@ export function bundleErrorMessage(code: string | undefined, message = "") {
     case "P0002":
       return "진단 묶음을 찾을 수 없습니다.";
     case "55000":
-      return "보고서를 만드는 중에는 묶음을 고치거나 지울 수 없습니다. 조판이 끝난 뒤 다시 시도해 주세요.";
+      return "보고서를 만드는 중에는 묶음을 고치거나 지울 수 없습니다. 생성이 끝난 뒤 다시 시도해 주세요.";
     case "22023":
       return message ? `${message.slice(0, 200)}.` : "입력값을 확인해 주세요.";
     default:

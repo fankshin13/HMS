@@ -1,4 +1,4 @@
-"""보고서 조판 요청·원본 파기 함수, 보고서 저장소 권한."""
+"""보고서 생성 요청·원본 파기 함수, 보고서 저장소 권한."""
 
 import uuid
 from dataclasses import dataclass
@@ -110,7 +110,7 @@ def test_expired_reports_are_regenerated(db: psycopg.Connection, ws: Ws) -> None
 def test_runs_with_only_the_old_three_reports_are_regenerated(
     db: psycopg.Connection, ws: Ws
 ) -> None:
-    """ISMS-P 보고서가 추가되기 전에 만든 6개 파일만 있으면 4종을 다시 조판한다."""
+    """ISMS-P 보고서가 추가되기 전에 만든 6개 파일만 있으면 4종을 다시 생성한다."""
     with as_role(db, "authenticated", ws.owner):
         _request(db, ws.run)
     db.execute(

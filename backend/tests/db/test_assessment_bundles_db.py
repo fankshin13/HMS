@@ -229,7 +229,7 @@ def test_report_request_and_delete(db: psycopg.Connection, ws: Workspace) -> Non
         bundle = _save(db, ws, [ws.dec1, ws.dec3])
         result = _one(db, "select public.request_bundle_report_generation(%s)", (bundle,))
         assert isinstance(result, dict) and result["status"] == "queued"
-        # 조판 중에는 삭제할 수 없다
+        # 생성 중에는 삭제할 수 없다
         with expect_error(db, errors.ObjectNotInPrerequisiteState):
             db.execute("select public.delete_assessment_bundle(%s)", (bundle,))
     with as_role(db, "authenticated", ws.viewer), expect_error(db, errors.InsufficientPrivilege):
@@ -245,7 +245,7 @@ def test_report_request_and_delete(db: psycopg.Connection, ws: Workspace) -> Non
 def test_completed_bundle_with_hwpx_files_is_not_regenerated(
     db: psycopg.Connection, ws: Workspace
 ) -> None:
-    """4종 DOCX·PDF + 3종 HWPX(11개)가 남아 있으면 다시 조판하지 않는다(force 제외)."""
+    """4종 DOCX·PDF + 3종 HWPX(11개)가 남아 있으면 다시 생성하지 않는다(force 제외)."""
     with as_role(db, "authenticated", ws.operator):
         bundle = _save(db, ws, [ws.dec1, ws.dec3])
         db.execute("select public.request_bundle_report_generation(%s)", (bundle,))

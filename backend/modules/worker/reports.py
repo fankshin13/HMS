@@ -1,4 +1,4 @@
-"""보고서(4종, 웹 진단 차수는 웹 결과보고서까지 5종) 조판 태스크와 보존 기한 관리.
+"""보고서(4종, 웹 진단 차수는 웹 결과보고서까지 5종) 생성 태스크와 보존 기한 관리.
 
 상태 전이(report_jobs): queued → rendering → completed (예외 시 failed, 원본 데이터는 보존).
 보고서 × 2형식(8개, 웹 진단 차수는 10개) 파일을 모두 만든 뒤에만 저장소에 올리고
@@ -163,7 +163,7 @@ class ReportJobSummary:
 def claim_next_report_job(
     conn: psycopg.Connection, kind: ScopeKind = "run"
 ) -> tuple[UUID, UUID] | None:
-    """대기 중인 조판 작업 하나를 선점한다. kind='bundle' 이면 진단 묶음 보고서."""
+    """대기 중인 생성 작업 하나를 선점한다. kind='bundle' 이면 진단 묶음 보고서."""
     with conn.transaction():
         row = conn.execute(_sql(CLAIM_JOB, kind), (STALE_RENDERING,)).fetchone()
     return (row[0], row[1]) if row else None
@@ -669,7 +669,7 @@ def load_report_data(
     )
 
 
-# --- 조판 --------------------------------------------------------------------------------------
+# --- 생성 --------------------------------------------------------------------------------------
 
 
 def render_one(kind: ReportType, data: ReportData) -> tuple[ReportType, dict[str, bytes]]:
@@ -686,7 +686,7 @@ def render_all(
 ) -> dict[tuple[ReportType, str], bytes]:
     """이 자료의 보고서(4종, 웹 진단 차수는 5종)를 모두 만든다.
 
-    parallel 이면 보고서마다 프로세스를 나눠 동시에 조판한다.
+    parallel 이면 보고서마다 프로세스를 나눠 동시에 생성한다.
     """
     kinds = report_types(data)
     files: dict[tuple[ReportType, str], bytes] = {}
@@ -759,14 +759,14 @@ def generate_reports(
                 cur.executemany(_sql(INSERT_OUTPUT, kind), [(*row, RETENTION) for row in rows])
             conn.execute(_sql(COMPLETE_JOB, kind), (run_id,))
     except Exception as exc:
-        logger.exception("보고서 조판 실패: %s %s", kind, run_id)
+        logger.exception("보고서 생성 실패: %s %s", kind, run_id)
         message = f"{type(exc).__name__}: {exc}"[:500]
         conn.execute(_sql(FAIL_JOB, kind), (message, run_id))
         if uploaded:
             try:
                 store.delete(uploaded)
             except Exception:
-                logger.exception("실패한 조판의 임시 산출물 정리 실패: %s", run_id)
+                logger.exception("실패한 생성의 임시 산출물 정리 실패: %s", run_id)
         return ReportJobSummary(run_id, "failed", 0, 0, _elapsed(started))
     return ReportJobSummary(
         run_id, "completed", len(files), sum(len(f) for f in files.values()), _elapsed(started)
@@ -794,7 +794,7 @@ def purge_expired(
     원본 로그 자동 파기 대상: zero_retention_enabled 테넌트에서
     보고서 생성 후 보존 기한이 지난 차수.
     """
-    # 원본 파기를 먼저 한다(보고서 만료 처리가 조판 작업 기록을 지우기 전에 대상을 찾아야 함)
+    # 원본 파기를 먼저 한다(보고서 만료 처리가 생성 작업 기록을 지우기 전에 대상을 찾아야 함)
     targets = conn.execute(
         """
         select r.id, r.tenant_id,

@@ -1,4 +1,4 @@
-"""분기 조치 결과 보고서 조판 태스크와 보존 기한 관리.
+"""분기 조치 결과 보고서 생성 태스크와 보존 기한 관리.
 
 상태 전이(remediation_report_jobs): queued → rendering → completed (예외 시 failed).
 DOCX·PDF 를 모두 만든 뒤 저장소에 올리고 작업 행에 경로를 기록한다. 24시간 뒤 워커가 지운다.
@@ -255,7 +255,7 @@ def generate_remediation_report(
             ),
         )
     except Exception as exc:
-        logger.exception("조치 결과 보고서 조판 실패: %s", job_id)
+        logger.exception("조치 결과 보고서 생성 실패: %s", job_id)
         conn.execute(
             "update public.remediation_report_jobs set status = 'failed', error_message = %s "
             "where id = %s",

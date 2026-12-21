@@ -13,7 +13,7 @@
 | 시크릿 | `fly secrets` | `deploy/.env` (권한 600, root 소유) |
 | 배포 파일 | `deploy/fly/*.toml` | `deploy/compose.yaml`, `deploy/hms.service` |
 
-> 비용은 머신 크기·대수·트래픽에 따라 달라지므로 Fly.io 공식 요금표로 확정한다. 기본안: 웹 shared-cpu-1x/512MB 1대, 워커 shared-cpu-4x/8GB 1대(대량 진단 시기만 3대). 자산 200대 규모 차수의 보고서 조판에 약 5GB 가 필요해 2GB 에서 올렸다.
+> 비용은 머신 크기·대수·트래픽에 따라 달라지므로 Fly.io 공식 요금표로 확정한다. 기본안: 웹 shared-cpu-1x/512MB 1대, 워커 shared-cpu-4x/8GB 1대(대량 진단 시기만 3대). 자산 200대 규모 차수의 보고서 생성에 약 5GB 가 필요해 2GB 에서 올렸다.
 
 ## 2. 이미지
 | 이미지 | Dockerfile | 기반 | 특징 |
@@ -21,7 +21,7 @@
 | 웹 | `frontend/Dockerfile` (컨텍스트: 저장소 루트) | node:22-bookworm-slim | Next.js standalone, `node` 사용자, 약 420MB |
 | 워커 | `backend/Dockerfile` (컨텍스트: `backend`) | ubuntu:24.04 + Python 3.11(uv) | WeasyPrint·Pango·HarfBuzz·Noto Sans CJK KR, UID 10001, 약 1.2GB |
 
-- 두 컨테이너 모두 **읽기 전용 루트 파일시스템 + /tmp tmpfs + 권한(capability) 전부 제거** 상태에서 동작을 확인했다(웹 응답 200, 워커 한글 PDF 조판·글꼴 임베딩 확인).
+- 두 컨테이너 모두 **읽기 전용 루트 파일시스템 + /tmp tmpfs + 권한(capability) 전부 제거** 상태에서 동작을 확인했다(웹 응답 200, 워커 한글 PDF 생성·글꼴 임베딩 확인).
 - `NEXT_PUBLIC_*` 두 값은 브라우저 번들에 들어가는 **공개 값**이라 빌드 인자로 넣는다. `SUPABASE_SERVICE_ROLE_KEY`·`DATABASE_URL`·`INVITATION_TOKEN_SALT`·`PASSWORD_HISTORY_KEY` 는 **실행 시 환경 변수로만** 주입하고 이미지·저장소·로그에 남기지 않는다.
 - 보고서 글꼴을 Pretendard 로 바꾸려면 글꼴 파일을 볼륨으로 붙이고 `REPORT_FONT_DIR` 을 지정한다(없으면 Noto Sans CJK KR).
 

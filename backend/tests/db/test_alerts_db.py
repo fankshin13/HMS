@@ -67,6 +67,7 @@ def test_report_failure_enqueues_alert(db: psycopg.Connection, tenant: uuid.UUID
     assert [(k, r) for k, r, _ in rows] == [("report_failed", run)]
     body = _one(db, "select body from private.alert_outbox where kind = 'report_failed'")
     assert isinstance(body, str) and "글꼴 없음" in body and "/reports" in body
+    assert '"생성 재시도"' in body and "조판" not in body
 
 
 def test_recipients_are_active_owners_and_operators(

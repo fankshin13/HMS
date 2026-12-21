@@ -1,4 +1,4 @@
-"""보고서 유형 → 조판 함수."""
+"""보고서 유형 → 생성 함수."""
 
 from collections.abc import Callable
 

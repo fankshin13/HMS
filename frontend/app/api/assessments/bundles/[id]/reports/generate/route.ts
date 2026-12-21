@@ -13,8 +13,8 @@ const resultSchema = z.object({
 });
 
 /**
- * 진단 묶음 4종 보고서 조판 요청 (owner·operator). 진단 차수의 요청과 같은 규칙:
- * 진행 중이면 그 상태, 유효한 산출물이 있으면 완료 상태. ?force=true 이면 다시 조판한다.
+ * 진단 묶음 4종 보고서 생성 요청 (owner·operator). 진단 차수의 요청과 같은 규칙:
+ * 진행 중이면 그 상태, 유효한 산출물이 있으면 완료 상태. ?force=true 이면 다시 생성한다.
  */
 export async function POST(
   request: NextRequest,
@@ -53,7 +53,7 @@ export async function POST(
         "analysis_incomplete",
         "분석이 끝나지 않은 진단 차수가 묶음에 있어 보고서를 만들 수 없습니다.",
       );
-    console.error("묶음 보고서 조판 요청 실패", error.code);
+    console.error("묶음 보고서 생성 요청 실패", error.code);
     return apiError(
       500,
       "generate_failed",
@@ -62,7 +62,7 @@ export async function POST(
   }
   const result = resultSchema.safeParse(data);
   if (!result.success) {
-    console.error("묶음 보고서 조판 요청 응답 형식 오류");
+    console.error("묶음 보고서 생성 요청 응답 형식 오류");
     return apiError(
       500,
       "generate_failed",

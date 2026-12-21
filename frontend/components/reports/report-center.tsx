@@ -30,7 +30,7 @@ async function errorMessage(response: Response, fallback: string) {
   return body.success ? body.data.error.message : fallback;
 }
 
-/** 보고서(4종, 웹 진단 차수는 5종) 생성·진행률·다운로드. 조판 중에는 2초마다 상태를 확인한다. */
+/** 보고서(4종, 웹 진단 차수는 5종) 생성·진행률·다운로드. 생성 중에는 2초마다 상태를 확인한다. */
 export function ReportCenter({
   apiBase,
   purgeUrl,
@@ -74,7 +74,7 @@ export function ReportCenter({
         setStatus(next);
         if (next.status === "completed") {
           setNotice(
-            `${next.reports.length}종 보고서 조판이 완료되었습니다. 지금 내려받을 수 있습니다.`,
+            `${next.reports.length}종 보고서 생성이 완료되었습니다. 지금 내려받을 수 있습니다.`,
           );
         }
       } catch {
@@ -134,7 +134,7 @@ export function ReportCenter({
       {status.status === "failed" && (
         <div className="flex flex-col items-start gap-3">
           <ErrorAlert>
-            보고서 조판 중 오류가 발생했습니다:{" "}
+            보고서 생성 중 오류가 발생했습니다:{" "}
             {status.error_message ?? "알 수 없는 오류"}
           </ErrorAlert>
           {canGenerate && (
@@ -145,7 +145,7 @@ export function ReportCenter({
               onClick={() => generate(false)}
             >
               <RotateCcw aria-hidden="true" className="size-4" />
-              조판 재시도
+              생성 재시도
             </button>
           )}
         </div>
@@ -161,7 +161,7 @@ export function ReportCenter({
               aria-hidden="true"
               className="size-4 motion-safe:animate-spin"
             />
-            {status.reports.length}종 보고서 조판 중…{" "}
+            {status.reports.length}종 보고서 생성 중…{" "}
             {status.progress_percentage}%
           </h2>
           <progress
@@ -219,7 +219,7 @@ export function ReportCenter({
                 />
               )}
               {busy
-                ? "조판 진행 중…"
+                ? "생성 진행 중…"
                 : `${status.reports.length}종 보고서 일괄 생성 시작`}
             </button>
           )
@@ -307,7 +307,7 @@ export function ReportCenter({
               </div>
             ) : (
               <p className="mt-auto text-caption text-muted-foreground">
-                {busy ? "조판 중" : "아직 생성되지 않았습니다"}
+                {busy ? "생성 중" : "아직 생성되지 않았습니다"}
               </p>
             )}
           </li>

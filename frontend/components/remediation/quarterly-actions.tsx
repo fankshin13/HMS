@@ -71,7 +71,7 @@ export function GenerateQuarterly({
   );
 }
 
-/** 조판 중인 보고서가 있으면 3초마다 화면을 새로 고친다 */
+/** 생성 중인 보고서가 있으면 3초마다 화면을 새로 고친다 */
 export function QuarterlyPoller({ active }: { active: boolean }) {
   const router = useRouter();
   useEffect(() => {

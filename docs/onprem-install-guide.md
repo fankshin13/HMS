@@ -8,7 +8,7 @@
 |---|---|---|
 | proxy (nginx) | 사용자 HTTPS 접속, 내부 게이트웨이(Supabase API 중계) | 443, 80(→443 이동) |
 | web (Next.js) | 화면·API | 없음 |
-| worker (Python) | 결과 파싱·판정, 보고서 조판, 보존 기한 관리 | 없음 |
+| worker (Python) | 결과 파싱·판정, 보고서 생성, 보존 기한 관리 | 없음 |
 | db (PostgreSQL 17, Supabase 이미지) | 데이터, 예약 작업(pg_cron) | 없음 |
 | auth (Supabase Auth) | 로그인, OTP 2차 인증 | 없음 |
 | rest (PostgREST) | DB API | 없음 |

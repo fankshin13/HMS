@@ -1,4 +1,4 @@
-"""웹 취약점 진단 결과보고서 조판(DOCX·PDF), 화면 캡처 정규화."""
+"""웹 취약점 진단 결과보고서 생성(DOCX·PDF), 화면 캡처 정규화."""
 
 import dataclasses
 import io

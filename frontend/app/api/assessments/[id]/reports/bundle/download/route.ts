@@ -5,7 +5,7 @@ import { apiError } from "@/lib/assessments/api";
 import { recordAccess } from "@/lib/audit/record";
 import { fetchReportFiles, seoulCompactDate } from "@/lib/reports/download";
 import {
-  REPORT_FORMATS,
+  bundleFiles,
   contentDisposition,
   reportFileName,
   reportTypesFor,
@@ -14,8 +14,9 @@ import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { guardApi } from "@/lib/security/guard";
 
 /**
- * 보고서 × 2형식 파일(8개, 웹 진단 차수는 웹 결과보고서까지 10개)을 ZIP 하나로 (owner·operator·viewer).
- * DOCX·PDF 는 이미 압축돼 있어 저장만 한다.
+ * 보고서별 DOCX·PDF(4종 8개, 웹 진단 차수는 웹 결과보고서까지 10개)와 3종 HWPX 를 ZIP 하나로
+ * (owner·operator·viewer).
+ * DOCX·PDF·HWPX 는 이미 압축돼 있어 저장만 한다.
  */
 export async function GET(
   request: NextRequest,
@@ -34,9 +35,7 @@ export async function GET(
     return apiError(401, "unauthorized", "로그인이 필요합니다.");
 
   const result = await fetchReportFiles(supabase, id.data, (kind) =>
-    reportTypesFor(kind).flatMap((type) =>
-      REPORT_FORMATS.map((format) => ({ type, format })),
-    ),
+    bundleFiles(reportTypesFor(kind)),
   );
   if (result instanceof Response) return result;
 

@@ -109,6 +109,7 @@ class ReportType(StrEnum):
 class ReportFormat(StrEnum):
     DOCX = "docx"
     PDF = "pdf"
+    HWPX = "hwpx"
 
 
 CiaScore = Annotated[int, Field(ge=1, le=3)]

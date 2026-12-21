@@ -18,7 +18,7 @@ const paramsSchema = z.object({
   type: reportTypeSchema,
 });
 
-/** 보고서 한 개 다운로드 (owner·operator·viewer). ?format=docx|pdf */
+/** 보고서 한 개 다운로드 (owner·operator·viewer). ?format=docx|pdf|hwpx */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string; type: string }> },
@@ -35,7 +35,7 @@ export async function GET(
     return apiError(
       422,
       "invalid_format",
-      "format 은 docx 또는 pdf 여야 합니다.",
+      "format 은 docx, pdf, hwpx 중 하나여야 합니다.",
     );
 
   const supabase = await createClient();

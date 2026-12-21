@@ -242,6 +242,39 @@ def test_report_request_and_delete(db: psycopg.Connection, ws: Workspace) -> Non
     assert _count(db, "select count(*) from assessment_runs where id = %s", (ws.dec1,)) == 1
 
 
+def test_completed_bundle_with_hwpx_files_is_not_regenerated(
+    db: psycopg.Connection, ws: Workspace
+) -> None:
+    """4종 DOCX·PDF + 3종 HWPX(11개)가 남아 있으면 다시 조판하지 않는다(force 제외)."""
+    with as_role(db, "authenticated", ws.operator):
+        bundle = _save(db, ws, [ws.dec1, ws.dec3])
+        db.execute("select public.request_bundle_report_generation(%s)", (bundle,))
+    db.execute("update bundle_report_jobs set status = 'completed' where bundle_id = %s", (bundle,))
+    files = [(t, f) for t in ("detailed", "summary", "risk_plan", "isms") for f in ("docx", "pdf")]
+    files += [(t, "hwpx") for t in ("detailed", "summary", "risk_plan")]
+    for report_type, fmt in files:
+        db.execute(
+            "insert into bundle_generated_reports (tenant_id, bundle_id, report_type, format, "
+            "storage_path, file_size_bytes, expires_at) "
+            "values (%s, %s, %s, %s, %s, 1, now() + interval '1 hour')",
+            (
+                ws.tenant,
+                bundle,
+                report_type,
+                fmt,
+                f"{ws.tenant}/bundles/{bundle}/{report_type}.{fmt}",
+            ),
+        )
+    with as_role(db, "authenticated", ws.operator):
+        again = _one(db, "select public.request_bundle_report_generation(%s)", (bundle,))
+        forced = _one(db, "select public.request_bundle_report_generation(%s, true)", (bundle,))
+    assert isinstance(again, dict) and (again["status"], again["dispatched"]) == (
+        "completed",
+        False,
+    )
+    assert isinstance(forced, dict) and forced["dispatched"] is True
+
+
 def test_anon_cannot_execute(db: psycopg.Connection, ws: Workspace) -> None:
     with as_role(db, "anon"), expect_error(db, errors.InsufficientPrivilege):
         db.execute("select public.bundle_results(%s)", (uuid.uuid4(),))

@@ -93,17 +93,22 @@ def test_job_produces_six_files_atomically(conn: psycopg.Connection) -> None:
     assert claimed == (run.run, run.tenant)
     summary = generate_reports(conn, run.run, run.tenant, store, now=NOW, parallel=False)
 
-    assert (summary.status, summary.files) == ("completed", 8)
+    # 4종 DOCX·PDF + 제출용 3종 HWPX(아래아한글)
+    assert (summary.status, summary.files) == ("completed", 11)
     assert sorted(p.rsplit("/", 1)[1] for p in store.objects) == [
         "detailed.docx",
+        "detailed.hwpx",
         "detailed.pdf",
         "isms.docx",
         "isms.pdf",
         "risk_plan.docx",
+        "risk_plan.hwpx",
         "risk_plan.pdf",
         "summary.docx",
+        "summary.hwpx",
         "summary.pdf",
     ]
+    assert store.objects[f"{run.tenant}/{run.run}/summary.hwpx"][1] == "application/hwp+zip"
     assert all(p.startswith(f"{run.tenant}/{run.run}/") for p in store.objects)
     rows = conn.execute(
         "select report_type::text, format::text, file_size_bytes, "
@@ -111,7 +116,8 @@ def test_job_produces_six_files_atomically(conn: psycopg.Connection) -> None:
         "from generated_reports where assessment_run_id = %s order by 1, 2",
         (run.run,),
     ).fetchall()
-    assert len(rows) == 8 and all(r[2] > 0 and r[3] for r in rows)
+    assert len(rows) == 11 and all(r[2] > 0 and r[3] for r in rows)
+    assert {r[0] for r in rows if r[1] == "hwpx"} == {"detailed", "summary", "risk_plan"}
     job = conn.execute(
         "select status::text, progress_percentage, current_step from report_jobs "
         "where assessment_run_id = %s",
@@ -199,7 +205,7 @@ def test_report_includes_comparison_with_previous_run(conn: psycopg.Connection) 
 
     queue(conn, run)
     store = MemoryStore()
-    assert generate_reports(conn, run.run, run.tenant, store, now=NOW, parallel=False).files == 8
+    assert generate_reports(conn, run.run, run.tenant, store, now=NOW, parallel=False).files == 11
     for kind in ("detailed", "summary"):
         with zipfile.ZipFile(
             io.BytesIO(store.objects[f"{run.tenant}/{run.run}/{kind}.docx"][0])
@@ -272,7 +278,7 @@ def test_fifty_hosts_render_within_180_seconds(conn: psycopg.Connection) -> None
     started = time.perf_counter()
     summary = generate_reports(conn, run.run, run.tenant, MemoryStore(), now=NOW)
     elapsed = time.perf_counter() - started
-    assert (summary.status, summary.files) == ("completed", 8)
+    assert (summary.status, summary.files) == ("completed", 11)
     assert elapsed < 180, f"{elapsed:.1f}s"
 
 
@@ -298,7 +304,7 @@ def test_housekeeping_expires_reports_and_purges_raw_logs(conn: psycopg.Connecti
         (run.run,),
     )
     kept = purge_expired(conn, store, raw)
-    assert (kept.expired_reports, kept.purged_runs) == (8, 1)  # 제로 리텐션(기본값) 원본도 파기
+    assert (kept.expired_reports, kept.purged_runs) == (11, 1)  # 제로 리텐션(기본값) 원본도 파기
     assert store.objects == {}
     assert conn.execute(
         "select count(*) from report_jobs where assessment_run_id = %s", (run.run,)

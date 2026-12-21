@@ -20,6 +20,8 @@ import psycopg
 
 from modules.renderer.builders import BUILDERS
 from modules.renderer.docx_builder import build_docx
+from modules.renderer.hwpx_builder import MIMETYPE as HWPX_MIMETYPE
+from modules.renderer.hwpx_builder import build_hwpx
 from modules.renderer.logo import normalize_logo, normalize_screenshot
 from modules.renderer.model import (
     CHANGES,
@@ -58,7 +60,10 @@ STALE_RENDERING = timedelta(minutes=15)
 CONTENT_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pdf": "application/pdf",
+    "hwpx": HWPX_MIMETYPE,
 }
+# 아래아한글(HWPX)도 만드는 보고서: 공공·금융 제출용 3종
+HWPX_REPORT_TYPES: tuple[ReportType, ...] = ("detailed", "summary", "risk_plan")
 STEPS: dict[ReportType, tuple[str, int]] = {
     "detailed": ("detailed", 15),
     "summary": ("summary", 55),
@@ -667,10 +672,13 @@ def load_report_data(
 # --- 조판 --------------------------------------------------------------------------------------
 
 
-def render_one(kind: ReportType, data: ReportData) -> tuple[ReportType, bytes, bytes]:
-    """보고서 하나의 DOCX·PDF. 별도 프로세스에서 실행할 수 있도록 최상위 함수로 둔다."""
+def render_one(kind: ReportType, data: ReportData) -> tuple[ReportType, dict[str, bytes]]:
+    """보고서 하나의 DOCX·PDF(3종은 HWPX 포함). 별도 프로세스에서 실행할 수 있도록 최상위 함수."""
     document = BUILDERS[kind](data)
-    return kind, build_docx(document), build_pdf(document)
+    files = {"docx": build_docx(document), "pdf": build_pdf(document)}
+    if kind in HWPX_REPORT_TYPES:
+        files["hwpx"] = build_hwpx(document)
+    return kind, files
 
 
 def render_all(
@@ -688,15 +696,15 @@ def render_all(
             progress("rendering", 15)
             futures = [pool.submit(render_one, kind, data) for kind in kinds]
             for done, future in enumerate(futures, start=1):
-                kind, docx, pdf = future.result()
-                files[(kind, "docx")], files[(kind, "pdf")] = docx, pdf
+                kind, outputs = future.result()
+                files.update({(kind, fmt): content for fmt, content in outputs.items()})
                 progress(STEPS[kind][0], 15 + done * 68 // len(kinds))
     else:
         for kind in kinds:
             step, percent = STEPS[kind]
             progress(step, percent)
-            _, docx, pdf = render_one(kind, data)
-            files[(kind, "docx")], files[(kind, "pdf")] = docx, pdf
+            _, outputs = render_one(kind, data)
+            files.update({(kind, fmt): content for fmt, content in outputs.items()})
     return files
 
 

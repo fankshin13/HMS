@@ -176,6 +176,7 @@ function buildStatus({
         title: REPORT_TITLES[type],
         docx: pick("docx"),
         pdf: pick("pdf"),
+        hwpx: pick("hwpx"),
       };
     }),
     bundle_download_url: complete ? `${base}/bundle/download` : null,

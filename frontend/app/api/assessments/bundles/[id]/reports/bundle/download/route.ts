@@ -8,8 +8,8 @@ import {
   seoulCompactDate,
 } from "@/lib/reports/download";
 import {
-  REPORT_FORMATS,
   REPORT_TYPES,
+  bundleFiles,
   contentDisposition,
   reportFileName,
   safeFileName,
@@ -17,7 +17,10 @@ import {
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { guardApi } from "@/lib/security/guard";
 
-/** 진단 묶음 4종 × 2형식 8개 파일을 ZIP 하나로 (owner·operator·viewer). 원본 로그는 지우지 않는다. */
+/**
+ * 진단 묶음 4종의 DOCX·PDF 8개 + 3종 HWPX 를 ZIP 하나로 (owner·operator·viewer).
+ * 원본 로그는 지우지 않는다.
+ */
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -34,10 +37,11 @@ export async function GET(
   if (!(await getAuthUserId(supabase)))
     return apiError(401, "unauthorized", "로그인이 필요합니다.");
 
-  const wanted = REPORT_TYPES.flatMap((type) =>
-    REPORT_FORMATS.map((format) => ({ type, format })),
+  const result = await fetchBundleReportFiles(
+    supabase,
+    id.data,
+    bundleFiles(REPORT_TYPES),
   );
-  const result = await fetchBundleReportFiles(supabase, id.data, wanted);
   if (result instanceof Response) return result;
 
   const date = seoulCompactDate();

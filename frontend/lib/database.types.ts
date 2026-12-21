@@ -3066,7 +3066,7 @@ export type Database = {
         | "verified"
         | "risk_accepted"
         | "merged";
-      report_format: "docx" | "pdf";
+      report_format: "docx" | "pdf" | "hwpx";
       report_job_status: "queued" | "rendering" | "completed" | "failed";
       report_type: "detailed" | "summary" | "risk_plan" | "isms" | "web";
       user_role: "owner" | "operator" | "viewer";
@@ -3262,7 +3262,7 @@ export const Constants = {
         "risk_accepted",
         "merged",
       ],
-      report_format: ["docx", "pdf"],
+      report_format: ["docx", "pdf", "hwpx"],
       report_job_status: ["queued", "rendering", "completed", "failed"],
       report_type: ["detailed", "summary", "risk_plan", "isms", "web"],
       user_role: ["owner", "operator", "viewer"],

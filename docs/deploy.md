@@ -13,7 +13,7 @@
 | 시크릿 | `fly secrets` | `deploy/.env` (권한 600, root 소유) |
 | 배포 파일 | `deploy/fly/*.toml` | `deploy/compose.yaml`, `deploy/hms.service` |
 
-> 비용은 머신 크기·대수·트래픽에 따라 달라지므로 Fly.io 공식 요금표로 확정한다. 기본안: 웹 shared-cpu-1x/512MB 1대, 워커 shared-cpu-2x/2GB 1대(대량 진단 시기만 3대).
+> 비용은 머신 크기·대수·트래픽에 따라 달라지므로 Fly.io 공식 요금표로 확정한다. 기본안: 웹 shared-cpu-1x/512MB 1대, 워커 shared-cpu-4x/8GB 1대(대량 진단 시기만 3대). 자산 200대 규모 차수의 보고서 조판에 약 5GB 가 필요해 2GB 에서 올렸다.
 
 ## 2. 이미지
 | 이미지 | Dockerfile | 기반 | 특징 |

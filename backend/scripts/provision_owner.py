@@ -40,15 +40,25 @@ def temporary_password(length: int = TEMP_PASSWORD_LENGTH) -> str:
     return "".join(chars)
 
 
-def supabase_auth_creator(supabase_url: str, service_role_key: str) -> AuthCreator:
+def _allowed_url(url: str, allow_internal_http: bool) -> bool:
+    """https 만 허용한다. 온프레미스 내부 게이트웨이(Docker 내부망)는 플래그로 http 허용."""
+    return url.startswith("https://") or (allow_internal_http and url.startswith("http://"))
+
+
+def supabase_auth_creator(
+    supabase_url: str, service_role_key: str, *, allow_internal_http: bool = False
+) -> AuthCreator:
     """Supabase Auth 관리 API 로 이메일 확인이 끝난 계정을 만든다."""
 
     def create(email: str, password: str) -> str:
         url = f"{supabase_url.rstrip('/')}/auth/v1/admin/users"
-        if not url.startswith("https://"):
-            raise RuntimeError("SUPABASE_URL 은 https 주소여야 합니다")
+        if not _allowed_url(url, allow_internal_http):
+            raise RuntimeError(
+                "SUPABASE_URL 은 https 주소여야 합니다"
+                "(온프레미스 내부 게이트웨이는 SUPABASE_INTERNAL_HTTP=true)"
+            )
         body = json.dumps({"email": email, "password": password, "email_confirm": True}).encode()
-        request = urllib.request.Request(  # noqa: S310 - 위에서 https 만 허용
+        request = urllib.request.Request(  # noqa: S310 - 위에서 https(또는 내부망 http)만 허용
             url,
             data=body,
             method="POST",
@@ -58,7 +68,7 @@ def supabase_auth_creator(supabase_url: str, service_role_key: str) -> AuthCreat
                 "Content-Type": "application/json",
             },
         )
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - 위에서 확인
             payload = json.loads(response.read())
         user_id = payload.get("id")
         if not isinstance(user_id, str):
@@ -135,7 +145,9 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     creator = supabase_auth_creator(
-        _required_env("SUPABASE_URL"), _required_env("SUPABASE_SERVICE_ROLE_KEY")
+        _required_env("SUPABASE_URL"),
+        _required_env("SUPABASE_SERVICE_ROLE_KEY"),
+        allow_internal_http=os.environ.get("SUPABASE_INTERNAL_HTTP", "").lower() == "true",
     )
     with psycopg.connect(_required_env("DATABASE_URL")) as conn:
         result = provision_owner(

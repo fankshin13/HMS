@@ -50,12 +50,14 @@ fly secrets set -c deploy/fly/web.toml APP_URL=https://<도메인> SUPABASE_SERV
 fly secrets set -c deploy/fly/worker.toml DATABASE_URL=<값> SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<값>
 ```
 ```bash
-fly deploy -c deploy/fly/web.toml --dockerfile frontend/Dockerfile --build-arg NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co --build-arg NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<공개 키> .
+fly deploy -c deploy/fly/web.toml --dockerfile frontend/Dockerfile .
 ```
 ```bash
 cd backend && fly deploy -c ../deploy/fly/worker.toml --dockerfile Dockerfile
 ```
 
+- 웹 배포에는 `--build-arg` 를 붙이지 않는다. Supabase 주소·공개 키는 `deploy/fly/web.toml` 의 `[build.args]` 에 있고, 명령줄 값이 이를 덮어쓴다(자리 표시 값이 들어가면 상태 확인 시간 초과로 배포 실패).
+- 배포 확인: `curl -s https://hmva.fly.dev/api/health` → 200, `"status":"ok"`.
 - `DATABASE_URL` 은 Supabase 대시보드의 **Session pooler(세션 풀러, 접속 중계기)** 주소를 쓴다(워커는 장시간 연결 + `for update skip locked` 대기열).
 - 배포 후 Supabase Auth 의 사이트 URL·리디렉션 URL(`<APP_URL>/auth/callback`)을 실제 도메인으로 등록한다.
 - 대량 진단 시기: `fly scale count 3 -c deploy/fly/worker.toml` (끝나면 1로).

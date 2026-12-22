@@ -15,6 +15,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ItemEvidence } from "@/components/assessment/item-evidence";
+import { ConsultantReviewPanel } from "@/components/billing/consultant-review-panel";
 import { DeleteRunButton } from "@/components/assessments/delete-run-button";
 import { ItemFilterForm } from "@/components/assessment/item-filter-form";
 import { ItemStatusBadge } from "@/components/assessment/item-status-badge";
@@ -38,6 +39,7 @@ import {
   itemsHref,
   parseItemFilters,
 } from "@/lib/assessments/item-filters";
+import { loadConsultantReview } from "@/lib/billing/review";
 import { formatSeoulDateTime } from "@/lib/format";
 import { latestScriptVersions } from "@/lib/scripts/catalog";
 import { versionLabel, versionState } from "@/lib/scripts/versions";
@@ -275,6 +277,7 @@ export default async function AssessmentPage({
         "current",
   );
   const webAssets = isWeb ? await webRunAssets(supabase, id) : [];
+  const review = await loadConsultantReview(supabase, id);
   const healthyAssetIds = isWeb
     ? webAssets.map((a) => a.id)
     : logs
@@ -291,6 +294,13 @@ export default async function AssessmentPage({
   return (
     <>
       {header}
+      {review && (
+        <ConsultantReviewPanel
+          runId={id}
+          review={review}
+          canComplete={canUpload}
+        />
+      )}
       <section
         aria-label="진단 요약"
         className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4"

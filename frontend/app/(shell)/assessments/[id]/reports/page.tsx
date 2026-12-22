@@ -1,4 +1,4 @@
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText, Hourglass } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,6 +9,8 @@ import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
 import { ReportCenter } from "@/components/reports/report-center";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
+import { REVIEW_REQUIRED_MESSAGE } from "@/lib/billing/model";
+import { loadConsultantReview } from "@/lib/billing/review";
 import { loadReportStatus } from "@/lib/reports/status";
 import { createClient } from "@/lib/supabase/server";
 
@@ -75,16 +77,41 @@ export default async function AssessmentReportsPage({
     );
   }
 
-  const status = await loadReportStatus(supabase, id);
+  const [status, review] = await Promise.all([
+    loadReportStatus(supabase, id),
+    loadConsultantReview(supabase, id),
+  ]);
   if (!status) notFound();
+  const reviewPending = review?.status === "pending";
   return (
     <>
       {header}
+      {reviewPending && (
+        <div
+          role="alert"
+          className="mb-6 flex flex-col items-start gap-2 rounded-md border border-status-warning p-4 text-body"
+        >
+          <p className="flex items-start gap-2">
+            <Hourglass
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-status-warning"
+            />
+            {REVIEW_REQUIRED_MESSAGE}
+          </p>
+          <Link
+            href={`${resultsHref}#consultant-review-heading`}
+            className="text-primary underline underline-offset-4"
+          >
+            진단 결과에서 컨설턴트 리뷰 상태 확인
+          </Link>
+        </div>
+      )}
       <ReportCenter
         apiBase={`/api/assessments/${id}/reports`}
         purgeUrl={`/api/assessments/${id}/reports/purge-raw`}
         initial={status}
-        canGenerate={membership.role !== "viewer"}
+        canGenerate={membership.role !== "viewer" && !reviewPending}
+        blockedReason={reviewPending ? REVIEW_REQUIRED_MESSAGE : undefined}
       />
     </>
   );

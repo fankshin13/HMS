@@ -58,6 +58,8 @@ CORE_TABLES = {
     "web_scan_jobs",
     "llm_settings",
     "remediation_summaries",
+    "workspace_billing_plans",
+    "assessment_consultant_reviews",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

@@ -142,6 +142,9 @@ export function webErrorMessage(
   dbMessage?: string,
 ): string {
   switch (code) {
+    case "HMT01":
+      // 자산 티어 한도 초과: DB 문구에 한도·요청 수가 들어 있다
+      return `${dbMessage ?? "설정된 자산 티어 한도를 초과하여 진단을 생성할 수 없습니다"}. 소유자에게 티어 상향을 요청하세요.`;
     case "42501":
       return "웹 진단 차수가 없거나 수정할 권한이 없습니다.";
     case "23505":

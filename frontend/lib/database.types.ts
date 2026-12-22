@@ -286,6 +286,62 @@ export type Database = {
           },
         ];
       };
+      assessment_consultant_reviews: {
+        Row: {
+          assessment_run_id: string;
+          created_at: string;
+          review_note: string | null;
+          review_status: string;
+          reviewed_at: string | null;
+          reviewer_user_id: string | null;
+          tenant_id: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          assessment_run_id: string;
+          created_at?: string;
+          review_note?: string | null;
+          review_status?: string;
+          reviewed_at?: string | null;
+          reviewer_user_id?: string | null;
+          tenant_id: string;
+          updated_at?: string;
+        };
+        Update: {
+          assessment_run_id?: string;
+          created_at?: string;
+          review_note?: string | null;
+          review_status?: string;
+          reviewed_at?: string | null;
+          reviewer_user_id?: string | null;
+          tenant_id?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_consultant_reviews_reviewer_fk";
+            columns: ["reviewer_user_id", "tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "assessment_consultant_reviews_run_fk";
+            columns: ["assessment_run_id", "tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "assessment_runs";
+            referencedColumns: ["id", "tenant_id"];
+          },
+          {
+            foreignKeyName: "assessment_consultant_reviews_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: false;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       assessment_runs: {
         Row: {
           completed_at: string | null;
@@ -2444,15 +2500,74 @@ export type Database = {
         };
         Relationships: [];
       };
+      workspace_billing_plans: {
+        Row: {
+          asset_tier: string;
+          created_at: string;
+          max_assets_limit: number | null;
+          plan_type: string;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          asset_tier?: string;
+          created_at?: string;
+          max_assets_limit?: number | null;
+          plan_type?: string;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          asset_tier?: string;
+          created_at?: string;
+          max_assets_limit?: number | null;
+          plan_type?: string;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "workspace_billing_plans_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "workspace_billing_plans_updated_by_fkey";
+            columns: ["updated_by"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
       cancel_web_scan: { Args: { p_job_id: string }; Returns: undefined };
+      complete_consultant_review: {
+        Args: {
+          p_review_note?: string;
+          p_run_id: string;
+        };
+        Returns: Json;
+      };
       create_web_scan_runner: {
         Args: { p_name: string; p_tenant_id: string; p_token_hash: string };
         Returns: string;
+      };
+      get_consultant_review: {
+        Args: {
+          p_run_id: string;
+        };
+        Returns: Json;
       };
       request_web_scan: {
         Args: {
@@ -2998,6 +3113,14 @@ export type Database = {
       };
       request_run_remediation_summaries: {
         Args: { p_regenerate?: boolean; p_run_id: string };
+        Returns: Json;
+      };
+      save_billing_plan: {
+        Args: {
+          p_asset_tier: string;
+          p_plan_type: string;
+          p_tenant_id: string;
+        };
         Returns: Json;
       };
       save_llm_settings: {

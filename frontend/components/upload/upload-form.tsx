@@ -121,8 +121,11 @@ export function UploadForm({
   defaultTitle,
   latestVersions = {},
   appendTo,
+  isOwner = false,
 }: {
   defaultTitle: string;
+  /** 자산 티어 한도를 넘었을 때 설정 화면 링크를 보여 줄지(소유자만) */
+  isOwner?: boolean;
   latestVersions?: LatestVersions;
   /** 있으면 새 차수를 만들지 않고 이 차수에 결과 파일을 추가한다 */
   appendTo?: AppendTarget;
@@ -131,6 +134,7 @@ export function UploadForm({
   const [maskSensitive, setMaskSensitive] = useState(true);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [error, setError] = useState<string | null>(null);
+  const [tierExceeded, setTierExceeded] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastFile = useRef<File | null>(null);
@@ -161,6 +165,7 @@ export function UploadForm({
 
   async function upload(prepared: PreparedUpload, allowDuplicate = false) {
     setError(null);
+    setTierExceeded(false);
     setPhase({ kind: "uploading", prepared, percent: 0 });
     const form = new FormData();
     if (appendTo) {
@@ -192,6 +197,10 @@ export function UploadForm({
         return;
       }
       setError(failure.success ? failure.data.error.message : UPLOAD_FAILED);
+      setTierExceeded(
+        failure.success &&
+          failure.data.error.code === "asset_tier_limit_exceeded",
+      );
     } catch {
       setError(UPLOAD_FAILED);
     }
@@ -341,7 +350,15 @@ export function UploadForm({
       {error && (
         <div className="flex flex-col items-start gap-2">
           <ErrorAlert>{error}</ErrorAlert>
-          {prepared && (
+          {tierExceeded && isOwner && (
+            <Link
+              href="/settings/risk-policy#billing-plan-heading"
+              className="text-body text-primary underline underline-offset-4"
+            >
+              요금제 및 자산 티어 설정으로 이동
+            </Link>
+          )}
+          {prepared && !tierExceeded && (
             <button
               type="button"
               className={buttonStyles.secondary}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
 import { NewAssessmentTabs } from "@/components/assessments/new-assessment-tabs";
+import { TierLimitBadge } from "@/components/billing/tier-limit-badge";
 import { UploadForm } from "@/components/upload/upload-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { latestScriptVersions } from "@/lib/scripts/catalog";
@@ -33,9 +34,11 @@ export default async function NewAssessmentPage() {
             </Link>
             에서 표준 점검 스크립트를 내려받아 대상 서버에서 실행하세요.
           </p>
+          <TierLimitBadge tenantId={membership.tenantId} />
           <UploadForm
             defaultTitle={`${seoulToday()} 인프라 정기 진단`}
             latestVersions={latestVersions}
+            isOwner={membership.role === "owner"}
           />
         </>
       ) : (

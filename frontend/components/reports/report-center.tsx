@@ -37,6 +37,7 @@ export function ReportCenter({
   retentionNote,
   initial,
   canGenerate,
+  blockedReason,
 }: {
   /** 상태 조회·생성 API 경로 (예: /api/assessments/<id>/reports) */
   apiBase: string;
@@ -46,6 +47,8 @@ export function ReportCenter({
   retentionNote?: string;
   initial: ReportStatus;
   canGenerate: boolean;
+  /** 권한이 아닌 다른 이유로 생성을 막을 때 보여 줄 안내(예: 컨설턴트 리뷰 대기) */
+  blockedReason?: string;
 }) {
   const [status, setStatus] = useState(initial);
   const [requesting, setRequesting] = useState(false);
@@ -237,7 +240,8 @@ export function ReportCenter({
         )}
         {!canGenerate && status.status === "none" && (
           <p className="text-body text-muted-foreground">
-            보고서 생성은 워크스페이스 소유자 또는 작업자가 할 수 있습니다.
+            {blockedReason ??
+              "보고서 생성은 워크스페이스 소유자 또는 작업자가 할 수 있습니다."}
           </p>
         )}
       </div>

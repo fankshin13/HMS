@@ -337,7 +337,7 @@ show running-config
 - 점검용 PC 준비: Python 3.11 이상, OWASP ZAP(Windows 설치 파일), 점검 대상 사이트 접속. HMS 에 IP 허용 목록(ALLOWED_CLIENT_CIDRS)을 쓰면 이 PC 의 IP 를 넣는다.
   - 도커는 필요 없다(Docker Desktop 은 일정 규모 이상 기업은 유료). 실행기는 설치한 ZAP 을 화면 없이 직접 실행한다(`--engine auto` 기본: 설치한 ZAP 우선, 없으면 도커).
   - ZAP 은 Java 17 이상이 필요하다. 설치 폴더에 Java(jre)가 함께 들어 있으면 그것을, 없으면 JAVA_HOME·PATH 의 java 를 쓴다. `java -version` 으로 확인한다.
-  - 기본 설치 위치(`C:\Program Files\ZAP\Zed Attack Proxy`)가 아니면 환경 변수 `ZAP_HOME` 에 `zap-<버전>.jar` 가 있는 폴더를 넣는다.
+  - 실행기는 기본 설치 위치(`C:\Program Files\ZAP\Zed Attack Proxy` 등)와 `C:\Tools\ZAP`, `C:\ZAP` 에서 ZAP 을 찾는다. 다른 곳에 두었다면 `zap-<버전>.jar` 가 있는 폴더를 한 번 등록한다: `setx ZAP_HOME "D:\ZAP"` (새 PowerShell 창부터 적용). 폴더를 모르면 `Get-ChildItem C:\ -Filter zap-*.jar -Recurse -ErrorAction SilentlyContinue` 로 찾는다. `$env:ZAP_HOME=...` 은 그 창에서만 유지되므로, 창을 새로 열면 '찾지 못했습니다' 오류가 난다.
   - 실행기는 작업마다 임시 설정 폴더로 ZAP 을 띄우고(`-silent`: 업데이트 확인 등 외부 요청 없음), 끝나면 지운다. 평소 쓰는 ZAP 화면의 설정·세션과 섞이지 않는다.
   - 처음 한 번은 ZAP 을 직접 열어 정상 실행되는지 확인한 뒤 닫는다.
 - 실행(점검용 PC, 저장소의 `backend/scripts/web_scan_runner.py` 한 파일만 복사하면 된다):

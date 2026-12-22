@@ -1,5 +1,6 @@
 """점검용 PC 스캔 실행기(scripts/web_scan_runner.py)의 순수 로직 검사 — 네트워크·도커 없이"""
 
+import re
 import urllib.error
 import urllib.request
 from datetime import UTC, datetime, timedelta
@@ -189,6 +190,40 @@ def test_find_local_zap_picks_newest_jar_and_bundled_java(tmp_path: Path) -> Non
     assert {"-cmd", "-silent", "-autorun"} <= set(cmd)
     assert cmd[cmd.index("-port") + 1] == "51234"
     assert cmd[cmd.index("-host") + 1] == "127.0.0.1"
+
+
+def test_find_local_zap_in_tools_folder_without_zap_home(tmp_path: Path) -> None:
+    # C:\\Tools\\ZAP 처럼 설치 파일 기본 위치가 아닌 곳(jar 가 폴더 바로 아래)
+    home = tmp_path / "Tools" / "ZAP"
+    _fake_zap(home, ["2.17.1"])
+    java = home / "jre" / "bin" / "java"
+    java.parent.mkdir(parents=True)
+    java.write_text("")
+    zap = r.find_local_zap({"SystemDrive": str(tmp_path)})
+    assert zap is not None
+    assert zap.jar == home / "zap-2.17.1.jar"
+
+
+def test_zap_home_may_point_to_parent_folder(tmp_path: Path) -> None:
+    home = tmp_path / "ZAP" / "Zed Attack Proxy"
+    _fake_zap(home, ["2.16.1"])
+    (home / "jre" / "bin").mkdir(parents=True)
+    (home / "jre" / "bin" / "java").write_text("")
+    zap = r.find_local_zap({"ZAP_HOME": str(tmp_path / "ZAP")})
+    assert zap is not None and zap.home == home
+
+
+def test_missing_zap_hint_explains_zap_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(r, "default_zap_dirs", lambda env: [tmp_path / "none"])
+    with pytest.raises(r.RunnerError) as caught:
+        r.resolve_engine("local", {})
+    assert "setx ZAP_HOME" in str(caught.value)
+    assert "zap-*.jar" in str(caught.value)
+    with pytest.raises(r.RunnerError, match=re.escape("에 zap-<버전>.jar 가 없습니다")) as caught:
+        r.resolve_engine("local", {"ZAP_HOME": str(tmp_path / "wrong")})
+    assert str(tmp_path / "wrong") in str(caught.value)
 
 
 def test_free_port_skips_busy_port() -> None:

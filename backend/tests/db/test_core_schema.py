@@ -56,6 +56,8 @@ CORE_TABLES = {
     "web_tool_imports",
     "web_scan_runners",
     "web_scan_jobs",
+    "llm_settings",
+    "remediation_summaries",
 }
 REASON = "방화벽 접근 제어로 보안 위협 해소됨"
 

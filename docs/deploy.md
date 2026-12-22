@@ -128,6 +128,17 @@ Fly 대시보드 → `hmva-worker` → Live Logs 에서 바로 원인을 볼 수
 - 사용자 권한 검토(`hms-access-review`, 매일 09:15 KST): 현재 분기 검토 건을 만들고(활성·초대 중 계정 스냅숏), 분기 마지막 달 1일·월요일에 미완료면 소유자에게 알림.
 - 위험 수용 만료(`hms-risk-expiry`, 매일 09:05 KST): 만료 14일 전 담당자·소유자에게 1회, 만료일에 '미조치'로 재개(새 기한)하고 알림. 승인 요청(소유자에게)·결과(요청자에게) 메일은 요청·결정 즉시 대기열에 들어간다.
 
+### 3-6. LLM 맞춤 조치 요약 (선택, 기본 꺼짐)
+- 워크스페이스 설정이 '끔'이면 워커는 외부를 호출하지 않는다. 켤 때만 아래 시크릿을 워커에 넣는다(웹 앱에는 넣지 않는다).
+- 상용(Claude API): `COMMERCIAL_LLM_API_KEY` — Anthropic Console 에서 만든 키. 저장소·로그·화면에 남기지 않는다.
+- 격리(사내 모델): `ISOLATED_LLM_ALLOWED_HOSTS`(쉼표로 구분한 호스트 이름, 예: `llm.internal.example.com`)와 필요하면 `ISOLATED_LLM_API_KEY`. 화면에 넣은 주소라도 이 목록에 없으면 호출하지 않는다.
+
+```bash
+fly secrets set -c deploy/fly/worker.toml COMMERCIAL_LLM_API_KEY=<값>
+```
+
+- Opus 5.6 은 Anthropic 의 30일 데이터 보관 조건이 필요하다. 무보관(ZDR) 계약이면 화면에서 다른 모델을 고르거나 격리 방식을 쓴다.
+
 ## 4. 2단계: 사내 클라우드 VM 이관
 VM 권장 사양: 2 vCPU / 4GB 이상(워커 3대 병렬 시 4 vCPU / 8GB), Ubuntu 24.04 LTS, Docker Engine + Compose v2.
 아웃바운드 허용: `<ref>.supabase.co`(HTTPS 443), Supabase 풀러(5432 또는 6543). 인바운드: 사내 L7 → VM 3000 만.

@@ -1393,6 +1393,51 @@ export type Database = {
           },
         ];
       };
+      llm_settings: {
+        Row: {
+          commercial_model: string;
+          daily_limit: number;
+          isolated_endpoint: string | null;
+          isolated_model: string | null;
+          mode: string;
+          send_evidence: boolean;
+          tenant_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          commercial_model?: string;
+          daily_limit?: number;
+          isolated_endpoint?: string | null;
+          isolated_model?: string | null;
+          mode?: string;
+          send_evidence?: boolean;
+          tenant_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: {
+          commercial_model?: string;
+          daily_limit?: number;
+          isolated_endpoint?: string | null;
+          isolated_model?: string | null;
+          mode?: string;
+          send_evidence?: boolean;
+          tenant_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "llm_settings_tenant_id_fkey";
+            columns: ["tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "tenants";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       remediation_events: {
         Row: {
           actor_user_id: string | null;
@@ -1679,6 +1724,72 @@ export type Database = {
             columns: ["task_id", "tenant_id"];
             isOneToOne: false;
             referencedRelation: "remediation_tasks";
+            referencedColumns: ["id", "tenant_id"];
+          },
+        ];
+      };
+      remediation_summaries: {
+        Row: {
+          completed_at: string | null;
+          error_message: string | null;
+          id: string;
+          input_tokens: number | null;
+          inspection_item_result_id: string;
+          masked: boolean | null;
+          model: string | null;
+          output_tokens: number | null;
+          prompt_sha256: string | null;
+          provider: string | null;
+          requested_at: string;
+          requested_by: string | null;
+          started_at: string | null;
+          status: string;
+          summary: string | null;
+          tenant_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          completed_at?: string | null;
+          error_message?: string | null;
+          id?: string;
+          input_tokens?: number | null;
+          inspection_item_result_id: string;
+          masked?: boolean | null;
+          model?: string | null;
+          output_tokens?: number | null;
+          prompt_sha256?: string | null;
+          provider?: string | null;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: string;
+          summary?: string | null;
+          tenant_id: string;
+        };
+        Update: {
+          completed_at?: string | null;
+          error_message?: string | null;
+          id?: string;
+          input_tokens?: number | null;
+          inspection_item_result_id?: string;
+          masked?: boolean | null;
+          model?: string | null;
+          output_tokens?: number | null;
+          prompt_sha256?: string | null;
+          provider?: string | null;
+          requested_at?: string;
+          requested_by?: string | null;
+          started_at?: string | null;
+          status?: string;
+          summary?: string | null;
+          tenant_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "remediation_summaries_result_fk";
+            columns: ["inspection_item_result_id", "tenant_id"];
+            isOneToOne: true;
+            referencedRelation: "inspection_item_results";
             referencedColumns: ["id", "tenant_id"];
           },
         ];
@@ -2880,6 +2991,26 @@ export type Database = {
           p_task_id: string;
         };
         Returns: string;
+      };
+      request_remediation_summary: {
+        Args: { p_result_id: string };
+        Returns: string;
+      };
+      request_run_remediation_summaries: {
+        Args: { p_regenerate?: boolean; p_run_id: string };
+        Returns: Json;
+      };
+      save_llm_settings: {
+        Args: {
+          p_commercial_model: string;
+          p_daily_limit: number;
+          p_isolated_endpoint: string;
+          p_isolated_model: string;
+          p_mode: string;
+          p_send_evidence: boolean;
+          p_tenant_id: string;
+        };
+        Returns: undefined;
       };
       save_report_settings: {
         Args: {

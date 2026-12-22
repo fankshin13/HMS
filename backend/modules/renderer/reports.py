@@ -428,6 +428,11 @@ def detailed(data: ReportData) -> Document:
                         ("양호 기준", item.good_condition),
                         ("취약 기준", item.vulnerable_condition),
                         ("조치 방법", item.remediation),
+                        *(
+                            [(AI_LABEL, item.ai_remediation)]
+                            if item.ai_remediation and item.final_status == "vulnerable"
+                            else []
+                        ),
                     ]
                 )
             )
@@ -528,8 +533,50 @@ def summary(data: ReportData) -> Document:
         *_summary_comparison(data.comparison),
         Heading("6. 종합 의견"),
         *[Paragraph(line) for line in _opinion(data)],
+        *_ai_recommendations(data),
     ]
     return _document("summary", data, blocks)
+
+
+AI_LABEL = "맞춤 조치 권고(LLM)"
+AI_NOTE = (
+    "LLM 이 자산 환경(운영체제·버전·운영/테스트)에 맞춰 만든 권고입니다. "
+    "표준 조치 방법(KISA)을 대체하지 않으며, 적용 전 담당자가 검토해 주세요."
+)
+AI_TOP = 10
+
+
+def _ai_recommendations(data: ReportData) -> list[Block]:
+    """요약 보고서 부록: 맞춤 권고가 있는 취약 항목 중 위험 점수 상위 10건. 없으면 넣지 않는다."""
+    rows = sorted(
+        (
+            (item.score, asset.hostname, item)
+            for asset in data.assets
+            for item in asset.items
+            if item.final_status == "vulnerable" and item.ai_remediation
+        ),
+        key=lambda r: (-r[0], r[1], r[2].code),
+    )[:AI_TOP]
+    if not rows:
+        return []
+    return [
+        PageBreak(),
+        Heading("부록. 주요 취약 항목 맞춤 조치 권고"),
+        Paragraph(AI_NOTE, small=True),
+        Table(
+            ["호스트", "항목", "점수", "맞춤 조치 권고"],
+            [
+                [
+                    Cell(host, bold=True),
+                    Cell(f"{item.code} {item.name}"),
+                    Cell(f"{score:.2f}"),
+                    Cell(_short(item.ai_remediation, 400)),
+                ]
+                for score, host, item in rows
+            ],
+            widths=[18, 24, 8, 50],
+        ),
+    ]
 
 
 def _rate(good: int, vulnerable: int) -> str:

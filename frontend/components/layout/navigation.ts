@@ -13,6 +13,7 @@ import {
   Server,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -95,6 +96,12 @@ export const NAVIGATION: NavigationGroup[] = [
         title: "보고서 표기",
         href: "/settings/report",
         icon: FileBadge,
+        roles: ["owner"],
+      },
+      {
+        title: "LLM 연동",
+        href: "/settings/llm",
+        icon: Sparkles,
         roles: ["owner"],
       },
       {

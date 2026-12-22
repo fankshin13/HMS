@@ -45,6 +45,8 @@ class ItemRow:
     vulnerable_condition: str
     remediation: str
     overridden: bool = False
+    # LLM 맞춤 조치 권고(완료된 것만). 없으면 빈 문자열 → 표준 조치 방법만 쓴다.
+    ai_remediation: str = ""
 
 
 @dataclass(frozen=True)

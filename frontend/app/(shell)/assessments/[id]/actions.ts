@@ -9,6 +9,7 @@ import {
   deleteRunInputSchema,
 } from "@/lib/assessments/run-delete";
 import { WEB_BUCKET } from "@/lib/assessments/web";
+import { bulkResultSchema, summaryErrorMessage } from "@/lib/llm/model";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 
@@ -168,4 +169,66 @@ export async function deleteRun(
   revalidatePath("/assessments");
   revalidatePath("/dashboard");
   return { ok: true };
+}
+
+export type SummaryRequestResult =
+  { ok: true; message: string } | { ok: false; message: string };
+
+/** 취약 항목 1건의 LLM 맞춤 조치 요약 생성·재생성 요청(소유자·작업자). 실제 생성은 워커가 한다. */
+export async function requestRemediationSummary(
+  runId: unknown,
+  itemId: unknown,
+): Promise<SummaryRequestResult> {
+  const run = z.string().uuid().safeParse(runId);
+  const item = z.string().uuid().safeParse(itemId);
+  if (!run.success || !item.success)
+    return { ok: false, message: summaryErrorMessage("42501") };
+  const supabase = await operator();
+  if (!supabase) return { ok: false, message: summaryErrorMessage("42501") };
+  const { error } = await supabase.rpc("request_remediation_summary", {
+    p_result_id: item.data,
+  });
+  if (error) {
+    console.error("조치 요약 요청 실패", error.code);
+    return { ok: false, message: summaryErrorMessage(error.code) };
+  }
+  revalidatePath(`/assessments/${run.data}/items`);
+  return {
+    ok: true,
+    message: "조치 요약을 요청했습니다. 보통 1분 안에 만들어집니다.",
+  };
+}
+
+/** 차수의 취약 항목 일괄 요청(소유자·작업자). regenerate=true 면 완료된 요약도 다시 만든다. */
+export async function requestRunRemediationSummaries(
+  runId: unknown,
+  regenerate: unknown,
+): Promise<SummaryRequestResult> {
+  const run = z.string().uuid().safeParse(runId);
+  if (!run.success) return { ok: false, message: summaryErrorMessage("42501") };
+  const supabase = await operator();
+  if (!supabase) return { ok: false, message: summaryErrorMessage("42501") };
+  const { data, error } = await supabase.rpc(
+    "request_run_remediation_summaries",
+    { p_run_id: run.data, p_regenerate: regenerate === true },
+  );
+  if (error) {
+    console.error("조치 요약 일괄 요청 실패", error.code);
+    return { ok: false, message: summaryErrorMessage(error.code) };
+  }
+  const result = bulkResultSchema.safeParse(data);
+  if (!result.success)
+    return { ok: false, message: summaryErrorMessage(undefined) };
+  revalidatePath(`/assessments/${run.data}/items`);
+  const { queued, over_limit: over } = result.data;
+  return {
+    ok: true,
+    message:
+      queued === 0 && over === 0
+        ? "새로 요청할 취약 항목이 없습니다(이미 만들었거나 대기 중)."
+        : `${queued.toLocaleString("ko-KR")}건을 요청했습니다.` +
+          (over > 0
+            ? ` 하루 한도를 넘어 ${over.toLocaleString("ko-KR")}건은 요청하지 않았습니다.`
+            : ""),
+  };
 }

@@ -84,6 +84,11 @@ Supabase 프로젝트 설정: Authentication → URL Configuration 의 Redirect 
 - API: `POST /api/assessments/<id>/reports/generate[?force=true]`, `GET /api/assessments/<id>/reports`, `GET .../reports/<detailed|summary|risk_plan>/download?format=docx|pdf`, `GET .../reports/bundle/download`, `POST .../reports/purge-raw`.
 - 워커 실행 환경: pango·cairo·harfbuzz(가능하면 libharfbuzz-subset) 시스템 라이브러리, 한글 글꼴. `REPORT_FONT_DIR` 에 Pretendard-Regular.otf·Pretendard-Bold.otf 를 두면 PDF·차트에 사용하고, 없으면 시스템 한글 글꼴(Noto Sans CJK KR 등)을 씁니다. DOCX 는 '맑은 고딕'으로 표시됩니다.
 
+## LLM 맞춤 조치 요약 (backend/modules/llm, 기본 꺼짐)
+- 설정 > LLM 연동(소유자): 끔 / 상용(Claude API, 공식 `anthropic` SDK) / 격리(사내 OpenAI 호환). 점검 항목 화면에서 취약 항목별·일괄로 요청하면 워커가 `remediation_summaries` 대기열을 처리합니다.
+- 상용은 호스트명·IP·계정명·메일을 가리고(`sanitize.py`) 증적은 켤 때만 보냅니다. 격리 주소는 워커 허용 목록(`ISOLATED_LLM_ALLOWED_HOSTS`)에 있어야 호출합니다. DB 에는 프롬프트 해시만 저장합니다.
+- 상세·결과 보고서는 완료된 요약을 함께 싣고, 없으면 표준 조치 방법만 씁니다. 판정·위험 점수는 바뀌지 않습니다. 운영 절차는 [docs/pilot-runbook.md](docs/pilot-runbook.md).
+
 ## Supabase 프로젝트
 - 원격 프로젝트 「시스템 취약점 진단 Project」(ref `ghcpajruzahivwewpktx`, ap-northeast-1)에 `supabase/migrations` 전체를 적용했습니다. 보안 점검(advisor)은 ERROR 없음(경고는 내부에서 로그인·역할을 확인하는 의도된 SECURITY DEFINER 함수), 성능 점검의 외래키 인덱스 안내는 `20261128060000_foreign_key_indexes.sql` 로 해소했습니다.
 - 배포 전 대시보드에서 할 일: Auth 사이트 URL·리디렉션 URL(`<APP_URL>/auth/callback`) 등록, 이메일(매직 링크) 발신 설정, 앱 환경 변수(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)와 워커 시크릿(`SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`) 주입.

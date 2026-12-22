@@ -12,6 +12,7 @@ import pytest
 from modules.renderer import analysis
 from modules.renderer.builders import BUILDERS
 from modules.renderer.docx_builder import build_docx
+from modules.renderer.hwpx_builder import build_hwpx
 from modules.renderer.logo import normalize_logo
 from modules.renderer.model import (
     REPORT_TYPES,
@@ -21,6 +22,7 @@ from modules.renderer.model import (
     Comparison,
     Cover,
     Document,
+    ReportData,
     Status,
     Table,
 )
@@ -350,3 +352,27 @@ def test_os_text_does_not_repeat_cloud_label() -> None:
     assert _os_text("oci", "OCI tenancy t1 home ap-seoul-1") == "OCI tenancy t1 home ap-seoul-1"
     assert _os_text("linux", "Ubuntu 22.04") == "Linux Ubuntu 22.04"
     assert _os_text("windows", None) == "Windows"
+
+
+def _with_ai(data: ReportData, text: str) -> ReportData:
+    """첫 자산의 취약 항목 하나에 LLM 맞춤 권고를 붙인다."""
+    first = data.assets[0]
+    index = next(n for n, i in enumerate(first.items) if i.final_status == "vulnerable")
+    items = list(first.items)
+    items[index] = replace(items[index], ai_remediation=text)
+    return replace(data, assets=[replace(first, items=items), *data.assets[1:]])
+
+
+def test_ai_remediation_appears_in_detailed_and_summary_when_present() -> None:
+    plain = sample(2)
+    assert "맞춤 조치 권고" not in _text(build_docx(detailed(plain)))
+    assert "맞춤 조치 권고" not in _text(build_docx(summary(plain)))
+    data = _with_ai(plain, "레지스트리 값을 0 으로 바꿉니다.\n\n조치 절차\n1. 백업")
+    detailed_text = _text(build_docx(detailed(data)))
+    assert "맞춤 조치 권고(LLM)" in detailed_text and "레지스트리 값을 0 으로" in detailed_text
+    assert "조치 방법 설명" in detailed_text  # 표준 조치 방법은 그대로 남는다
+    summary_text = _text(build_docx(summary(data)))
+    assert "부록. 주요 취약 항목 맞춤 조치 권고" in summary_text
+    assert "적용 전 담당자가 검토" in summary_text and "WIN-SRV-01" in summary_text
+    assert b"%PDF" in build_pdf(summary(data))[:8]
+    assert build_hwpx(summary(data))[:2] == b"PK"

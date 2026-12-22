@@ -7,6 +7,11 @@ import { ItemActions } from "@/components/assessment/item-actions";
 import { ItemEvidence } from "@/components/assessment/item-evidence";
 import { ItemFilterForm } from "@/components/assessment/item-filter-form";
 import { ItemStatusBadge } from "@/components/assessment/item-status-badge";
+import {
+  RemediationSummary,
+  SummaryBulkRequest,
+  type SummaryView,
+} from "@/components/assessment/remediation-summary";
 import { RiskBadge } from "@/components/assessment/risk-badge";
 import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
@@ -28,6 +33,7 @@ import {
 } from "@/lib/assessments/labels";
 import { formatScore, riskCategory } from "@/lib/assessments/risk";
 import { webRunAssets } from "@/lib/assessments/web-targets";
+import { isSummaryStatus } from "@/lib/llm/model";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "점검 항목" };
@@ -173,6 +179,45 @@ export default async function AssessmentItemsPage({
   }
   const overridden = new Set(audits.map((a) => a.inspection_item_result_id));
 
+  // LLM 맞춤 조치 요약: 연동 여부와 이 화면 항목들의 요약
+  const vulnerableIds = items
+    .filter((item) => item.final_status === "vulnerable")
+    .map((item) => item.id);
+  const [
+    { data: llm, error: llmError },
+    { data: summaryRows, error: sumError },
+  ] = await Promise.all([
+    supabase
+      .from("llm_settings")
+      .select("mode")
+      .eq("tenant_id", membership.tenantId)
+      .maybeSingle(),
+    vulnerableIds.length
+      ? supabase
+          .from("remediation_summaries")
+          .select(
+            "inspection_item_result_id, status, summary, error_message, model, completed_at",
+          )
+          .in("inspection_item_result_id", vulnerableIds)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (llmError || sumError) {
+    console.error("조치 요약 조회 실패", llmError?.code ?? sumError?.code);
+    throw new Error("점검 항목을 불러오지 못했습니다");
+  }
+  const llmEnabled = !!llm && llm.mode !== "disabled";
+  const summaries = new Map<string, SummaryView>();
+  for (const row of summaryRows) {
+    if (!isSummaryStatus(row.status)) continue;
+    summaries.set(row.inspection_item_result_id, {
+      status: row.status,
+      summary: row.summary,
+      error: row.error_message,
+      model: row.model,
+      completedAt: row.completed_at,
+    });
+  }
+
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / ITEM_PAGE_SIZE));
   const pageHref = (page: number) =>
@@ -228,6 +273,9 @@ export default async function AssessmentItemsPage({
           filters={filters}
           assetOptions={assetOptions}
         />
+        {canEdit && llmEnabled && (summary?.vulnerable_count ?? 0) > 0 && (
+          <SummaryBulkRequest runId={id} />
+        )}
         <p role="status" className="text-body text-muted-foreground">
           {total.toLocaleString("ko-KR")}건 중 {total === 0 ? 0 : from + 1}–
           {Math.min(from + ITEM_PAGE_SIZE, total)} · 위험 점수 높은 순
@@ -329,6 +377,14 @@ export default async function AssessmentItemsPage({
                         canEdit={canEdit}
                         hasHistory={isOverridden}
                       />
+                      {item.final_status === "vulnerable" && (
+                        <RemediationSummary
+                          runId={id}
+                          itemId={item.id}
+                          view={summaries.get(item.id) ?? null}
+                          canRequest={canEdit && llmEnabled}
+                        />
+                      )}
                       <ItemEvidence
                         id={item.id}
                         snippet={item.stdout_snippet}

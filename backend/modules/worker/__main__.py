@@ -1,10 +1,12 @@
 """진단 워커 실행: uv run python -m modules.worker [--once]
 
 처리 순서: 진단 파싱·판정 대기열 → 보고서 생성 대기열 → 진단 묶음 보고서 대기열
-→ 조치 결과 보고서 대기열
+→ 조치 결과 보고서 대기열 → LLM 조치 요약 대기열
 → (한가할 때) 보존 기한 관리.
 필요한 환경 변수: DATABASE_URL(백엔드 전용 DB 접속), SUPABASE_URL,
 SUPABASE_SERVICE_ROLE_KEY(시크릿), REPORT_FONT_DIR(선택: Pretendard 글꼴 폴더)
+LLM 조치 요약(선택, 기본 꺼짐): COMMERCIAL_LLM_API_KEY(시크릿, 상용 Claude),
+ISOLATED_LLM_ALLOWED_HOSTS(격리 모델 허용 호스트, 쉼표 구분), ISOLATED_LLM_API_KEY(시크릿, 선택)
 """
 
 import argparse
@@ -29,6 +31,7 @@ from modules.worker.storage import (
     StorageAccessError,
     SupabaseStorageSource,
 )
+from modules.worker.summaries import claim_next_summary, generate_summary
 from modules.worker.tasks import claim_next_run, run_assessment_parsing
 
 IDLE_SECONDS = 2
@@ -96,6 +99,11 @@ def main(argv: list[str] | None = None) -> None:
                         done.status,
                         done.total_bytes,
                     )
+                    continue
+                summary_id = claim_next_summary(conn)
+                if summary_id is not None:
+                    outcome = generate_summary(conn, summary_id)
+                    logging.info("조치 요약 %s → %s", outcome.summary_id, outcome.status)
                     continue
                 if time.monotonic() - last_housekeeping > HOUSEKEEPING_SECONDS or args.once:
                     purge_expired_remediation_reports(conn, reports)

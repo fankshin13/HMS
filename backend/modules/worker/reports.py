@@ -212,10 +212,13 @@ select a.id,
   coalesce(i.stdout_snippet, ''), i.raw_log_start_line, i.raw_log_end_line,
   coalesce(g.good_condition, ''), coalesce(g.vulnerable_condition, ''),
   coalesce(g.remediation_guide, ''),
-  exists (select 1 from public.override_audit_logs o where o.inspection_item_result_id = i.id)
+  exists (select 1 from public.override_audit_logs o where o.inspection_item_result_id = i.id),
+  coalesce(m.summary, '')
 from {results} i
 join public.assets a on a.id = i.asset_id
 join public.compliance_guidelines g on g.item_code = i.item_code
+left join public.remediation_summaries m
+  on m.inspection_item_result_id = i.id and m.status = 'completed'
 order by public.asset_display_name(a), a.id, i.item_code
 """
 
@@ -629,6 +632,7 @@ def load_report_data(
                 vulnerable_condition=row[18],
                 remediation=row[19],
                 overridden=row[20],
+                ai_remediation=row[21],
             )
         )
     flush()

@@ -16,6 +16,7 @@ describe("NAVIGATION", () => {
         "/settings/access-review",
         "/settings/audit",
         "/settings/isms",
+        "/settings/llm",
         "/settings/messengers",
         "/settings/report",
         "/settings/risk-policy",

@@ -2,6 +2,9 @@
 
 진단 스크립트 로그 업로드 한 번으로 3종 보고서(상세·요약·위험평가)를 자동 생성하는 B2B SaaS.
 
+## 영업·도입 문서
+[제품 소개서](docs/product-overview.md) · [설치 가이드](docs/installation-guide.md) · [사용자 매뉴얼](docs/user-manual.md) · [제안서 표준 템플릿](docs/proposal-template.md). Word 파일은 `docs/build-word.sh`(pandoc 필요)로 `dist/docs/` 에 만듭니다.
+
 ## 구조
 - `frontend/` — Next.js (App Router), TypeScript strict, ESLint, Prettier, Vitest
 - `backend/` — Python 3.11+, FastAPI, Pydantic 모델(`backend/models`), Ruff, mypy(strict), Pytest

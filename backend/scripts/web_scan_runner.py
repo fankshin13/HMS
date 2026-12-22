@@ -11,7 +11,8 @@ HMS 는 결과를 "도구 초안 — 확인 필요"로만 넣는다.
 
 필요한 것: ZAP 설치(Windows 설치 파일, Java 17 이상) 또는 도커,
 이 PC 에서 점검 대상 사이트로의 접속.
-ZAP 을 기본 위치가 아닌 곳에 설치했다면 ZAP_HOME 에 설치 폴더(zap-<버전>.jar 가 있는 곳)를 넣는다.
+ZAP 은 기본 설치 위치와 C:\\Tools\\ZAP, C:\\ZAP 에서 찾는다. 다른 곳에 두었다면 ZAP_HOME 에
+설치 폴더(zap-<버전>.jar 가 있는 곳)를 넣는다(예: setx ZAP_HOME "D:\\ZAP" — 새 창부터 적용).
 환경 변수:
     HMS_URL           예: https://hms.example.com
     HMS_RUNNER_TOKEN  설정 > 스캔 실행기에서 만든 토큰(hmsr_…). 화면·로그에 출력하지 않는다.
@@ -382,12 +383,18 @@ class LocalZap:
 def default_zap_dirs(env: dict[str, str]) -> list[Path]:
     dirs: list[Path] = []
     if env.get("ZAP_HOME"):
-        dirs.append(Path(env["ZAP_HOME"]))
+        home = Path(env["ZAP_HOME"])
+        dirs += [home, home / "Zed Attack Proxy"]
     for key in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"):
         if env.get(key):
             dirs.append(Path(env[key]) / "ZAP" / "Zed Attack Proxy")
             if key == "LOCALAPPDATA":
                 dirs.append(Path(env[key]) / "Programs" / "ZAP" / "Zed Attack Proxy")
+    # 설치 파일 대신 압축본을 풀거나 설치 위치를 바꾼 경우가 흔한 곳(C:\Tools\ZAP, C:\ZAP)
+    if env.get("SystemDrive"):
+        drive = Path(env["SystemDrive"] + os.sep)
+        for base in (drive / "Tools" / "ZAP", drive / "ZAP"):
+            dirs += [base, base / "Zed Attack Proxy"]
     dirs += [
         Path("/Applications/ZAP.app/Contents/Java"),
         Path("/opt/zaproxy"),
@@ -536,17 +543,29 @@ def resolve_engine(choice: str, env: dict[str, str]) -> LocalZap | None:
         if local is not None:
             return local
         if choice == "local":
-            raise RunnerError(
-                "설치한 ZAP 을 찾지 못했습니다. "
-                "ZAP 을 설치하거나 ZAP_HOME 에 설치 폴더를 넣어 주세요."
-            )
+            raise RunnerError("설치한 ZAP 을 찾지 못했습니다. " + zap_missing_hint(env))
     try:
         check_docker()
     except RunnerError:
         raise RunnerError(
-            "ZAP 이 설치되어 있지 않고 도커도 없습니다. ZAP(Windows 설치 파일)을 설치해 주세요."
+            "ZAP 을 찾지 못했고 도커도 없습니다. "
+            "ZAP 이 없으면 ZAP(Windows 설치 파일)을 설치해 주세요. " + zap_missing_hint(env)
         ) from None
     return None
+
+
+def zap_missing_hint(env: dict[str, str]) -> str:
+    """ZAP 을 못 찾았을 때: ZAP_HOME 이 틀렸는지, 아니면 등록하는 방법을 알려 준다"""
+    if env.get("ZAP_HOME"):
+        return (
+            f"ZAP_HOME({env['ZAP_HOME']}) 에 zap-<버전>.jar 가 없습니다. "
+            "zap-<버전>.jar 가 있는 폴더로 다시 등록해 주세요."
+        )
+    return (
+        "이미 설치했다면 zap-<버전>.jar 가 있는 폴더를 한 번 등록해 주세요"
+        '(예: setx ZAP_HOME "C:\\Tools\\ZAP", 새 PowerShell 창부터 적용). '
+        "폴더 찾기: Get-ChildItem C:\\ -Filter zap-*.jar -Recurse -ErrorAction SilentlyContinue"
+    )
 
 
 # ---------- 작업 처리 ----------

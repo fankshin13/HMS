@@ -7,7 +7,7 @@
 
 ## 구조
 - `frontend/` — Next.js (App Router), TypeScript strict, ESLint, Prettier, Vitest
-- `backend/` — Python 3.11+, FastAPI, Pydantic 모델(`backend/models`), Ruff, mypy(strict), Pytest
+- `backend/` — Python 3.11+ 워커(결과 판정·보고서 생성, `backend/modules`), Pydantic 모델(`backend/models`), Ruff, mypy(strict), Pytest. 화면과 API 는 Next.js 가 맡고, 워커는 DB 대기열을 직접 처리합니다(`backend/app` 의 FastAPI 는 상태 확인용).
 - `supabase/` — Supabase CLI 설정과 마이그레이션(스키마·RLS·KISA 기준 시드)
 
 ## 준비
@@ -43,16 +43,17 @@ TEST_DATABASE_URL=postgresql://<user>:<password>@localhost:5432/postgres pnpm ba
 ### DB 타입 생성
 마이그레이션을 적용한 로컬 DB 를 가리키는 `LOCAL_DATABASE_URL` 로 `pnpm db:types` 를 실행하면 `frontend/lib/database.types.ts` 가 갱신됩니다.
 
-## 로그인과 초대 (Supabase Auth 매직 링크)
-1. **첫 소유자 만들기**: `backend` 에서 실행하면 워크스페이스·소유자 계정과 소유자용 1회용 초대 링크(24시간)가 출력됩니다.
+## 로그인과 계정 (아이디·비밀번호 + OTP 2차 인증)
+1. **첫 소유자 만들기**: `backend` 에서 실행하면 워크스페이스와 소유자 계정이 만들어지고 임시 비밀번호가 한 번 출력됩니다. 본인에게만 안전한 경로로 전달합니다.
    ```bash
-   DATABASE_URL=... INVITATION_TOKEN_SALT=... APP_URL=https://... uv run python -m scripts.provision_owner --tenant-name "보안팀" --owner-name "홍길동" --owner-email owner@example.com
+   DATABASE_URL=... SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... uv run python -m scripts.provision_owner --tenant-name "보안팀" --owner-name "홍길동" --owner-username hong --owner-email owner@example.com
    ```
-2. **팀원 초대**: 소유자가 `/settings/team` 에서 이름·이메일·역할·유효기간(1~72시간)으로 링크를 만들고, 사내 메신저 등으로 직접 전달합니다. 미사용 링크는 철회할 수 있습니다.
-3. **참여**: 초대받은 사람이 링크를 열고 "참여"를 누르면 초대받은 이메일로 매직 링크가 발송됩니다. **같은 브라우저**에서 메일 링크를 열면 `/auth/callback` 이 세션을 만들고 초대를 수락합니다(1회용, 만료·철회·다른 이메일 계정은 거부).
-4. **재로그인**: `/auth/verify` 에서 이메일을 입력하면 기존 계정에만 매직 링크가 발송됩니다.
+2. **첫 로그인**: `/auth/login` 에서 아이디·임시 비밀번호 → `/auth/mfa` 에서 OTP 앱 등록 → `/auth/password` 에서 새 비밀번호 설정. 2차 인증을 마치지 않은 세션은 DB·저장소 정책에서도 거부됩니다.
+3. **계정 만들기**: 소유자가 **설정 → 계정 관리**(`/settings/accounts`)에서 아이디·이름·메일·역할(소유자·작업자·열람자)로 계정을 만듭니다. 임시 비밀번호는 생성·초기화 직후 한 번만 표시됩니다. 정지·잠금 해제·비밀번호 초기화·2차 인증 초기화도 여기서 합니다.
+4. **비밀번호 정책**: 3종류 조합 8자 이상 또는 2종류 조합 10자 이상, 5회 연속 실패 시 잠금, 90일마다 변경, 최근 4개 재사용 금지, 90일 미사용 계정 자동 잠금. 세션은 유휴 30분·최대 12시간.
+5. **비밀번호 찾기**: `/auth/forgot` 에서 아이디·메일을 입력하면 재설정 메일이 갑니다(메일 링크는 `/auth/callback` 으로 돌아옴). 예전 주소 `/auth/verify` 는 로그인 화면으로 이동합니다.
 
-Supabase 프로젝트 설정: Authentication → URL Configuration 의 Redirect URLs 에 `<APP_URL>/auth/callback` 을 추가하세요. 기본 메일 발송은 시간당 발송량 제한이 있으므로 운영 전 SMTP 를 설정해야 합니다.
+Supabase 프로젝트 설정: Authentication 에서 새 사용자 가입 끔, TOTP(MFA) 켬, Redirect URLs 에 `<APP_URL>/auth/callback` 추가. 비밀번호 재설정 메일은 SMTP 를 설정해야 안정적으로 발송됩니다. 절차는 [docs/deploy.md 3-5](docs/deploy.md).
 
 ## 점검 스크립트와 업로드
 - 표준 점검 스크립트: `frontend/public/scripts/` (`kisa_check_linux.sh`, `kisa_check_windows.bat`). 읽기 전용으로 근거만 수집하며, 결과 파일 첫 줄은 `[START] OS=<Linux|Windows> HOSTNAME=<호스트명> ...`, 항목은 `==== <항목> BEGIN/END ====`, 마지막 줄은 `[END]` 형식입니다. 스크립트를 바꾸면 `SCRIPT_VERSION` 을 올리세요. 스크립트 센터(`/scripts`)의 체크섬은 파일에서 자동 계산됩니다.
@@ -94,7 +95,7 @@ Supabase 프로젝트 설정: Authentication → URL Configuration 의 Redirect 
 
 ## Supabase 프로젝트
 - 원격 프로젝트 「시스템 취약점 진단 Project」(ref `ghcpajruzahivwewpktx`, ap-northeast-1)에 `supabase/migrations` 전체를 적용했습니다. 보안 점검(advisor)은 ERROR 없음(경고는 내부에서 로그인·역할을 확인하는 의도된 SECURITY DEFINER 함수), 성능 점검의 외래키 인덱스 안내는 `20261128060000_foreign_key_indexes.sql` 로 해소했습니다.
-- 배포 전 대시보드에서 할 일: Auth 사이트 URL·리디렉션 URL(`<APP_URL>/auth/callback`) 등록, 이메일(매직 링크) 발신 설정, 앱 환경 변수(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)와 워커 시크릿(`SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`) 주입.
+- 배포 전 대시보드에서 할 일: Auth 사이트 URL·리디렉션 URL(`<APP_URL>/auth/callback`) 등록, 비밀번호 재설정 메일 발신(SMTP) 설정, 가입 끔·TOTP 켬, 앱 환경 변수(`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`)와 워커 시크릿(`SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`) 주입.
 
 ## 배포 (Docker · Fly.io → 사내 VM)
 - 웹 `frontend/Dockerfile`(Next.js standalone, 루트에서 빌드), 워커 `backend/Dockerfile`(Ubuntu 24.04 + Python 3.11, 한글 PDF 생성 포함).

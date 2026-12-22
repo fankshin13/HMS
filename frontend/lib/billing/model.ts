@@ -27,6 +27,8 @@ export const PLAN_HELP: Record<PlanType, string> = {
 export const ASSET_TIERS = [
   "tier_50",
   "tier_100",
+  "tier_150",
+  "tier_200",
   "tier_300",
   "enterprise",
 ] as const;
@@ -35,6 +37,8 @@ export type AssetTier = (typeof ASSET_TIERS)[number];
 export const ASSET_TIER_LABELS: Record<AssetTier, string> = {
   tier_50: "50대",
   tier_100: "100대",
+  tier_150: "150대",
+  tier_200: "200대",
   tier_300: "300대",
   enterprise: "Enterprise",
 };
@@ -43,6 +47,8 @@ export const ASSET_TIER_LABELS: Record<AssetTier, string> = {
 export const ASSET_TIER_LIMITS: Record<AssetTier, number | null> = {
   tier_50: 50,
   tier_100: 100,
+  tier_150: 150,
+  tier_200: 200,
   tier_300: 300,
   enterprise: null,
 };

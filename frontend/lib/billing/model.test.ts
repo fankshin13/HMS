@@ -30,6 +30,8 @@ describe("billingPlanSchema", () => {
     expect(ASSET_TIER_LIMITS).toEqual({
       tier_50: 50,
       tier_100: 100,
+      tier_150: 150,
+      tier_200: 200,
       tier_300: 300,
       enterprise: null,
     });

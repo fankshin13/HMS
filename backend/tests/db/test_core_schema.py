@@ -470,3 +470,23 @@ def test_only_owner_manages_risk_policy_and_nobody_writes_users(
         db.execute(add_policy, (sample.tenant_a,))
     with as_role(db, "authenticated", sample.owner_a):
         db.execute(add_policy, (sample.tenant_a,))
+
+
+def test_every_foreign_key_has_covering_index(db: psycopg.Connection) -> None:
+    """외래 키 열이 어떤 인덱스의 앞쪽 열과 같아야 한다(부모 삭제·조인 때 전체 훑기 방지)."""
+    rows = db.execute(
+        """
+        select c.conrelid::regclass::text, c.conname
+        from pg_constraint c
+        join pg_namespace n on n.oid = c.connamespace
+        where c.contype = 'f' and n.nspname = 'public'
+          and not exists (
+            select 1 from pg_index i
+            where i.indrelid = c.conrelid
+              and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] @> c.conkey
+              and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] <@ c.conkey
+          )
+        order by 1, 2
+        """
+    ).fetchall()
+    assert rows == []

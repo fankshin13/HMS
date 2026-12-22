@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  parseTierLimitDetail,
+  TIER_LIMIT_ERROR_CODE,
+  tierLimitMessage,
+} from "@/lib/billing/model";
 import { extractLogFiles, sha256Hex } from "@/lib/upload/archive";
 import { UPLOAD_LIMITS, UploadError } from "@/lib/upload/limits";
 import { LOG_PROBLEM_MESSAGES, parseLog } from "@/lib/upload/log-header";
@@ -215,6 +220,22 @@ export async function POST(request: NextRequest) {
   if (error) {
     await cleanup();
     if (error.code === "55000") return fail(409, "not_ready", error.message);
+    if (error.code === TIER_LIMIT_ERROR_CODE) {
+      const detail = parseTierLimitDetail(error.details);
+      return NextResponse.json(
+        {
+          error: {
+            code: "asset_tier_limit_exceeded",
+            message: detail
+              ? tierLimitMessage(detail)
+              : "설정된 자산 티어 한도를 초과하여 진단을 생성할 수 없습니다. 소유자에게 티어 상향을 요청하세요.",
+            max_assets_limit: detail?.maxAssetsLimit ?? null,
+            requested_assets: detail?.requestedAssets ?? null,
+          },
+        },
+        { status: 409 },
+      );
+    }
     if (error.code === "P0002")
       return fail(404, "not_found", "진단 차수를 찾을 수 없습니다.");
     if (error.code === "23505") {

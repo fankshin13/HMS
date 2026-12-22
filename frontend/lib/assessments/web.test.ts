@@ -120,6 +120,14 @@ describe("webErrorMessage", () => {
     ).toContain("미점검) 항목이 40건");
     expect(webErrorMessage("23505")).toContain("다른 종류");
     expect(
+      webErrorMessage(
+        "HMT01",
+        "설정된 자산 티어 한도(50대)를 초과하여 진단을 생성할 수 없습니다. 요청 자산: 51대",
+      ),
+    ).toBe(
+      "설정된 자산 티어 한도(50대)를 초과하여 진단을 생성할 수 없습니다. 요청 자산: 51대. 소유자에게 티어 상향을 요청하세요.",
+    );
+    expect(
       webErrorMessage("55000", "점검을 완료한 차수의 판정은 '판정 변경'으로"),
     ).toContain("판정 변경");
     expect(webErrorMessage(undefined)).toContain("다시 시도");

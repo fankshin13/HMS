@@ -9,6 +9,12 @@ import {
   deleteRunInputSchema,
 } from "@/lib/assessments/run-delete";
 import { WEB_BUCKET } from "@/lib/assessments/web";
+import {
+  type ConsultantReview,
+  parseConsultantReview,
+  REVIEW_NOT_REQUIRED_ERROR_CODE,
+  reviewNoteSchema,
+} from "@/lib/billing/model";
 import { bulkResultSchema, summaryErrorMessage } from "@/lib/llm/model";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
@@ -230,5 +236,64 @@ export async function requestRunRemediationSummaries(
           (over > 0
             ? ` 하루 한도를 넘어 ${over.toLocaleString("ko-KR")}건은 요청하지 않았습니다.`
             : ""),
+  };
+}
+
+export type ReviewActionState = {
+  status: "idle" | "saved" | "error";
+  message: string;
+  review: ConsultantReview | null;
+};
+
+const REVIEW_FAILED =
+  "리뷰 상태를 업데이트하지 못했습니다. 잠시 후 다시 시도해 주세요.";
+
+/** 하이브리드 컨설턴트 최종 리뷰 완료(소유자·작업자). 이미 완료면 처음 기록을 그대로 돌려준다. */
+export async function completeConsultantReview(
+  _prev: ReviewActionState,
+  formData: FormData,
+): Promise<ReviewActionState> {
+  const runId = z.string().uuid().safeParse(formData.get("runId"));
+  const note = reviewNoteSchema.safeParse(formData.get("reviewNote") ?? "");
+  if (!runId.success)
+    return { status: "error", message: REVIEW_FAILED, review: null };
+  if (!note.success)
+    return {
+      status: "error",
+      message: note.error.issues[0]?.message ?? REVIEW_FAILED,
+      review: null,
+    };
+  const supabase = await operator();
+  if (!supabase)
+    return {
+      status: "error",
+      message:
+        "컨설턴트 리뷰 완료는 워크스페이스 소유자 또는 작업자만 할 수 있습니다.",
+      review: null,
+    };
+  const { data, error } = await supabase.rpc("complete_consultant_review", {
+    p_run_id: runId.data,
+    p_review_note: note.data,
+  });
+  if (error) {
+    console.error("컨설턴트 리뷰 완료 실패", error.code);
+    return {
+      status: "error",
+      message:
+        error.code === REVIEW_NOT_REQUIRED_ERROR_CODE
+          ? "이 진단 차수는 컨설턴트 리뷰 대상이 아닙니다."
+          : error.code === "42501"
+            ? "컨설턴트 리뷰 완료는 워크스페이스 소유자 또는 작업자만 할 수 있습니다."
+            : REVIEW_FAILED,
+      review: null,
+    };
+  }
+  revalidatePath(`/assessments/${runId.data}`);
+  revalidatePath(`/assessments/${runId.data}/reports`);
+  return {
+    status: "saved",
+    message:
+      "컨설턴트 최종 리뷰를 완료했습니다. 이제 보고서를 생성할 수 있습니다.",
+    review: parseConsultantReview(data),
   };
 }

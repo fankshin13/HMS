@@ -2,8 +2,11 @@ import { ShieldX } from "lucide-react";
 import type { Metadata } from "next";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
+import { BillingPlanForm } from "@/components/settings/billing-plan-form";
 import { RiskPolicyForm } from "@/components/settings/risk-policy-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
+import { isAssetTier, isPlanType } from "@/lib/billing/model";
+import { formatSeoulDateTime } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "위험도 정책" };
@@ -26,6 +29,12 @@ export default async function RiskPolicyPage() {
     );
   }
   const supabase = await createClient();
+  const billing = await supabase
+    .from("workspace_billing_plans")
+    .select("plan_type, asset_tier, updated_at")
+    .eq("tenant_id", owner.tenantId)
+    .maybeSingle();
+  if (billing.error) console.error("요금제 조회 실패", billing.error.code);
   const { data, error } = await supabase
     .from("risk_scoring_policies")
     .select(
@@ -55,6 +64,43 @@ export default async function RiskPolicyPage() {
           warningThreshold: data?.warning_threshold ?? 8,
         }}
       />
+      <section
+        aria-labelledby="billing-plan-heading"
+        className="mt-10 flex max-w-2xl flex-col gap-4 border-t border-border pt-8"
+      >
+        <div className="flex flex-col gap-1">
+          <h2 id="billing-plan-heading" className="text-h2">
+            요금제 및 자산 티어 정책
+          </h2>
+          <p className="text-body text-muted-foreground">
+            자산 티어는 진단 차수 1건에 올릴 수 있는 자산 수(추가 업로드 포함)의
+            상한입니다. 바꾸면 이후 새로 만드는 진단 차수부터 적용됩니다.
+          </p>
+          {billing.data && (
+            <p className="text-caption text-muted-foreground">
+              마지막 변경: {formatSeoulDateTime(billing.data.updated_at)}
+            </p>
+          )}
+        </div>
+        {billing.error ? (
+          <p role="alert" className="text-body text-status-danger">
+            요금제 및 자산 티어 설정을 불러오지 못했습니다. 다시 시도해 주세요.
+          </p>
+        ) : (
+          <BillingPlanForm
+            values={{
+              planType:
+                billing.data && isPlanType(billing.data.plan_type)
+                  ? billing.data.plan_type
+                  : "per_case",
+              assetTier:
+                billing.data && isAssetTier(billing.data.asset_tier)
+                  ? billing.data.asset_tier
+                  : "tier_100",
+            }}
+          />
+        )}
+      </section>
     </>
   );
 }

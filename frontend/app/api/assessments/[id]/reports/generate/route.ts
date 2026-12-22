@@ -4,6 +4,10 @@ import { apiError } from "@/lib/assessments/api";
 import { createClient, getAuthUserId } from "@/lib/supabase/server";
 import { getMembership } from "@/lib/workspace";
 import { guardApi } from "@/lib/security/guard";
+import {
+  REVIEW_REQUIRED_ERROR_CODE,
+  REVIEW_REQUIRED_MESSAGE,
+} from "@/lib/billing/model";
 
 const NOT_FOUND = "진단 차수를 찾을 수 없습니다.";
 const resultSchema = z.object({
@@ -46,6 +50,12 @@ export async function POST(
   });
   if (error) {
     if (error.code === "42501") return apiError(404, "not_found", NOT_FOUND);
+    if (error.code === REVIEW_REQUIRED_ERROR_CODE)
+      return apiError(
+        409,
+        "consultant_review_required",
+        REVIEW_REQUIRED_MESSAGE,
+      );
     if (error.code === "55000")
       return apiError(
         409,

@@ -7,6 +7,7 @@ import { buttonStyles } from "@/components/common/button-styles";
 import { EmptyState } from "@/components/common/empty-state";
 import { Forbidden } from "@/components/common/forbidden";
 import { PageHeader } from "@/components/common/page-header";
+import { TierLimitBadge } from "@/components/billing/tier-limit-badge";
 import { UploadForm } from "@/components/upload/upload-form";
 import { getMembershipWithRole } from "@/lib/auth/require-role";
 import { latestScriptVersions } from "@/lib/scripts/catalog";
@@ -87,9 +88,11 @@ export default async function AppendAssessmentPage({
         </li>
         <li>만들어 둔 보고서는 내용이 바뀌므로 다시 만들어야 합니다.</li>
       </ul>
+      <TierLimitBadge tenantId={membership.tenantId} />
       <UploadForm
         defaultTitle={run.title}
         latestVersions={latestVersions}
+        isOwner={membership.role === "owner"}
         appendTo={{ runId: run.id, title: run.title }}
       />
     </>

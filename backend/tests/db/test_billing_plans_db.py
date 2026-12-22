@@ -192,6 +192,48 @@ def test_tier_limit_boundary_on_upload(db: psycopg.Connection, ws: Ws) -> None:
     assert _count(db, "select count(*) from assessment_runs where id = %s", (run,)) == 0
 
 
+@pytest.mark.parametrize(("tier", "limit"), [("tier_150", 150), ("tier_200", 200)])
+def test_tier_150_and_200_limits(db: psycopg.Connection, ws: Ws, tier: str, limit: int) -> None:
+    saved = _save(db, ws, "annual_subscription", tier)
+    assert (saved["asset_tier"], saved["max_assets_limit"]) == (tier, limit)
+    _upload(db, ws, limit)
+    run = uuid.uuid4()
+    with (
+        as_role(db, "authenticated", ws.operator),
+        pytest.raises(psycopg.Error) as caught,
+        db.transaction(),
+    ):
+        db.execute(
+            "select public.register_assessment_upload(%s, %s, %s, %s, %s::jsonb, true)",
+            (run, ws.tenant, "정기 진단", SHA, _logs(ws.tenant, run, limit + 1)),
+        )
+    assert caught.value.sqlstate == "HMT01"
+    detail = json.loads(str(caught.value.diag.message_detail))
+    assert detail == {"asset_tier": tier, "max_assets_limit": limit, "requested_assets": limit + 1}
+
+
+def test_tier_change_log_names_new_tiers(db: psycopg.Connection, ws: Ws) -> None:
+    _save(db, ws, "per_case", "tier_150")
+    _save(db, ws, "per_case", "tier_200")
+    rows = db.execute(
+        "select private.config_change_detail(target, action, before_value, after_value) "
+        "from config_change_logs "
+        "where tenant_id = %s and target = 'billing_plan'",
+        (ws.tenant,),
+    ).fetchall()
+    # 한 트랜잭션 안이라 created_at 이 같으므로 순서 없이 비교한다
+    assert sorted(r[0] for r in rows) == ["자산 티어 100대→150대", "자산 티어 150대→200대"]
+
+
+def test_tier_limit_must_match_new_tiers(db: psycopg.Connection, ws: Ws) -> None:
+    with expect_error(db, errors.CheckViolation):
+        db.execute(
+            "update workspace_billing_plans set asset_tier = 'tier_150', max_assets_limit = 200 "
+            "where tenant_id = %s",
+            (ws.tenant,),
+        )
+
+
 def test_enterprise_has_no_limit(db: psycopg.Connection, ws: Ws) -> None:
     _save(db, ws, "annual_subscription", "enterprise")
     run = _upload(db, ws, 120)

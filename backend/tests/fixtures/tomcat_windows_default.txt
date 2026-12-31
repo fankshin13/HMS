@@ -1,0 +1,165 @@
+[START] OS=Tomcat HOSTNAME=tomcat@WIN-WAS01 DATE=2026-12-31T10:00:00+09:00 SCRIPT=kisa_check_tomcat_win VERSION=1.0.0
+[INFO] PRODUCT_VERSION=Apache Tomcat/9.0.85
+[INFO] PLATFORM=Windows
+[INFO] CATALINA_BASE=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0
+[INFO] CATALINA_HOME=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0
+[INFO] SERVICE=Tomcat9
+[INFO] DISTRO=Microsoft Windows Server 2019 Standard 10.0.17763
+==== WEB-01 BEGIN ====
+$ tomcat-users.xml <user> (이름·역할만)
+TOMCAT_USER=admin ROLES=manager-gui,admin-gui PASSWORD_WEAK=1 PASSWORD_HASHED=0
+TOMCAT_USER=deploy ROLES=manager-script PASSWORD_WEAK=0 PASSWORD_HASHED=0
+==== WEB-01 END ====
+
+==== WEB-02 BEGIN ====
+$ tomcat-users.xml 비밀번호 약함·해시 여부(값은 수집하지 않음)
+TOMCAT_USER=admin ROLES=manager-gui,admin-gui PASSWORD_WEAK=1 PASSWORD_HASHED=0
+TOMCAT_USER=deploy ROLES=manager-script PASSWORD_WEAK=0 PASSWORD_HASHED=0
+XML=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml <Realm className="org.apache.catalina.realm.LockOutRealm">
+XML=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml <Realm className="org.apache.catalina.realm.UserDatabaseRealm" resourceName="UserDatabase">
+==== WEB-02 END ====
+
+==== WEB-03 BEGIN ====
+$ Get-Acl tomcat-users.xml
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+==== WEB-03 END ====
+
+==== WEB-04 BEGIN ====
+$ conf/web.xml DefaultServlet listings
+LISTINGS=false
+==== WEB-04 END ====
+
+==== WEB-05 BEGIN ====
+$ conf/web.xml CGI 서블릿 매핑
+==== WEB-05 END ====
+
+==== WEB-06 BEGIN ====
+$ Context·Resources allowLinking
+==== WEB-06 END ====
+
+==== WEB-07 BEGIN ====
+$ 기본 웹앱(docs·examples·manager·host-manager) 존재·배포 여부
+EXISTS=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/webapps/docs
+EXISTS=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/webapps/examples
+EXISTS=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/webapps/manager
+EXISTS=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/RELEASE-NOTES
+==== WEB-07 END ====
+
+==== WEB-08 BEGIN ====
+$ Connector maxPostSize·web.xml multipart-config
+XML=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml <Connector port="8080" protocol="HTTP/1.1" connectionTimeout="20000" redirectPort="8443">
+==== WEB-08 END ====
+
+==== WEB-09 BEGIN ====
+$ Tomcat 서비스 실행 계정(Win32_Service StartName) 또는 java 프로세스 소유자
+PROCESS_USER=LocalSystem PID=2468 SERVICE=Tomcat9
+==== WEB-09 END ====
+
+==== WEB-10 BEGIN ====
+$ Connector proxyName·proxyPort
+==== WEB-10 END ====
+
+==== WEB-11 BEGIN ====
+$ Host appBase·Context docBase
+XML=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml <Host name="localhost" appBase="webapps" unpackWARs="true" autoDeploy="true">
+XML=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/context.xml <Context>
+==== WEB-11 END ====
+
+==== WEB-12 BEGIN ====
+$ Context·Resources allowLinking (설정 없음은 기본값 false)
+==== WEB-12 END ====
+
+==== WEB-13 BEGIN ====
+$ DB 연결 Resource(비밀번호 속성 포함) 가 있는 설정 파일과 권한
+DB_RESOURCE_FILE=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+==== WEB-13 END ====
+
+==== WEB-14 BEGIN ====
+$ Get-Acl conf\*
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/web.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/web.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/web.xml ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/web.xml ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/context.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/context.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/context.xml ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/context.xml ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/tomcat-users.xml ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+==== WEB-14 END ====
+
+==== WEB-15 BEGIN ====
+$ conf/web.xml servlet·filter mapping
+MAPPING=default URL=/ FILE=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/web.xml
+MAPPING=jsp URL=*.jsp FILE=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/web.xml
+MAPPING=jsp URL=*.jspx FILE=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/web.xml
+==== WEB-15 END ====
+
+==== WEB-16 BEGIN ====
+$ Connector server 속성·ErrorReportValve (Valve 없으면 showServerInfo 기본값 true)
+XML=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/server.xml <Connector port="8080" protocol="HTTP/1.1" connectionTimeout="20000" redirectPort="8443">
+==== WEB-16 END ====
+
+==== WEB-17 BEGIN ====
+$ Context path·docBase
+XML=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/conf/context.xml <Context>
+==== WEB-17 END ====
+
+==== WEB-18 BEGIN ====
+NOT_APPLICABLE=WebDAV 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-18 END ====
+
+==== WEB-19 BEGIN ====
+$ conf/web.xml SSI 서블릿·필터 매핑
+==== WEB-19 END ====
+
+==== WEB-20 BEGIN ====
+NOT_APPLICABLE=SSL/TLS 활성화 점검은 Apache·Nginx·IIS·WebtoB 대상(Tomcat 앞단 웹서버에서 점검)
+==== WEB-20 END ====
+
+==== WEB-21 BEGIN ====
+NOT_APPLICABLE=HTTP 리디렉션 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-21 END ====
+
+==== WEB-22 BEGIN ====
+$ conf/web.xml error-page
+==== WEB-22 END ====
+
+==== WEB-23 BEGIN ====
+$ JNDIRealm digest·CredentialHandler
+==== WEB-23 END ====
+
+==== WEB-24 BEGIN ====
+$ 업로드 경로로 보이는 Context·설정
+==== WEB-24 END ====
+
+==== WEB-25 BEGIN ====
+VERSION=Apache Tomcat/9.0.85
+==== WEB-25 END ====
+
+==== WEB-26 BEGIN ====
+$ Get-Acl logs 폴더·파일
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs/catalina.2026-12-31.log ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs/catalina.2026-12-31.log ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs/catalina.2026-12-31.log ID=BUILTIN\Users SID=S-1-5-32-545 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=C:/Program_Files/Apache_Software_Foundation/Tomcat_9.0/logs/catalina.2026-12-31.log ID=NT_SERVICE\TrustedInstaller SID=S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464 RIGHTS=FullControl TYPE=Allow
+==== WEB-26 END ====
+
+[END]

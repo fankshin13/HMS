@@ -56,13 +56,13 @@ export default async function ScriptsPage() {
           <div className="grid gap-4 xl:grid-cols-2">
             {packages.map((pkg) => (
               <section
-                key={pkg.os}
-                aria-labelledby={`script-${pkg.os}`}
+                key={pkg.fileName}
+                aria-labelledby={`script-${pkg.fileName}`}
                 className="flex min-w-0 flex-col gap-4 rounded-md border border-border bg-card p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-1">
-                    <h2 id={`script-${pkg.os}`} className="text-h3">
+                    <h2 id={`script-${pkg.fileName}`} className="text-h3">
                       {pkg.title}
                     </h2>
                     <p className="text-caption text-muted-foreground">

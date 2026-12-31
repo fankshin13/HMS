@@ -1,0 +1,153 @@
+[START] OS=Tomcat HOSTNAME=was1@WIN-WAS02 DATE=2026-12-31T10:00:00+09:00 SCRIPT=kisa_check_tomcat_win VERSION=1.0.0
+[INFO] PRODUCT_VERSION=Apache Tomcat/9.0.108
+[INFO] PLATFORM=Windows
+[INFO] CATALINA_BASE=D:/was/tomcat9
+[INFO] CATALINA_HOME=D:/was/tomcat9-home
+[INFO] SERVICE=Tomcat9
+[INFO] DISTRO=Microsoft Windows Server 2022 Standard 10.0.20348
+==== WEB-01 BEGIN ====
+$ tomcat-users.xml <user> (이름·역할만)
+==== WEB-01 END ====
+
+==== WEB-02 BEGIN ====
+$ tomcat-users.xml 비밀번호 약함·해시 여부(값은 수집하지 않음)
+XML=D:/was/tomcat9/conf/server.xml <Realm className="org.apache.catalina.realm.LockOutRealm">
+XML=D:/was/tomcat9/conf/server.xml <Realm className="org.apache.catalina.realm.UserDatabaseRealm" resourceName="UserDatabase">
+==== WEB-02 END ====
+
+==== WEB-03 BEGIN ====
+$ Get-Acl tomcat-users.xml
+ACL=D:/was/tomcat9/conf/tomcat-users.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/tomcat-users.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/tomcat-users.xml ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+==== WEB-03 END ====
+
+==== WEB-04 BEGIN ====
+$ conf/web.xml DefaultServlet listings
+LISTINGS=false
+==== WEB-04 END ====
+
+==== WEB-05 BEGIN ====
+$ conf/web.xml CGI 서블릿 매핑
+==== WEB-05 END ====
+
+==== WEB-06 BEGIN ====
+$ Context·Resources allowLinking
+==== WEB-06 END ====
+
+==== WEB-07 BEGIN ====
+$ 기본 웹앱(docs·examples·manager·host-manager) 존재·배포 여부
+==== WEB-07 END ====
+
+==== WEB-08 BEGIN ====
+$ Connector maxPostSize·web.xml multipart-config
+XML=D:/was/tomcat9/conf/server.xml <Connector port="8080" protocol="HTTP/1.1" connectionTimeout="20000" maxPostSize="10485760">
+==== WEB-08 END ====
+
+==== WEB-09 BEGIN ====
+$ Tomcat 서비스 실행 계정(Win32_Service StartName) 또는 java 프로세스 소유자
+PROCESS_USER=NT_AUTHORITY\LocalService PID=3120 SERVICE=Tomcat9
+==== WEB-09 END ====
+
+==== WEB-10 BEGIN ====
+$ Connector proxyName·proxyPort
+==== WEB-10 END ====
+
+==== WEB-11 BEGIN ====
+$ Host appBase·Context docBase
+XML=D:/was/tomcat9/conf/server.xml <Host name="localhost" appBase="D:/was/apps" unpackWARs="false" autoDeploy="false">
+==== WEB-11 END ====
+
+==== WEB-12 BEGIN ====
+$ Context·Resources allowLinking (설정 없음은 기본값 false)
+==== WEB-12 END ====
+
+==== WEB-13 BEGIN ====
+$ DB 연결 Resource(비밀번호 속성 포함) 가 있는 설정 파일과 권한
+DB_RESOURCE_FILE=D:/was/tomcat9/conf/context.xml
+ACL=D:/was/tomcat9/conf/context.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/context.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/context.xml ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+==== WEB-13 END ====
+
+==== WEB-14 BEGIN ====
+$ Get-Acl conf\*
+ACL=D:/was/tomcat9/conf/server.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/server.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/server.xml ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=D:/was/tomcat9/conf/web.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/web.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/web.xml ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=D:/was/tomcat9/conf/context.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/context.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/context.xml ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=D:/was/tomcat9/conf/tomcat-users.xml ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/tomcat-users.xml ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/conf/tomcat-users.xml ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+==== WEB-14 END ====
+
+==== WEB-15 BEGIN ====
+$ conf/web.xml servlet·filter mapping
+MAPPING=default URL=/ FILE=D:/was/tomcat9/conf/web.xml
+MAPPING=jsp URL=*.jsp FILE=D:/was/tomcat9/conf/web.xml
+==== WEB-15 END ====
+
+==== WEB-16 BEGIN ====
+$ Connector server 속성·ErrorReportValve (Valve 없으면 showServerInfo 기본값 true)
+XML=D:/was/tomcat9/conf/server.xml <Connector port="8080" protocol="HTTP/1.1" connectionTimeout="20000" maxPostSize="10485760">
+XML=D:/was/tomcat9/conf/server.xml <Valve className="org.apache.catalina.valves.ErrorReportValve" showReport="false" showServerInfo="false">
+==== WEB-16 END ====
+
+==== WEB-17 BEGIN ====
+$ Context path·docBase
+==== WEB-17 END ====
+
+==== WEB-18 BEGIN ====
+NOT_APPLICABLE=WebDAV 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-18 END ====
+
+==== WEB-19 BEGIN ====
+$ conf/web.xml SSI 서블릿·필터 매핑
+==== WEB-19 END ====
+
+==== WEB-20 BEGIN ====
+NOT_APPLICABLE=SSL/TLS 활성화 점검은 Apache·Nginx·IIS·WebtoB 대상(Tomcat 앞단 웹서버에서 점검)
+==== WEB-20 END ====
+
+==== WEB-21 BEGIN ====
+NOT_APPLICABLE=HTTP 리디렉션 점검은 Apache·Nginx·IIS·WebtoB 대상
+==== WEB-21 END ====
+
+==== WEB-22 BEGIN ====
+$ conf/web.xml error-page
+ERROR_CODE=400
+ERROR_CODE=401
+ERROR_CODE=403
+ERROR_CODE=404
+ERROR_CODE=500
+EXCEPTION_TYPE=java.lang.Throwable
+==== WEB-22 END ====
+
+==== WEB-23 BEGIN ====
+$ JNDIRealm digest·CredentialHandler
+==== WEB-23 END ====
+
+==== WEB-24 BEGIN ====
+$ 업로드 경로로 보이는 Context·설정
+==== WEB-24 END ====
+
+==== WEB-25 BEGIN ====
+VERSION=Apache Tomcat/9.0.108
+==== WEB-25 END ====
+
+==== WEB-26 BEGIN ====
+$ Get-Acl logs 폴더·파일
+ACL=D:/was/tomcat9/logs ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/logs ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/logs ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+ACL=D:/was/tomcat9/logs/catalina.2026-12-31.log ID=NT_AUTHORITY\SYSTEM SID=S-1-5-18 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/logs/catalina.2026-12-31.log ID=BUILTIN\Administrators SID=S-1-5-32-544 RIGHTS=FullControl TYPE=Allow
+ACL=D:/was/tomcat9/logs/catalina.2026-12-31.log ID=NT_AUTHORITY\LOCAL_SERVICE SID=S-1-5-19 RIGHTS=ReadAndExecute,Synchronize TYPE=Allow
+==== WEB-26 END ====
+
+[END]

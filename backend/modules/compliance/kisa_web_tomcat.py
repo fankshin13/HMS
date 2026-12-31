@@ -1,10 +1,12 @@
 """KISA 2026 상세가이드 웹 서비스(WEB-01~WEB-26) Apache Tomcat 판정 규칙.
 
-표준 스크립트 kisa_check_tomcat.sh 출력 기준.
+표준 스크립트 kisa_check_tomcat.sh(Linux)·kisa_check_tomcat.ps1(Windows) 출력 기준.
 - XML 요소: 'XML=<파일> <요소 속성="값" ...>' (주석 제외, 비밀번호 속성은 '(가림)')
 - 관리자 계정: 'TOMCAT_USER=<이름> ROLES=<역할> PASSWORD_WEAK=0|1 PASSWORD_HASHED=0|1'
   (비밀번호 값은 수집 안 함)
 - 매핑: 'MAPPING=<서블릿·필터 이름> URL=<패턴>', 파일 권한: 'FILE=<경로> OWNER= GROUP= MODE='
+- Windows('[INFO] PLATFORM=Windows'): 파일 권한은 'ACL=<경로> ID=<계정> SID=<SID> RIGHTS= TYPE=',
+  실행 계정은 서비스 StartName(LocalSystem 이면 관리자 권한). 경로는 '/'·공백은 '_' 로 바뀌어 온다.
 - 가이드 점검 대상에 Tomcat 이 없는 항목(WEB-18·20·21)은 '해당없음'.
 - 업로드 경로(WEB-24)는 수동 확인.
 """
@@ -28,6 +30,11 @@ ADMIN_ROLE_PREFIXES = ("manager", "admin")
 SAMPLE_APPS = ("docs", "examples", "manager", "host-manager")
 STANDARD_MAPPINGS = {"default", "jsp"}
 REQUIRED_ERROR_CODES = ("400", "401", "403", "404", "500")
+# 일반 사용자 그룹: Everyone·Users·Authenticated Users (한국어 Windows 이름 차이는 SID 로 맞춘다)
+BROAD_SIDS = {"S-1-1-0", "S-1-5-32-545", "S-1-5-11"}
+BROAD_NAMES = {"everyone", "builtin\\users", "nt_authority\\authenticated_users"}
+# 관리자 권한 계정: Linux root, Windows LocalSystem·SYSTEM·Administrator
+ADMIN_ACCOUNTS = {"root", "localsystem", "nt_authority\\system", "system"}
 SAFE_DIGESTS = re.compile(r"^(SHA-?(256|384|512)|SHA3-(256|384|512)|PBKDF2.*)$", re.IGNORECASE)
 
 
@@ -69,6 +76,43 @@ def _mode(value: str) -> int:
         return int(value, 8) & 0o777
     except ValueError:
         return 0
+
+
+def _windows(log: ParsedLog) -> bool:
+    return any(v.lower() == "windows" for v in log.info.get("PLATFORM", []))
+
+
+def _acl_checked(section: Section) -> bool:
+    """Windows 권한 결과가 있는지(ACL 줄 또는 확인 실패 표시)."""
+    return bool(kv_rows(section, "ACL")) or "ACL_ERROR=" in section.text()
+
+
+def _broad_aces(section: Section) -> list[dict[str, str]]:
+    """일반 사용자 그룹에 허용된 권한 항목."""
+    return [
+        a
+        for a in kv_rows(section, "ACL")
+        if a.get("TYPE", "Allow").lower() == "allow"
+        and (a.get("SID", "") in BROAD_SIDS or a.get("ID", "").lower() in BROAD_NAMES)
+    ]
+
+
+def _acl_judgement(section: Section, what: str) -> Judgement:
+    """Windows: 일반 사용자 그룹(Everyone·Users·Authenticated Users)에 권한이 있으면 취약."""
+    if "ACL_ERROR=" in section.text() or not kv_rows(section, "ACL"):
+        return vulnerable(f"{what} 권한(ACL)을 확인하지 못했습니다 {MANUAL}")
+    broad = _broad_aces(section)
+    if broad:
+        detail = ", ".join(
+            f"{a.get('ACL', '').rsplit('/', 1)[-1]}:{a.get('ID')}({a.get('RIGHTS')})"
+            for a in broad[:5]
+        )
+        return vulnerable(
+            f"{what}에 일반 사용자 그룹(Everyone·Users·Authenticated Users) 권한이 있습니다: "
+            f"{detail} (Administrators·SYSTEM·Tomcat 실행 계정만 허용 권고)"
+        )
+    files = len({a.get("ACL") for a in kv_rows(section, "ACL")})
+    return good(f"{what} {files}개에 일반 사용자 그룹 권한이 없습니다")
 
 
 def _admins(section: Section) -> list[dict[str, str]]:
@@ -122,6 +166,8 @@ def web02(section: Section, _: ParsedLog) -> Judgement:
 
 
 def web03(section: Section, _: ParsedLog) -> Judgement:
+    if _acl_checked(section):
+        return _acl_judgement(section, "tomcat-users.xml")
     rows = kv_rows(section, "FILE")
     if not rows:
         return vulnerable(f"tomcat-users.xml 권한을 확인하지 못했습니다 {MANUAL}")
@@ -191,12 +237,26 @@ def web08(section: Section, _: ParsedLog) -> Judgement:
     )
 
 
+def _admin_account(account: str) -> bool:
+    name = account.lower()
+    return name in ADMIN_ACCOUNTS or name.endswith("\\administrator")
+
+
 def web09(section: Section, _: ParsedLog) -> Judgement:
     procs = kv_rows(section, "PROCESS_USER")
     if not procs:
         return vulnerable(f"실행 중인 Tomcat 프로세스를 확인하지 못했습니다 {MANUAL}")
-    if any(p.get("PROCESS_USER") == "root" for p in procs):
-        return vulnerable("Tomcat 이 root 권한으로 구동됩니다")
+    admin = [p for p in procs if _admin_account(p.get("PROCESS_USER", ""))]
+    if admin:
+        account = admin[0].get("PROCESS_USER", "")
+        if account == "root":
+            return vulnerable("Tomcat 이 root 권한으로 구동됩니다")
+        service = admin[0].get("SERVICE")
+        where = f" 서비스({service})" if service else ""
+        return vulnerable(
+            f"Tomcat{where}이 관리자 권한 계정({account})으로 구동됩니다"
+            "(전용 저권한 계정 또는 NT AUTHORITY\\LocalService 권고)"
+        )
     return good(f"Tomcat 이 관리자 아닌 계정({names(procs, 'PROCESS_USER')})으로 구동됩니다")
 
 
@@ -212,12 +272,18 @@ def web10(section: Section, _: ParsedLog) -> Judgement:
 
 
 def web11(section: Section, log: ParsedLog) -> Judgement:
-    base = (log.info.get("CATALINA_BASE") or [""])[0].rstrip("/")
+    windows = _windows(log)
+
+    def norm(path: str) -> str:
+        path = path.replace("\\", "/").replace(" ", "_").rstrip("/")
+        return path.lower() if windows else path
+
+    base = norm((log.info.get("CATALINA_BASE") or [""])[0])
     hosts = _elements(section, "Host")
     default = [
         h
         for h in hosts
-        if h.attrs.get("appBase", "webapps").rstrip("/") in ("webapps", f"{base}/webapps")
+        if norm(h.attrs.get("appBase", "webapps")) in ("webapps", f"{base}/webapps")
     ]
     if default:
         return vulnerable(
@@ -236,6 +302,8 @@ def web13(section: Section, _: ParsedLog) -> Judgement:
     files = kv_rows(section, "DB_RESOURCE_FILE")
     if not files:
         return good("Tomcat 설정 파일에 DB 연결 비밀번호(Resource)가 없습니다")
+    if _acl_checked(section):
+        return _acl_judgement(section, "DB 연결 정보가 있는 설정 파일")
     loose = [f for f in files if _mode(f.get("MODE", "")) & ~0o600]
     if loose:
         detail = ", ".join(
@@ -246,6 +314,8 @@ def web13(section: Section, _: ParsedLog) -> Judgement:
 
 
 def web14(section: Section, _: ParsedLog) -> Judgement:
+    if _acl_checked(section):
+        return _acl_judgement(section, "conf 설정 파일")
     files = kv_rows(section, "FILE")
     if not files:
         return vulnerable(f"설정 파일 권한을 확인하지 못했습니다 {MANUAL}")
@@ -377,6 +447,8 @@ def web25(section: Section, log: ParsedLog) -> Judgement:
 
 
 def web26(section: Section, _: ParsedLog) -> Judgement:
+    if _acl_checked(section):
+        return _acl_judgement(section, "로그 폴더·파일")
     files = kv_rows(section, "FILE")
     if not files:
         return vulnerable(f"로그 경로 권한을 확인하지 못했습니다 {MANUAL}")

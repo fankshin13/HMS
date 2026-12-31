@@ -116,7 +116,7 @@ const DEFINITIONS = [
   },
   {
     os: "tomcat",
-    title: "Tomcat 점검 스크립트",
+    title: "Tomcat 점검 스크립트 (Linux)",
     supported:
       "Apache Tomcat 9 이상 (Linux, 패키지·압축 해제 설치), 실행 중인 프로세스에서 CATALINA_BASE 를 자동으로 찾음",
     fileName: "kisa_check_tomcat.sh",
@@ -128,6 +128,25 @@ const DEFINITIONS = [
         command: `sudo bash ${file}   # 또는: sudo bash ${file} /app/tomcat/inst1 was1`,
       },
     ],
+  },
+  {
+    os: "tomcat",
+    title: "Tomcat 점검 스크립트 (Windows)",
+    supported:
+      "Windows 에 설치한 Apache Tomcat 9 이상 (서비스 설치 파일·압축 해제 설치), Tomcat 서비스나 실행 중인 java 에서 CATALINA_BASE 를 자동으로 찾음. 관리자 PowerShell 2.0 이상",
+    fileName: "kisa_check_tomcat.ps1",
+    steps: (file: string) => [
+      {
+        label: "체크섬 확인 (PowerShell)",
+        command: `Get-FileHash .\\${file} -Algorithm SHA256`,
+      },
+      {
+        label:
+          "관리자 권한 PowerShell 에서 실행(자동 탐지 실패·여러 인스턴스는 CATALINA_BASE 와 이름 지정)",
+        command: `powershell -NoProfile -ExecutionPolicy Bypass -File .\\${file}   # 또는: ... -File .\\${file} -CatalinaBase "D:\\app\\tomcat" -Instance was1`,
+      },
+    ],
+    notice: PILOT_UNVERIFIED,
   },
   {
     os: "iis",
@@ -409,6 +428,7 @@ export async function latestScriptVersions(): Promise<
       .filter((p) => /^\d+(\.\d+)*$/.test(p.version))
       .map((p) => [p.os, p.version]),
   );
+  // Tomcat 은 Linux(.sh)·Windows(.ps1) 두 스크립트가 같은 결과 형식을 쓰므로 버전을 함께 올린다
   // 상용 Unix 스크립트 하나가 AIX·HP-UX·Solaris 를 모두 점검한다
   if (latest.aix) {
     latest.hpux = latest.aix;

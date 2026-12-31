@@ -143,3 +143,80 @@ def test_version_baseline(version: str, package: str, expected: str, manual: boo
     )
     status, reason = _statuses(text)["WEB-25"]
     assert status == expected and ("수동 확인" in reason) == manual
+
+
+# --- Windows(kisa_check_tomcat.ps1): 파일 권한은 ACL, 실행 계정은 서비스 StartName ---------------
+
+
+def _replace_win(section: str, body: str) -> str:
+    text = _fixture("tomcat_windows_hardened.txt")
+    begin, end = f"==== {section} BEGIN ====\n", f"==== {section} END ===="
+    head, rest = text.split(begin, 1)
+    _, tail = rest.split(end, 1)
+    return f"{head}{begin}{body}\n{end}{tail}"
+
+
+def test_windows_header() -> None:
+    log = parse_log(_fixture("tomcat_windows_default.txt"))
+    assert (log.os_type, log.hostname) == ("tomcat", "tomcat@WIN-WAS01")
+    assert log.info["PLATFORM"] == ["Windows"]
+
+
+def test_windows_default_install() -> None:
+    s = _statuses(_fixture("tomcat_windows_default.txt"))
+    assert len(s) == 26
+    assert sorted(c for c, (st, _) in s.items() if st == "na") == ["WEB-18", "WEB-20", "WEB-21"]
+    vulnerable = sorted(c for c, (st, _) in s.items() if st == "vulnerable")
+    assert vulnerable == [
+        "WEB-01", "WEB-02", "WEB-03", "WEB-07", "WEB-09", "WEB-11", "WEB-13", "WEB-14",
+        "WEB-16", "WEB-22", "WEB-24", "WEB-25", "WEB-26",
+    ]  # fmt: skip
+    # Program Files 기본 권한: Users 읽기·실행이 상속되어 비밀번호 파일을 일반 사용자가 읽을 수 있다
+    assert "BUILTIN\\Users" in s["WEB-03"][1] and "tomcat-users.xml" in s["WEB-03"][1]
+    assert "LocalSystem" in s["WEB-09"][1] and "Tomcat9" in s["WEB-09"][1]
+    assert "webapps" in s["WEB-11"][1]
+    assert "examples" in s["WEB-07"][1]
+    assert "9.0.85" in s["WEB-25"][1]
+
+
+def test_windows_hardened_install_leaves_only_upload_path() -> None:
+    s = _statuses(_fixture("tomcat_windows_hardened.txt"))
+    assert sorted(c for c, (st, _) in s.items() if st == "vulnerable") == ["WEB-24"]
+    assert "LocalService" in s["WEB-09"][1]
+    assert "D:/was/apps" in s["WEB-11"][1]
+
+
+W = "D:/was/tomcat9/conf/tomcat-users.xml"
+
+
+@pytest.mark.parametrize(
+    ("section", "body", "expected"),
+    [
+        # 한국어 Windows 처럼 그룹 이름이 달라도 SID 로 일반 사용자 그룹을 알아본다
+        (
+            "WEB-03",
+            f"ACL={W} ID=BUILTIN\\사용자 SID=S-1-5-32-545 RIGHTS=Read TYPE=Allow",
+            "vulnerable",
+        ),
+        ("WEB-03", f"ACL={W} ID=Everyone SID=S-1-1-0 RIGHTS=Read TYPE=Deny", "good"),
+        ("WEB-03", f"ACL_ERROR={W}", "vulnerable"),
+        ("WEB-09", "PROCESS_USER=.\\Administrator PID=1 SERVICE=Tomcat9", "vulnerable"),
+        ("WEB-09", "PROCESS_USER=NT_AUTHORITY\\SYSTEM PID=1", "vulnerable"),
+        ("WEB-09", "PROCESS_USER=.\\svc_tomcat PID=1 SERVICE=Tomcat9", "good"),
+        (
+            "WEB-11",
+            '<Host name="localhost" appBase="D:/WAS/Tomcat9/webapps">',
+            "vulnerable",
+        ),
+        (
+            "WEB-26",
+            "ACL=D:/was/tomcat9/logs ID=NT_AUTHORITY\\Authenticated_Users SID=S-1-5-11 "
+            "RIGHTS=Modify,Synchronize TYPE=Allow",
+            "vulnerable",
+        ),
+    ],
+)
+def test_windows_edge_cases(section: str, body: str, expected: str) -> None:
+    if body.startswith("<Host"):
+        body = f"XML=D:/was/tomcat9/conf/server.xml {body}"
+    assert _statuses(_replace_win(section, body))[section][0] == expected

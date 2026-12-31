@@ -158,6 +158,19 @@ sudo bash kisa_check_tomcat.sh
 - 관리자 비밀번호는 값을 수집하지 않고, 서버 안에서 기본값·계정명과 같음·8자 미만인지만 확인해 참·거짓으로 남긴다.
 - SSL/TLS(WEB-20)·HTTP 리디렉션(WEB-21)·WebDAV(WEB-18)는 Tomcat 비대상(앞단 웹서버에서 점검), 업로드 경로(WEB-24)는 수동 확인.
 
+### Tomcat (스크립트 1.0.0 이상, Windows, 관리자 PowerShell)
+```
+Get-FileHash .\kisa_check_tomcat.ps1 -Algorithm SHA256
+powershell -NoProfile -ExecutionPolicy Bypass -File .\kisa_check_tomcat.ps1
+```
+- Windows 서버에 설치한 Tomcat 9 이상(서비스 설치 파일로 만든 Tomcat9 등 서비스, 압축만 풀어 startup.bat 으로 띄운 Tomcat)을 점검한다. PowerShell 2.0 이상.
+- Tomcat 서비스(레지스트리 Procrun 설정)나 실행 중인 java 명령줄에서 CATALINA_BASE·HOME 을 자동으로 찾는다. 설정은 읽기만 한다.
+- 찾지 못하거나 인스턴스가 여러 개면 지정한다: `-File .\kisa_check_tomcat.ps1 -CatalinaBase "D:\app\tomcat" -Instance was1`
+- 결과: `<컴퓨터이름>_tomcat_<일시>.txt`, 자산 이름은 `tomcat@컴퓨터이름`(이름 지정 시 `was1@컴퓨터이름`). 판정 항목은 Linux 와 같다(WEB-01~26).
+- 파일 권한(WEB-03·13·14·26)은 ACL 로 판정한다: Everyone·Users·Authenticated Users 에 권한이 있으면 취약. `C:\Program Files` 에 설치하면 Users 읽기 권한이 상속되어 취약으로 나오는 것이 정상이다.
+- 실행 계정(WEB-09)은 서비스 실행 계정이 LocalSystem·Administrator 이면 취약(전용 저권한 계정 또는 LocalService 권고).
+- **실서버 실행 이력이 없으므로 1대로 먼저 확인**하고, 빨간 오류 메시지·실행 시간을 기록한다.
+
 ### IIS (스크립트 1.0.0 이상, Windows Server 2016 이상, 관리자 PowerShell)
 ```
 Get-FileHash .\kisa_check_iis.ps1 -Algorithm SHA256
